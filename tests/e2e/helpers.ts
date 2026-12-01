@@ -1,0 +1,91 @@
+import { expect, type Page } from "@playwright/test";
+
+export type ThemeName = "light" | "dark";
+export const THEMES: readonly ThemeName[] = ["light", "dark"];
+
+/* Fondo de página por tema (docs/ARCHITECTURE.md §6.2, --bg). */
+export const BG_RGB: Record<ThemeName, string> = {
+  light: "rgb(244, 250, 255)",
+  dark: "rgb(27, 34, 37)",
+};
+
+/* Tema por preferencia del sistema, sin elección guardada. */
+export async function gotoWithSystemTheme(page: Page, path: string, theme: ThemeName) {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto(path);
+  await waitForHydration(page);
+}
+
+/* React hidrató cuando el interruptor de tema tiene su fibra asociada. */
+export async function isHydrated(page: Page) {
+  return page.evaluate(() => {
+    const el = document.querySelector('[data-slot="theme-toggle"]') ?? document.querySelector("button");
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber") || k.startsWith("__reactProps"));
+  });
+}
+
+export async function waitForHydration(page: Page) {
+  await expect.poll(() => isHydrated(page), { message: "React no hidrató" }).toBe(true);
+  await page.waitForLoadState("networkidle");
+}
+
+export async function bodyBg(page: Page) {
+  return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+}
+
+/*
+ * Contraste WCAG 2.1 del texto de un elemento contra su fondo efectivo:
+ * compone los background-color semitransparentes de los ancestros y la
+ * opacidad acumulada. Ignora gradientes (el fondo ambiental es ≤ 26 %).
+ */
+export async function measureContrast(page: Page, selector: string) {
+  return page.locator(selector).first().evaluate((el) => {
+    type RGBA = [number, number, number, number];
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const parse = (c: string): RGBA => {
+      // El canvas normaliza cualquier formato (rgb, color(srgb), oklab…) a RGBA.
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgb(0 0 0 / 0)";
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    };
+    const over = (top: RGBA, bottom: RGBA): RGBA => {
+      const a = top[3] + bottom[3] * (1 - top[3]);
+      if (a === 0) return [0, 0, 0, 0];
+      const ch = (i: number) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a;
+      return [ch(0), ch(1), ch(2), a];
+    };
+    // Fondo: de la raíz hacia el elemento
+    const chain: Element[] = [];
+    for (let n: Element | null = el; n; n = n.parentElement) chain.unshift(n);
+    let bg: RGBA = [255, 255, 255, 1];
+    let opacity = 1;
+    for (const n of chain) {
+      const cs = getComputedStyle(n);
+      opacity *= Number(cs.opacity);
+      const layer = parse(cs.backgroundColor);
+      bg = over(layer, bg);
+    }
+    const fgRaw = parse(getComputedStyle(el).color);
+    const fg = over([fgRaw[0], fgRaw[1], fgRaw[2], fgRaw[3] * opacity], bg);
+    const lum = (c: RGBA) => {
+      const s = [c[0], c[1], c[2]].map((v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+    };
+    const l1 = lum(fg);
+    const l2 = lum(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    return {
+      ratio: Math.round(ratio * 100) / 100,
+      fg: fg.slice(0, 3).map(Math.round),
+      bg: bg.slice(0, 3).map(Math.round),
+      fontSize: getComputedStyle(el).fontSize,
+      fontWeight: getComputedStyle(el).fontWeight,
+    };
+  });
+}
