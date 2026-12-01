@@ -11,6 +11,8 @@ Versión 0.1 · Fase 0. Lo ejecuta el agente **Testing** (`.claude/agents/testin
 | E2E | Playwright | Flujos completos por rol en el navegador | `tests/e2e/` |
 | Estático | ESLint, `tsc --noEmit` | Calidad y tipos | — |
 
+**Coste**: un test por criterio de aceptación, en el nivel más barato que lo cubra (unitario > integración > E2E). E2E solo para flujos críticos y lo que exige navegador (accesibilidad, teclado). Batería completa una vez por validación, sin repeticiones.
+
 Las pruebas de integración usan una base de datos local/de pruebas con `supabase/seed.sql` o fixtures. Nunca la de producción.
 
 ## 2. Criterios generales
