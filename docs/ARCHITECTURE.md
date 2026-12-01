@@ -82,25 +82,26 @@ Las rutas protegidas se comprueban en el layout de cada grupo y en cada Server A
 
 ## 6. Identidad visual
 
-Paleta exclusiva de FLOW (tokens en `src/app/globals.css` vía `@theme`):
+Referencia visual aprobada (1-dic-2026): [`docs/design/vista-previa.html`](design/vista-previa.html) — ábrela en el navegador; incluye ambos temas y todos los estados. Si este documento y la vista previa discrepan, manda este documento.
 
-| Token | Color | Código | Uso |
-|---|---|---|---|
-| `--color-ice` | Azul hielo | `#F4FAFF` | Fondo principal, superficies claras |
-| `--color-mist` | Gris niebla | `#DEE7E7` | Fondos secundarios, separadores, elementos discretos |
-| `--color-lavender` | Lavanda | `#B7ADCF` | Acento, destacados, estados de interacción |
-| `--color-slate` | Azul pizarra | `#4F646F` | Navegación, botones principales, estructura |
-| `--color-graphite` | Grafito | `#535657` | Texto principal, iconos |
+Paleta de identidad de FLOW:
 
-Colores semánticos (éxito, error, advertencia) solo para estados, nunca como identidad.
+| Color | Código | Uso |
+|---|---|---|
+| Azul hielo | `#F4FAFF` | Fondo y superficies (tema claro) |
+| Gris niebla | `#DEE7E7` | Fondos secundarios, separadores (claro) · texto (oscuro) |
+| Lavanda | `#B7ADCF` | Acento, selección, día actual, interacción (ambos temas) |
+| Azul pizarra | `#4F646F` | Navegación, botones principales, estructura |
+| Grafito | `#535657` | Texto principal e iconos (claro) |
+| Noche pizarra | `#1B2225` | Fondo del tema oscuro (derivado de pizarra y grafito) |
+
+Los demás valores del tema oscuro son tonos derivados de esta paleta (§6.2). Colores semánticos solo para prioridad y estados (§6.3), nunca como identidad.
 
 Contraste (aprox., WCAG 2.1):
-- Grafito sobre azul hielo ≈ 7:1 → apto para texto.
-- Azul hielo sobre azul pizarra ≈ 5.9:1 → apto para texto de botón.
-- Grafito sobre lavanda ≈ 3.5:1 → **solo texto grande o elementos no textuales**.
-- Lavanda sobre azul hielo ≈ 2:1 → **no apto para texto**; usar en bordes, fondos de selección, indicadores.
+- Claro: grafito sobre azul hielo ≈ 7:1 · azul hielo sobre azul pizarra ≈ 5.9:1 (botón principal) · lavanda **no apta para texto** (≈ 2:1 sobre azul hielo); grafito sobre lavanda ≈ 3.5:1 solo para texto grande.
+- Oscuro: niebla `#DEE7E7` sobre `#1B2225` ≈ 12:1 · texto atenuado `#A7B6BC` sobre `#222B2F` ≈ 7:1.
 
-Estética B2B: sobria, mucho espacio, jerarquía tipográfica clara, sin decoración superflua.
+Estética B2B: sobria, mucho espacio, jerarquía tipográfica clara, sin decoración superflua. Tipografía: **Geist** (texto e interfaz) y **Geist Mono** (códigos de orden, horas, datos tabulares).
 
 ### 6.1 Lenguaje de diseño híbrido
 
@@ -115,21 +116,83 @@ Principio: la estética refuerza el uso, no compite con él. Herramienta profesi
 
 **Ambiente**: fondo azul hielo con variaciones muy sutiles de luz y gradientes lavanda (baja opacidad, fijos, sin animación), para que el vidrio tenga algo sobre lo que destacar sin perjudicar la lectura. Sensación: espacio, ligereza, precisión, sofisticación tecnológica.
 
-### 6.2 Tokens de efectos (derivados solo de la paleta)
+### 6.2 Tokens
 
-| Token | Valor previsto |
+Tokens semánticos: los componentes usan el **rol** (`--bg`, `--text`…), nunca el código de color, para que el cambio de tema sea solo un cambio de valores. Se definen en `src/app/globals.css` (`:root` = claro, `[data-theme="dark"]` y `prefers-color-scheme: dark` = oscuro) y se exponen a Tailwind con `@theme`.
+
+**Color por tema**
+
+| Token | Claro | Oscuro | Rol |
+|---|---|---|---|
+| `--bg` | `#F4FAFF` | `#1B2225` | Fondo de página |
+| `--surface` | `#F4FAFF` | `#20282C` | Superficie neo (igual o cercana al fondo) |
+| `--panel` | `#FFFFFF` | `#222B2F` | Paneles planos: tablas, formularios, tarjetas de orden |
+| `--line` | `#DEE7E7` | `#33404A` | Separadores, bordes de tabla |
+| `--line-strong` | `#C9D4D6` | `#44535C` | Bordes de inputs y huecos libres |
+| `--accent` | `#B7ADCF` | `#B7ADCF` | Acento, día actual, selección |
+| `--struct` | `#4F646F` | `#9DB1BB` | Estructura, texto de acción terciaria, barras |
+| `--text` | `#535657` | `#DEE7E7` | Texto principal |
+| `--text-strong` | `#3F4244` | `#F4FAFF` | Títulos, valores, etiquetas |
+| `--muted` | `#4F646F` | `#A7B6BC` | Texto secundario, cabeceras de tabla |
+| `--nav-bg` / `--nav-fg` | `#4F646F` / `#F4FAFF` | `#141A1D` / `#DEE7E7` | Navegación lateral |
+| Botón principal | fondo `#4F646F`, texto `#F4FAFF` | igual (hover `#5B7280`) | Acción principal |
+
+**Efectos**
+
+| Token | Claro | Oscuro |
+|---|---|---|
+| `--neo-dark` / `--neo-light` | `rgb(79 100 111 / .16)` / `rgb(255 255 255 / .85)` | `rgb(0 0 0 / .5)` / `rgb(255 255 255 / .045)` |
+| Neo elevado | `6px 6px 14px var(--neo-dark), -6px -6px 14px var(--neo-light)` | (mismos valores con los tokens del tema) |
+| Neo suave | `3px 3px 7px …, -3px -3px 7px …` (avatares, botón activo de un segmentado, mando del interruptor) | |
+| Neo hundido | `inset 3px 3px 7px var(--neo-dark), inset -3px -3px 7px var(--neo-light)` | |
+| Vidrio | fondo `rgb(244 250 255 / .72)`, borde `rgb(255 255 255 / .6)` | fondo `rgb(34 43 47 / .7)`, borde `rgb(255 255 255 / .09)` |
+| Desenfoque del vidrio | `backdrop-filter: blur(16px) saturate(140%)` + sombra `0 8px 32px` | |
+| Fondo ambiental | 3 gradientes radiales lavanda/niebla (≤ 26 %) sobre `--bg` | lavanda ≤ 12 % y pizarra 18 % sobre `--bg` |
+| Radios | `--radius-sm` 8px (inputs, chips) · `--radius-md` 12px (botones, tarjetas) · `--radius-lg` 20px (panel de semana, modales) | |
+| Foco | `0 0 0 2px var(--bg), 0 0 0 4px var(--struct)`; inputs: anillo lavanda 3px | |
+| Espaciado | escala de 4px (4, 8, 12, 16, 20, 24, 28, 32, 48) | |
+| Transiciones | 180 ms `ease-out`, solo color, fondo, sombra, opacidad, ancho de la navegación | |
+
+Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
+
+### 6.3 Prioridad y estados (colores semánticos)
+
+**Prioridad: escala graduada verde → rojo** (positivo → negativo). Se muestra siempre como **color + forma + texto**: punto en la tabla, franja izquierda de 4px en las tarjetas de la semana, etiqueta (chip) con punto en colas y modales. El texto va en `--text-strong` sobre un tinte del 16 %, nunca en el color de prioridad.
+
+| Prioridad | Token | Claro | Oscuro |
+|---|---|---|---|
+| Baja | `--p-low` | `#2F8F5B` verde | `#5CC28B` |
+| Media | `--p-med` | `#B08A12` amarillo | `#E2BF45` |
+| Alta | `--p-high` | `#D06A2B` naranja | `#F09358` |
+| Urgente | `--p-urgent` | `#C23B3B` rojo | `#EC6A6A` |
+
+**Orden urgente**: toda la orden queda rodeada por un borde rojo de 2px (`--p-urgent`) con fondo rojo al 10–12 %, en la tabla (fila completa) y en la semana (tarjeta). En la tabla, la celda de prioridad muestra icono de aviso + «URGENTE» en `--err-fg` (`#A23B3B` claro / `#F09A9A` oscuro). Las urgentes se ordenan primero.
+
+**Estados de la orden**: no usan la escala de prioridad, para no confundirlas. Siempre etiqueta con icono + texto.
+
+| Estado | Tratamiento |
 |---|---|
-| Radios | `--radius-sm` 8px (inputs, chips) · `--radius-md` 12px (botones, tarjetas) · `--radius-lg` 20px (paneles, modales) |
-| Neo elevado | `6px 6px 14px rgb(79 100 111 / .16), -6px -6px 14px rgb(255 255 255 / .85)` |
-| Neo hundido | `inset 3px 3px 7px rgb(79 100 111 / .14), inset -3px -3px 7px rgb(255 255 255 / .8)` |
-| Vidrio | fondo `rgb(244 250 255 / .72)`, `backdrop-filter: blur(16px) saturate(140%)`, borde `1px rgb(255 255 255 / .6)`; sombra ligera `0 8px 32px rgb(79 100 111 / .12)` |
-| Fondo de página | azul hielo + 2–3 gradientes radiales lavanda/niebla ≤ 25 % de opacidad |
-| Espaciado | escala de 4px (4, 8, 12, 16, 24, 32, 48) |
-| Transiciones | 150–200 ms `ease-out`, solo en color, sombra y opacidad |
+| Pendiente | Niebla, icono de círculo discontinuo |
+| Asignada | Lavanda al 38 %, icono de persona |
+| En curso | Pizarra al 22 %, icono de reloj |
+| Completada | Verde `--ok-fg` (`#2E6B4E` / `#86D3AC`) al 18 %, icono de check |
+| Cancelada | Sin fondo, borde `--line-strong`, texto atenuado y tachado, icono ✕ |
 
-Los valores exactos se fijan en `src/app/globals.css` (`@theme`) y se usan siempre mediante tokens/utilidades, nunca con valores sueltos.
+### 6.4 Patrones de interfaz
 
-### 6.3 Reglas de coherencia y accesibilidad
+- **Navegación lateral** (`--nav-bg`): icono + texto por sección (Órdenes, Planificación, Clientes, Técnicos, Actividad). Botón para **plegarla en un carril de iconos** (224px ↔ 68px); plegada, cada icono muestra su nombre como etiqueta accesible y `title`. En pantallas ≤ 760px empieza plegada. Sección activa: fondo claro al 14 % y filete izquierdo lavanda.
+- **Interruptor de tema**: botón píldora neo hundida con sol y luna y un mando neo que se desliza. `aria-pressed` = modo oscuro. Por defecto sigue `prefers-color-scheme`; la elección se guarda por usuario en el navegador.
+- **Panel de administración en bento** (neomorfismo), cada tarjeta con estructura propia:
+  - **Semana** (panel principal, todo el ancho, `--radius-lg`): navegación anterior/siguiente, selector Día/Semana/Técnico, leyenda de prioridad, una columna hundida por día laborable con carga del día, tarjetas de orden (hora, técnico o «Sin asignar», cliente, intervención, franja de prioridad) y huecos libres con borde discontinuo. Día actual con anillo lavanda.
+  - **Pendientes de asignar**: número grande, cola de las siguientes órdenes con chip de prioridad y botón «Asignar».
+  - **En curso hoy**: carga por técnico (avatar + barra hundida + n/total).
+  - **Completadas de la semana**: barras por día, el día actual en `--struct`.
+  - Responsive: 4 columnas → 2 (≤ 1100px) → 1 (≤ 560px).
+- **Tabla de órdenes** (minimalismo): prioridad en la **primera columna**; código en Geist Mono; fechas con cifras tabulares; scroll horizontal propio si no cabe.
+- **Formularios** (minimalismo): etiqueta visible, error bajo el campo con icono y texto explicando cómo corregirlo (p. ej. RN-03).
+- **Vidrio**: modales (p. ej. «Asignar orden», con chip de prioridad) y menús de acciones flotantes.
+
+### 6.5 Reglas de coherencia y accesibilidad
 
 1. No acumular neomorfismo y vidrio en el mismo elemento sin necesidad.
 2. Sin efectos decorativos que dificulten identificar acciones.
@@ -137,8 +200,10 @@ Los valores exactos se fijan en `src/app/globals.css` (`@theme`) y se usan siemp
 4. Consistencia: sombras, radios, transparencias, desenfoques y espaciados salen solo de los tokens de §6.2.
 5. Todo elemento funcional tiene estados visibles: normal, hover, focus (anillo visible azul pizarra/lavanda, no solo sombra), active y disabled.
 6. `prefers-reduced-motion`: sin transiciones ni animaciones no esenciales.
-7. Sin soporte de `backdrop-filter` o con `prefers-reduced-transparency`: el vidrio pasa a superficie opaca (azul hielo).
+7. Sin soporte de `backdrop-filter` o con `prefers-reduced-transparency`: el vidrio pasa a superficie opaca (`--surface`).
 8. Tablas, formularios e información operativa: minimalismo; nada de superficies decorativas.
+9. Ambos temas cumplen AA; ningún color se define solo en un tema.
+10. Prioridad y estado nunca se comunican solo con color (§6.3).
 
 ## 7. Calidad y CI
 
