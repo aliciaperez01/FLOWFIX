@@ -12,7 +12,7 @@ SaaS de gestión de servicios técnicos de campo (*Field Service Management*): c
 ```
 src/app/            Rutas App Router (layout, páginas, globals.css)
 src/components|lib|types   Se crean cuando haya código (ARCHITECTURE §3)
-public/             Estáticos (Next exige que esté en la raíz)
+public/             Estáticos (aún vacía; Next exige que esté en la raíz)
 tests/unit|integration|e2e   Vitest (unit, integración) · Playwright (e2e)
 supabase/           Migraciones, seed y config (desde la unidad 1.4)
 docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLOW · design/vista-previa.html
