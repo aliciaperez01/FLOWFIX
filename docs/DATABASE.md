@@ -1,0 +1,150 @@
+# FLOW — Modelo de datos
+
+Versión 0.1 · Fase 0. **Diseño previsto**: aún no existen tablas reales. PostgreSQL (Supabase). Las reglas RN-xx están en `SPEC.md` §5.
+
+## 1. Diagrama de relaciones
+
+```
+auth.users 1──1 profiles 1──0..1 technicians
+                   │                   │
+                   │ created_by        │ technician_id (nullable)
+                   ▼                   ▼
+clients 1──────────* work_orders *─────┘
+                       │
+                       1
+                       │
+                       * work_order_history
+
+profiles 1──* activity_logs (actor_id)
+```
+
+## 2. Tipos enumerados
+
+- `user_role`: `admin`, `technician`
+- `work_order_status`: `pending`, `assigned`, `in_progress`, `completed`, `cancelled`
+- `work_order_priority`: `low`, `medium`, `high`, `urgent`
+
+## 3. Tablas
+
+Convención: `id uuid` PK (`gen_random_uuid()`), `created_at`/`updated_at timestamptz` (UTC). Todas las FK con `ON DELETE RESTRICT` salvo donde se indique (RN-06).
+
+### profiles
+Perfil de cada usuario autenticado.
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK, FK → `auth.users.id` |
+| full_name | text | NOT NULL |
+| role | user_role | NOT NULL |
+| is_active | boolean | NOT NULL, default true |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+### clients
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| name | text | NOT NULL |
+| tax_id | text | UNIQUE, nullable (CIF/NIF) |
+| contact_name | text | nullable |
+| email | text | nullable |
+| phone | text | nullable |
+| address | text | nullable |
+| is_active | boolean | NOT NULL, default true |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+### technicians
+Datos operativos del técnico. Separado de `profiles` para no mezclar identidad y datos de trabajo.
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| profile_id | uuid | NOT NULL, UNIQUE, FK → profiles.id; el perfil debe tener `role = 'technician'` |
+| phone | text | nullable |
+| specialty | text | nullable |
+| is_active | boolean | NOT NULL, default true |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+### work_orders
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| code | text | NOT NULL, UNIQUE (referencia legible) |
+| client_id | uuid | NOT NULL, FK → clients.id |
+| technician_id | uuid | nullable, FK → technicians.id |
+| title | text | NOT NULL |
+| description | text | nullable |
+| priority | work_order_priority | NOT NULL, default `medium` |
+| status | work_order_status | NOT NULL, default `pending` |
+| scheduled_start | timestamptz | nullable |
+| scheduled_end | timestamptz | nullable |
+| started_at | timestamptz | nullable |
+| completed_at | timestamptz | nullable |
+| resolution_notes | text | nullable |
+| created_by | uuid | NOT NULL, FK → profiles.id |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+CHECK previstos:
+- `scheduled_end IS NULL OR scheduled_start IS NULL OR scheduled_end > scheduled_start` (RN-03)
+- `completed_at IS NULL OR (started_at IS NOT NULL AND completed_at >= started_at)` (RN-03)
+- `status <> 'completed' OR (technician_id IS NOT NULL AND started_at IS NOT NULL AND completed_at IS NOT NULL AND length(trim(resolution_notes)) > 0)` (RN-02)
+- `status IN ('pending','cancelled') OR technician_id IS NOT NULL`
+
+### work_order_history
+Registro de cambios de estado y asignación. Solo inserción.
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| work_order_id | uuid | NOT NULL, FK → work_orders.id |
+| from_status | work_order_status | nullable (null en la creación) |
+| to_status | work_order_status | NOT NULL |
+| from_technician_id | uuid | nullable, FK → technicians.id |
+| to_technician_id | uuid | nullable, FK → technicians.id |
+| changed_by | uuid | NOT NULL, FK → profiles.id |
+| note | text | nullable |
+| created_at | timestamptz | NOT NULL |
+
+### activity_logs
+Auditoría general. Solo inserción.
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| actor_id | uuid | NOT NULL, FK → profiles.id |
+| action | text | NOT NULL (`create`, `update`, `deactivate`, `assign`, `status_change`, `cancel`) |
+| entity_type | text | NOT NULL (`client`, `technician`, `work_order`, `profile`) |
+| entity_id | uuid | NOT NULL |
+| details | jsonb | nullable (campos cambiados; nunca secretos) |
+| created_at | timestamptz | NOT NULL |
+
+## 4. Lógica en base de datos (prevista)
+
+- **Trigger de historial** en `work_orders` (AFTER INSERT/UPDATE de `status` o `technician_id`) → inserta en `work_order_history` (RN-04). Así no depende de que la aplicación lo recuerde.
+- **Validación de transiciones** (BEFORE UPDATE): rechaza transiciones no listadas en `SPEC.md` §4 y cambios sobre órdenes `completed`/`cancelled`.
+- **Validación de asignación** (BEFORE INSERT/UPDATE): `technician_id` debe apuntar a un técnico con `is_active = true`; `client_id` a un cliente activo al crear (RN-01).
+- **Fechas no futuras** (BEFORE INSERT/UPDATE): `started_at` y `completed_at` ≤ `now()` (RN-03; no va en CHECK porque `now()` no es inmutable).
+- `updated_at` mantenido por trigger.
+- `work_order_history` y `activity_logs`: sin políticas UPDATE/DELETE (RN-06).
+
+## 5. Seguridad (RLS)
+
+RLS activado en todas las tablas. Función auxiliar `current_role()` basada en `profiles.role` de `auth.uid()`.
+
+| Tabla | admin | technician |
+|---|---|---|
+| profiles | lectura/escritura | leer el propio |
+| clients | lectura/escritura | leer los clientes de sus órdenes |
+| technicians | lectura/escritura | leer el propio |
+| work_orders | lectura/escritura | leer y actualizar las asignadas a él (solo `status`, `started_at`, `completed_at`, `resolution_notes`) |
+| work_order_history | lectura | leer el de sus órdenes; inserción solo vía trigger |
+| activity_logs | lectura | sin acceso |
+
+## 6. Índices previstos
+
+`work_orders(status)`, `work_orders(technician_id, scheduled_start)`, `work_orders(client_id)`, `work_order_history(work_order_id, created_at)`, `activity_logs(entity_type, entity_id)`, `activity_logs(created_at)`.
+
+## 7. Migraciones
+
+En `supabase/migrations/` (CLI de Supabase), una migración por cambio, nunca editar una ya aplicada. Datos de ejemplo solo en `supabase/seed.sql`, nunca en producción.
