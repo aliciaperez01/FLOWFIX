@@ -1,16 +1,20 @@
 "use client";
 
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   Building2,
   CalendarDays,
   ChevronLeft,
   ClipboardList,
+  LayoutDashboard,
+  ListChecks,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 
+import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 
 /*
@@ -22,9 +26,19 @@ import { cn } from "@/lib/utils";
  * Las rutas de las secciones aún no existen: los enlaces se muestran con
  * href="#" y aria-disabled="true", y no navegan. Cuando exista la ruta,
  * se pone `available: true` y se cambiará <a> por <Link>.
+ *
+ * La navegación depende del rol (calculado en servidor y pasado como prop).
+ * Es solo presentación: la protección real está en los layouts y los guards.
  */
 
-export type NavSection = "work-orders" | "planning" | "clients" | "technicians" | "activity";
+export type NavSection =
+  | "dashboard"
+  | "work-orders"
+  | "planning"
+  | "clients"
+  | "technicians"
+  | "activity"
+  | "my-orders";
 
 type NavItem = {
   id: NavSection;
@@ -34,13 +48,23 @@ type NavItem = {
   available: boolean;
 };
 
-const NAV_ITEMS: readonly NavItem[] = [
+const ADMIN_NAV: readonly NavItem[] = [
+  { id: "dashboard", label: "Panel", href: "/dashboard", icon: LayoutDashboard, available: true },
   { id: "work-orders", label: "Órdenes de trabajo", href: "/work-orders", icon: ClipboardList, available: false },
   { id: "planning", label: "Planificación", href: "/planning", icon: CalendarDays, available: false },
   { id: "clients", label: "Clientes", href: "/clients", icon: Building2, available: false },
   { id: "technicians", label: "Técnicos", href: "/technicians", icon: Wrench, available: false },
   { id: "activity", label: "Actividad", href: "/activity", icon: Activity, available: false },
 ];
+
+const TECHNICIAN_NAV: readonly NavItem[] = [
+  { id: "my-orders", label: "Mis órdenes", href: "/my-orders", icon: ListChecks, available: true },
+];
+
+const NAV_BY_ROLE: Record<Role, readonly NavItem[]> = {
+  admin: ADMIN_NAV,
+  technician: TECHNICIAN_NAV,
+};
 
 const NARROW_QUERY = "(max-width: 760px)";
 
@@ -53,10 +77,17 @@ function subscribeNarrow(onChange: () => void) {
 export function AppShell({
   children,
   current,
+  role = "admin",
+  footer,
 }: {
   children: ReactNode;
   current?: NavSection;
+  role?: Role;
+  /* Contenido al pie del menú lateral (p. ej. cierre de sesión). */
+  footer?: ReactNode;
 }) {
+  const navItems = NAV_BY_ROLE[role];
+  const pathname = usePathname();
   const sideId = useId();
   // null en servidor: el ancho inicial lo decide el CSS por media query.
   const narrow = useSyncExternalStore<boolean | null>(
@@ -104,9 +135,9 @@ export function AppShell({
 
         <nav aria-label="Navegación principal">
           <ul className="flex flex-col gap-0.5">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
-              const isCurrent = item.id === current;
+              const isCurrent = current ? item.id === current : item.available && pathname === item.href;
               const title = item.available ? item.label : `${item.label} (próximamente)`;
               return (
                 <li key={item.id}>
@@ -130,6 +161,8 @@ export function AppShell({
             })}
           </ul>
         </nav>
+
+        {footer ? <div className="mt-auto">{footer}</div> : null}
       </aside>
 
       <main

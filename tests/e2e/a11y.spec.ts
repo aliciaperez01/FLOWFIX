@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { gotoWithSystemTheme, THEMES } from "./helpers";
 
-/* CA-2 (Issue #7): axe-core sin violaciones en / y /guia-estilo, claro y oscuro. */
+/* CA-2 (Issue #7): axe-core sin violaciones en /login (antes /) y /guia-estilo, claro y oscuro. */
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -16,7 +16,7 @@ async function expectNoViolations(page: Page, label: string) {
 }
 
 for (const theme of THEMES) {
-  for (const path of ["/", "/guia-estilo"]) {
+  for (const path of ["/login", "/guia-estilo"]) {
     test(`axe sin violaciones en ${path} (tema ${theme})`, async ({ page }) => {
       await gotoWithSystemTheme(page, path, theme);
       await expectNoViolations(page, `${path} ${theme}`);

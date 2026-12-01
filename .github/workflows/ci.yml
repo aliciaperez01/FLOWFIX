@@ -40,6 +40,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npx supabase start
+      - name: Exportar URL y clave anon de Supabase local
+        run: |
+          npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' | tr -d '"' >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
