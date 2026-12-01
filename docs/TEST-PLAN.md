@@ -6,9 +6,9 @@ Versión 0.1 · Fase 0. Lo ejecuta el agente **Testing** (`.claude/agents/testin
 
 | Nivel | Herramienta | Qué cubre | Ubicación |
 |---|---|---|---|
-| Unitario | Vitest | Reglas puras de `lib/domain` (transiciones, fechas, campos obligatorios) y esquemas de validación | `tests/unit/` |
+| Unitario | Vitest | Reglas puras de `src/lib/domain` (transiciones, fechas, campos obligatorios) y esquemas de validación | `tests/unit/` |
 | Integración | Vitest + Supabase local (CLI) | Server Actions, constraints, triggers y RLS contra una BD de pruebas real | `tests/integration/` |
-| E2E | Playwright | Flujos completos por rol en el navegador | `e2e/` |
+| E2E | Playwright | Flujos completos por rol en el navegador | `tests/e2e/` |
 | Estático | ESLint, `tsc --noEmit` | Calidad y tipos | — |
 
 Las pruebas de integración usan una base de datos local/de pruebas con `supabase/seed.sql` o fixtures. Nunca la de producción.

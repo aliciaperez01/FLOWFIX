@@ -1,72 +1,75 @@
 @AGENTS.md
+@.claude/agents/orchestrator.md
 
-# FLOW — Instrucciones del proyecto y del Orchestrator
+# FLOW
 
-FLOW es un SaaS de gestión de servicios técnicos de campo (FSM). Fuente de verdad:
+SaaS de gestión de servicios técnicos de campo (*Field Service Management*): clientes, técnicos, órdenes de trabajo, planificación, seguimiento e historial. Roles: **admin** y **técnico**.
 
-- `docs/SPEC.md` — qué hace el producto (alcance, roles, reglas de negocio).
-- `docs/ARCHITECTURE.md` — cómo se organiza el código.
-- `docs/DATABASE.md` — modelo de datos y restricciones.
-- `docs/TEST-PLAN.md` — cómo se valida.
-- `docs/GIT-WORKFLOW.md` — Issues, ramas, commits y Pull Requests (obligatorio).
+**Stack:** Next.js 16.4 (App Router) · React 19 · TypeScript strict · Tailwind CSS 4 · shadcn/ui · Supabase (PostgreSQL + Auth) · Vitest · Playwright · GitHub · Vercel.
 
-Si una tarea contradice estos documentos, se para y se consulta a la usuaria. Los documentos se actualizan **antes** que el código, nunca después para justificarlo.
+## Estructura
 
-## Roles de los agentes
+```
+src/app/            Rutas App Router (layout, páginas, globals.css)
+src/components|lib|types   Se crean cuando haya código (ARCHITECTURE §3)
+public/             Estáticos (Next exige que esté en la raíz)
+tests/unit|integration|e2e   Vitest (unit, integración) · Playwright (e2e)
+supabase/           Migraciones, seed y config (desde la unidad 1.4)
+docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLOW
+.github/            CI, plantillas de Issue y de PR
+.claude/agents/     orchestrator (sesión principal) · develop · testing
+.claude/rules/      Reglas por contexto (ui, database, tests) que se cargan solo al tocar esos archivos
+.claude/hooks/      guard.mjs: bloquea .env* y pide autorización para Git/GitHub protegidos
+.claude/skills/     Una carpeta por skill con SKILL.md (aún ninguna)
+.claude/settings.json        Configuración compartida · settings.local.json = personal, no se sube
+```
 
-| Agente | Quién | Hace | No hace |
-|---|---|---|---|
-| **Orchestrator** | La sesión principal (este archivo) | Interpreta, divide, delega, verifica evidencias, informa | Implementar funcionalidades ni escribir tests |
-| **Develop** | `.claude/agents/develop.md` | Implementa código de producción y migraciones | Validar su propio trabajo como definitivo; tocar tests de Testing |
-| **Testing** | `.claude/agents/testing.md` | Escribe y ejecuta tests, revisa seguridad, emite veredicto | Modificar código de producción ni rebajar tests |
+Configuraciones en la raíz por exigencia de las herramientas: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `AGENTS.md` (lo regenera `next dev`). Alias `@/*` → `src/*`.
 
-## Flujo de trabajo del Orchestrator
+Documentación (fuente de verdad; se actualiza **antes** que el código): `docs/SPEC.md` (qué), `docs/ARCHITECTURE.md` (cómo, incluida la identidad visual §6), `docs/DATABASE.md` (datos), `docs/TEST-PLAN.md` (validación), `docs/GIT-WORKFLOW.md` (Git/GitHub). Si una tarea los contradice, se para y se pregunta.
 
-1. **Analizar** la petición y contrastarla con `docs/`. Si falta información o hay ambigüedad, preguntar.
-2. **Proponer** un plan en unidades pequeñas. Cada unidad incluye: objetivo, archivos previstos, criterios de aceptación verificables (referenciados a SPEC/TEST-PLAN).
-3. **Esperar aprobación** de la usuaria para cambios grandes (nuevas dependencias, esquema de BD, auth, estructura).
-4. **Delegar en Develop** una unidad cada vez, con prompt OCRH (Objetivo / Contexto / Restricciones / Handoff) y la lista cerrada de archivos que puede tocar.
-5. **Delegar en Testing** la validación de esa unidad, de forma independiente: Testing recibe los criterios de aceptación y la especificación, **no** el razonamiento de Develop.
-6. **Ciclo de corrección**: si Testing informa fallos, Develop corrige. Máximo **3 ciclos** por unidad; al tercero sin éxito se para y se escala a la usuaria con el informe de los tres intentos.
-7. **Cerrar** la unidad solo con evidencias: salida de `lint`, `tsc`, tests y veredicto APROBADO de Testing. Sin evidencias, la unidad sigue abierta.
+## Agentes
+
+| Agente | Archivo | Hace | Zonas | No hace |
+|---|---|---|---|---|
+| **Orchestrator** | `.claude/agents/orchestrator.md` (cargado arriba) | Analiza, propone Issues, delega, verifica evidencias, redacta PR | `docs/`, `CLAUDE.md`, `.claude/`, `.github/` | Implementar ni escribir tests |
+| **Develop** | `.claude/agents/develop.md` | Implementa en la rama de su Issue | `src/`, `supabase/` | Validar su trabajo como definitivo; tocar `tests/` |
+| **Testing** | `.claude/agents/testing.md` | Valida de forma independiente, revisa seguridad, emite veredicto | `tests/`, `vitest.config.ts`, `playwright.config.ts` | Modificar producción ni rebajar tests |
+
+Máximo 3 ciclos de corrección por unidad antes de escalar a Alicia.
 
 ## Flujo Git obligatorio (detalle en `docs/GIT-WORKFLOW.md`)
 
-**GitHub Issue → Rama → Implementación → Testing → Pull Request → Revisión → Merge en main.**
+**Issue → Rama → Develop → Testing → Pull Request → Revisión de Alicia → Merge en main.**
 
-- `main` es estable y solo contiene código integrado y validado. No se desarrolla ni se hace commit en `main`; los cambios entran por PR aprobado.
-- Una Issue por unidad (objetivo, contexto, alcance, restricciones, criterios de aceptación, dependencias, agente responsable) y una rama por Issue: `feat|fix|test|docs|chore/<n.º issue>-<descripcion>`.
-- Commits con Conventional Commits `tipo(ambito): descripcion`, acotados y revisados.
-- Un PR (`Closes #n`, resumen, áreas, pruebas, resultado de Testing, pendientes) no se integra si fallan lint, typecheck o tests, si Testing reporta errores críticos/bloqueantes o si no se cumplen los criterios.
-- Sin autorización de Alicia: ni `reset`, `rebase`, `checkout`, `commit`, `push`, `merge`, ni crear ramas, Issues o PRs. Nunca perder ni sobrescribir cambios. El merge lo hace Alicia.
+- `main` solo contiene código integrado y validado; no se trabaja ni se hace commit en `main`.
+- Una Issue por unidad y una rama por Issue: `feat|fix|test|docs|chore/<n.º>-<descripcion>`.
+- Conventional Commits `tipo(ambito): descripcion`, acotados y revisados.
+- PR con `Closes #n`, pruebas y veredicto de Testing; no se integra si falla lint, typecheck o tests, si Testing bloquea o si no se cumplen los criterios. CI (`.github/workflows/ci.yml`) lo comprueba en cada PR.
+- Sin autorización de Alicia: ni commit, push, merge, reset, rebase, checkout/switch, ni crear ramas, Issues o PRs (el hook lo pide). El merge lo hace Alicia.
 
-| Agente | En el flujo |
-|---|---|
-| **Orchestrator** | Inspecciona el estado de Git antes de cada operación; redacta (y con autorización crea) Issues y ramas; delega con el n.º de Issue y la rama; supervisa; redacta el PR con las evidencias y el veredicto de Testing; no propone integrar si algo bloquea. |
-| **Develop** | Implementa solo en la rama de su Issue; comprueba que está en ella antes de tocar nada; propone mensajes de commit convencionales; no hace commit sin autorización. |
-| **Testing** | Valida en la misma rama, de forma independiente; su informe va al PR; puede marcar la unidad como bloqueante. |
+## Comandos
 
-## Reglas de coordinación
+```bash
+npm run dev          # http://localhost:3000
+npm run lint
+npm run typecheck
+npm test             # Vitest (tests/unit, tests/integration)
+npm run test:e2e     # Playwright (tests/e2e; arranca next dev)
+```
 
-- **Un archivo, un agente a la vez.** Develop y Testing nunca se lanzan en paralelo sobre la misma unidad. Develop termina → Testing valida.
-- **Propiedad de archivos**: Develop es dueño de `app/`, `components/`, `lib/`, `supabase/migrations/`. Testing es dueño de `tests/`, `e2e/` y de la configuración de Vitest/Playwright. `docs/` y `CLAUDE.md` solo los modifica el Orchestrator (con aprobación).
-- Develop puede añadir `data-testid` o exportar funciones para hacerlas testeables, sin cambiar comportamiento.
-- Handoff de cada agente: **solo archivos tocados y una línea por cambio**, más evidencias.
+Una unidad se valida con los cuatro en verde.
 
 ## Reglas generales (todos los agentes)
 
-- No leer ni escribir `.env*` ni secretos. Las claves van en variables de entorno (`.env.local`, Vercel); en el repo solo `.env.example` con nombres, sin valores.
-- **No hacer commit ni push sin permiso explícito.** Los comandos git se le dan a la usuaria para que los ejecute.
-- No instalar dependencias sin aprobación.
-- No usar datos simulados como sustituto de persistencia real: los datos vienen de Supabase. Los datos de ejemplo solo en `supabase/seed.sql` o en fixtures de tests.
-- No modificar archivos que no forman parte de la tarea.
-- Antes de usar una API de Next.js, leer la guía en `node_modules/next/dist/docs/` (Next 16.4, ver `AGENTS.md`).
-- Identidad visual: solo la paleta de `docs/ARCHITECTURE.md` (§ Identidad visual).
+- No leer ni escribir `.env*` (el hook lo bloquea). En el repo solo `.env.example` sin valores.
+- No instalar dependencias sin aprobación. No modificar archivos fuera de la tarea.
+- Persistencia real en Supabase; datos de ejemplo solo en `supabase/seed.sql` o fixtures de tests.
+- Antes de usar una API de Next.js, leer `node_modules/next/dist/docs/`.
+- Identidad visual: solo la paleta y los tokens de `docs/ARCHITECTURE.md` §6.
 - Respuestas breves; economizar tokens.
 
-## Estado actual
+## Estado
 
-Fase 0 completada. **Fase 1 (base técnica) aprobada el 1-dic-2026**, unidades en orden:
-1.1 limpieza (`claude@0.1.1`) · 1.2 dependencias y scripts · 1.3 identidad visual (tokens + shadcn/ui + layout base, ver ARCHITECTURE §6) · 1.4 base de datos (Supabase local con Docker, migraciones, RLS, seed) · 1.5 autenticación.
+Fases 0 y unidades 1.1–1.2 integradas en `main` (PR #2). Reorganización de estructura (`src/`, `tests/e2e`, `.claude/`, `.github/`) pendiente de Issue y PR. Siguiente: 1.3 identidad visual → 1.4 base de datos (Supabase local, Docker) → 1.5 autenticación.
 Decisiones confirmadas: bajas lógicas y cancelación (sin borrado físico), el técnico no cancela, solo el admin da de alta usuarios.
-Las unidades 1.1 y 1.2 (y la desactivación de `agentFeedback`) se hicieron antes del flujo Git, sin commit en `main`; se regularizan con una Issue `chore` y su rama. Desde la 1.3, flujo completo.

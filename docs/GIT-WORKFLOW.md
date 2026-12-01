@@ -65,6 +65,8 @@ Cada unidad de trabajo tiene una Issue pequeña y concreta, implementable y vali
 
 Etiquetas: `feature`, `bug`, `testing`, `documentation`, `maintenance`, `blocked`, `ready-for-review`.
 
+Plantillas: `.github/ISSUE_TEMPLATE/unidad-de-trabajo.md` y `error.md`.
+
 ## 5. Pull Requests
 
 Cada rama se integra con un Pull Request hacia `main` que incluye:
@@ -82,6 +84,8 @@ Cada rama se integra con un Pull Request hacia `main` que incluye:
 - El lint falla.
 - Testing ha detectado errores críticos o bloqueantes.
 - No se cumplen los criterios de aceptación.
+
+Plantilla: `.github/pull_request_template.md`. CI (`.github/workflows/ci.yml`) ejecuta lint, typecheck, Vitest y Playwright en cada PR.
 
 ## 6. Responsables en el flujo
 
@@ -101,3 +105,4 @@ Cada rama se integra con un Pull Request hacia `main` que incluye:
 - Sin autorización expresa de Alicia **nadie** hace `reset`, `rebase`, `checkout`/`switch`, `commit`, `push` ni `merge`, ni crea ramas, Issues o PRs.
 - Ninguna operación puede perder ni sobrescribir cambios existentes.
 - Develop y Testing trabajan en la rama ya activa y nunca cambian de rama por su cuenta.
+- El hook `.claude/hooks/guard.mjs` hace que Claude Code pida confirmación antes de ejecutar estas operaciones (y de crear o cerrar Issues, PRs y etiquetas con `gh`).
