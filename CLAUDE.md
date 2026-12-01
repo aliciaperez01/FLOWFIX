@@ -51,11 +51,14 @@ Máximo 3 ciclos de corrección por unidad antes de escalar a Alicia.
 ## Comandos
 
 ```bash
+npx supabase start   # Supabase local (Docker); usuarios en supabase/README.md
+npm run setup:env    # una vez: crea el entorno local desde supabase status (lo ejecuta Alicia)
 npm run dev          # http://localhost:3000
 npm run lint
 npm run typecheck
-npm test             # Vitest (tests/unit, tests/integration)
-npm run test:e2e     # Playwright (tests/e2e; arranca next dev)
+npm test             # Vitest (tests/unit), sin Supabase
+npm run test:integration  # Vitest contra Supabase local
+npm run test:e2e     # Playwright (tests/e2e; arranca next dev con Supabase)
 ```
 
 Una unidad se valida con los cuatro en verde.
@@ -71,5 +74,6 @@ Una unidad se valida con los cuatro en verde.
 
 ## Estado
 
-Fases 0 y unidades 1.1–1.2 integradas en `main` (PR #2). Reorganización de estructura (`src/`, `tests/e2e`, `.claude/`, `.github/`) pendiente de Issue y PR. Siguiente: 1.3 identidad visual → 1.4 base de datos (Supabase local, Docker) → 1.5 autenticación.
+Fase 1 completa: base técnica (#1), estructura (#3), identidad visual (#5, #7), base de datos con RLS (#9) y autenticación por rol (#11). Siguiente fase: pendiente de instrucciones (módulos de negocio de SPEC §3).
+Guards: `requireRole` en cada página, Server Action y acceso a datos (ARCHITECTURE §3).
 Decisiones confirmadas: bajas lógicas y cancelación (sin borrado físico), el técnico no cancela, solo el admin da de alta usuarios.
