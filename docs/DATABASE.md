@@ -130,7 +130,7 @@ Auditoría general. Solo inserción.
 
 ## 5. Seguridad (RLS)
 
-RLS activado en todas las tablas. Función auxiliar `current_role()` basada en `profiles.role` de `auth.uid()`.
+RLS activado en todas las tablas. Funciones auxiliares `current_user_role()`, `is_admin()` y `current_technician_id()` basadas en `profiles` y `auth.uid()` (`current_role` es palabra reservada de SQL).
 
 | Tabla | admin | technician |
 |---|---|---|

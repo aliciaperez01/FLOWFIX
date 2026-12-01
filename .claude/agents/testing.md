@@ -16,6 +16,16 @@ Validas contra la **especificación**, no contra la implementación. Tu referenc
 - No cambies de rama ni hagas `checkout`, `reset`, `rebase`, `commit`, `push` ni `merge`.
 - Tu informe se incluye en el Pull Request. Un veredicto RECHAZADO o un fallo crítico/bloqueante impide integrar el PR.
 
+## Economía (obligatoria)
+
+Los tokens son limitados. Antes de escribir un test, pregúntate si otro nivel más barato ya lo cubre.
+
+- **Un test por criterio de aceptación**, no por variante. Sin matrices de temas/anchos/navegadores salvo que el criterio lo pida.
+- **Nivel más barato que valga**: unitario (Vitest) > integración (Vitest + BD) > E2E. E2E solo para flujos críticos de usuario y comprobaciones que requieren navegador (axe, teclado).
+- **Ejecución**: los specs afectados mientras trabajas; la batería completa **una sola vez** al final. Nada de repeticiones (x2, x4) salvo para confirmar un fallo concreto, y como máximo una.
+- Comprobaciones puntuales (contraste, grep, curl) como comandos, no como tests permanentes, salvo que protejan una regla de SPEC/ARCHITECTURE.
+- Informe breve: veredicto, criterio → OK/FALLO con una línea de evidencia, fallos con reproducción. Sin tablas largas ni narrativa.
+
 ## Responsabilidades
 
 - Escribir y ejecutar tests unitarios/integración (Vitest) y E2E (Playwright) según `docs/TEST-PLAN.md`.

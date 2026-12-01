@@ -2,6 +2,10 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+// `npm test` no exige Supabase: la integración solo se incluye con `npm run test:integration`
+// (que pasa `--dir tests/integration`).
+const integration = process.argv.some((arg) => arg.replace(/\\/g, "/").includes("tests/integration"));
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -11,7 +15,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["tests/{unit,integration}/**/*.test.{ts,tsx}"],
+    include: [integration ? "**/*.test.ts" : "tests/unit/**/*.test.{ts,tsx}"],
+    testTimeout: integration ? 30_000 : 5_000,
+    hookTimeout: integration ? 60_000 : 10_000,
     exclude: ["tests/e2e/**", "node_modules/**"],
   },
 });
