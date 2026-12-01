@@ -49,7 +49,7 @@ for (const theme of THEMES) {
       await expect(page.locator("#contenido")).toBeFocused();
     });
 
-    for (const path of ["/", "/guia-estilo"]) {
+    for (const path of ["/login", "/guia-estilo"]) {
       test(`${path}: todos los elementos enfocables muestran foco visible`, async ({ page }) => {
         await gotoWithSystemTheme(page, path, theme);
         const seen: FocusInfo[] = [];
@@ -64,7 +64,7 @@ for (const theme of THEMES) {
           if (!f.visible) failures.push(`invisible: ${f.tag} «${f.name}»`);
           else if (!hasFocusIndicator(f)) failures.push(`sin foco visible: ${f.tag} «${f.name}» (${f.outline})`);
         }
-        expect(seen.length).toBeGreaterThan(path === "/" ? 1 : 15);
+        expect(seen.length).toBeGreaterThan(path === "/login" ? 3 : 15);
         expect(failures).toEqual([]);
       });
     }

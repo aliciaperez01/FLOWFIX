@@ -6,7 +6,7 @@ import { BG_RGB, bodyBg, gotoWithSystemTheme, isHydrated, THEMES, waitForHydrati
 
 const STORAGE_KEY_PATTERN = /flow|theme/i;
 
-for (const path of ["/", "/guia-estilo"]) {
+for (const path of ["/login", "/guia-estilo"]) {
   for (const theme of THEMES) {
     test(`${path}: sin elección guardada sigue al sistema (${theme})`, async ({ page }) => {
       await gotoWithSystemTheme(page, path, theme);
@@ -20,7 +20,7 @@ for (const path of ["/", "/guia-estilo"]) {
 }
 
 test("sin elección guardada, cambiar la preferencia del sistema cambia el tema", async ({ page }) => {
-  await gotoWithSystemTheme(page, "/", "light");
+  await gotoWithSystemTheme(page, "/login", "light");
   expect(await bodyBg(page)).toBe(BG_RGB.light);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => bodyBg(page)).toBe(BG_RGB.dark);
@@ -31,7 +31,7 @@ for (const system of THEMES) {
   const other = system === "light" ? "dark" : "light";
 
   test(`el interruptor cambia el tema y persiste al recargar (sistema ${system})`, async ({ page }) => {
-    await gotoWithSystemTheme(page, "/", system);
+    await gotoWithSystemTheme(page, "/login", system);
     const toggle = page.getByRole("button", { name: "Modo oscuro" });
 
     await toggle.click();
@@ -59,7 +59,7 @@ for (const system of THEMES) {
 }
 
 test("el interruptor funciona con teclado (Espacio y Enter)", async ({ page }) => {
-  await gotoWithSystemTheme(page, "/", "light");
+  await gotoWithSystemTheme(page, "/login", "light");
   const toggle = page.getByRole("button", { name: "Modo oscuro" });
   await toggle.focus();
   await page.keyboard.press("Space");
@@ -70,7 +70,7 @@ test("el interruptor funciona con teclado (Espacio y Enter)", async ({ page }) =
 
 test.describe("sin parpadeo: el tema se aplica antes de hidratar", () => {
   test("el HTML inicial lleva en <head> un script que aplica data-theme", async ({ request }) => {
-    const html = await (await request.get("/")).text();
+    const html = await (await request.get("/login")).text();
     const head = html.slice(0, html.indexOf("</head>"));
     const inline = [...head.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     expect(inline.some((s) => s.includes("localStorage") && s.includes("data-theme"))).toBe(true);
@@ -84,14 +84,14 @@ test.describe("sin parpadeo: el tema se aplica antes de hidratar", () => {
       await page.emulateMedia({ colorScheme: theme === "dark" ? "light" : "dark" });
 
       // 1.ª visita con JS completo: la app guarda la elección con su propia clave
-      await page.goto("/");
+      await page.goto("/login");
       await waitForHydration(page);
       await page.getByRole("button", { name: "Modo oscuro" }).click();
       await expect.poll(() => bodyBg(page)).toBe(BG_RGB[theme]);
 
       // 2.ª visita con los bundles de Next bloqueados: React no hidrata; solo corre el script inline
       await context.route("**/_next/static/**/*.js", (route) => route.abort());
-      await page.goto("/");
+      await page.goto("/login");
       const hydrated = await isHydrated(page);
       expect(hydrated, "React no debería haber hidratado").toBe(false);
       expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe(theme);
@@ -104,7 +104,7 @@ test.describe("sin parpadeo: el tema se aplica antes de hidratar", () => {
     }) => {
       await context.route("**/_next/static/**/*.js", (route) => route.abort());
       await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/");
+      await page.goto("/login");
       expect(await bodyBg(page)).toBe(BG_RGB[theme]);
     });
   }
