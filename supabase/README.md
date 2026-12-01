@@ -13,6 +13,12 @@ npx supabase stop
 Las variables que necesita la app están en `.env.example` (solo nombres). Los valores
 locales salen de `npx supabase status` y van en `.env.local`, que no se versiona.
 
+`npm run setup:env` lo genera automáticamente. En Windows añade al PATH las rutas de
+Docker Desktop (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` y
+`%ProgramFiles%\Docker\Docker\resources\bin`) aunque Git Bash no las tenga. Si falla,
+indica la causa: Docker no encontrado (instalarlo), Docker no responde (abrir Docker
+Desktop) o Supabase parado (`npx supabase start`).
+
 ## Migraciones
 
 | Archivo | Contenido |
