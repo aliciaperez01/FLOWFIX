@@ -6,8 +6,8 @@ describe("smoke: infraestructura de Vitest", () => {
     expect(typeof document.createElement).toBe("function");
   });
 
-  it("resuelve el alias @/ hacia la raíz del proyecto", async () => {
-    const pkg = await import("@/package.json");
-    expect(pkg.name).toBe("flow");
+  it("resuelve el alias @/ hacia src/", async () => {
+    const page = await import("@/app/page");
+    expect(typeof page.default).toBe("function");
   });
 });

@@ -25,44 +25,47 @@ Versión 0.1 · Fase 0. Alcance funcional en `SPEC.md`; datos en `DATABASE.md`; 
 - Persistencia real en Supabase; sin datos simulados en la aplicación.
 - Cambios pequeños, tipados y con test.
 
-## 3. Estructura de carpetas prevista
+## 3. Estructura de carpetas
+
+Todo el código de la aplicación vive en `src/` (alias `@/*` → `src/*`). Las carpetas se crean cuando llega su primer archivo; `(existe)` indica lo que ya hay.
 
 ```
-app/
-  (auth)/login/            # inicio de sesión
-  (admin)/                 # área admin (layout con comprobación de rol)
-    dashboard/
-    clients/
-    technicians/
-    work-orders/
-    planning/
-    activity/
-  (technician)/            # área técnico
-    my-orders/
-  layout.tsx, globals.css
-components/
-  ui/                      # shadcn/ui (generados)
-  <dominio>/               # componentes por módulo
-lib/
-  supabase/                # clientes server/browser y middleware de sesión
-  auth/                    # obtener usuario y rol, guards
-  validation/              # esquemas de entrada
-  domain/                  # reglas puras (transiciones, fechas) — testeables sin BD
+src/
+  app/                     # (existe) App Router
+    (auth)/login/          # inicio de sesión
+    (admin)/               # área admin (layout con comprobación de rol)
+      dashboard/ clients/ technicians/ work-orders/ planning/ activity/
+    (technician)/my-orders/
+    layout.tsx, page.tsx, globals.css   # (existe)
+  components/
+    ui/                    # shadcn/ui (generados)
+    <dominio>/             # componentes por módulo (clients, work-orders…)
+  lib/
+    supabase/              # clientes server/browser y sesión
+    auth/                  # usuario, rol, guards
+    validation/            # esquemas zod de entrada
+    domain/                # reglas puras (transiciones, fechas) — testeables sin BD
   types/                   # tipos generados de Supabase
-supabase/
-  migrations/
-  seed.sql
-tests/                     # Vitest (unit + integración)
-e2e/                       # Playwright
-docs/
-.claude/agents/            # develop.md, testing.md
+public/                    # (existe) estáticos; Next exige que esté en la raíz
+supabase/                  # migrations/, seed.sql, config.toml (unidad 1.4)
+tests/
+  unit/                    # (existe) Vitest
+  integration/             # Vitest + Supabase local
+  e2e/                     # (existe) Playwright
+docs/                      # (existe) documentación
+.github/                   # (existe) CI, plantillas de Issue y PR
+.claude/                   # (existe) agents/, rules/, hooks/, skills/, settings.json
 ```
+
+Por módulo de negocio no se crea una carpeta `features/` paralela: las rutas van en `src/app/`, los componentes en `src/components/<dominio>/` y la lógica en `src/lib/`, para que haya un único sitio para cada cosa.
+
+En la raíz quedan solo las configuraciones que las herramientas exigen ahí: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `next-env.d.ts`, `AGENTS.md` (lo regenera `next dev`), `CLAUDE.md`, `README.md`.
 
 Las rutas protegidas se comprueban en el layout de cada grupo y en cada Server Action (no solo en el middleware/proxy).
 
 ## 4. Reglas de negocio: dónde se aplican
 
-| Regla (SPEC §5) | `lib/domain` | Server Action | BD |
+| Regla (SPEC §5) | `src/lib/domain` | Server Action | BD |
 |---|---|---|---|
 | RN-01 técnico/cliente válido | — | comprobación previa | FK + trigger de activo |
 | RN-02 campos para completar | función pura | validación | CHECK |
@@ -79,7 +82,7 @@ Las rutas protegidas se comprueban en el layout de cada grupo y en cada Server A
 
 ## 6. Identidad visual
 
-Paleta exclusiva de FLOW (tokens en `app/globals.css` vía `@theme`):
+Paleta exclusiva de FLOW (tokens en `src/app/globals.css` vía `@theme`):
 
 | Token | Color | Código | Uso |
 |---|---|---|---|
@@ -124,7 +127,7 @@ Principio: la estética refuerza el uso, no compite con él. Herramienta profesi
 | Espaciado | escala de 4px (4, 8, 12, 16, 24, 32, 48) |
 | Transiciones | 150–200 ms `ease-out`, solo en color, sombra y opacidad |
 
-Los valores exactos se fijan en `app/globals.css` (`@theme`) y se usan siempre mediante tokens/utilidades, nunca con valores sueltos.
+Los valores exactos se fijan en `src/app/globals.css` (`@theme`) y se usan siempre mediante tokens/utilidades, nunca con valores sueltos.
 
 ### 6.3 Reglas de coherencia y accesibilidad
 
@@ -139,6 +142,6 @@ Los valores exactos se fijan en `app/globals.css` (`@theme`) y se usan siempre m
 
 ## 7. Calidad y CI
 
-- Scripts previstos: `lint`, `typecheck` (`tsc --noEmit`), `test` (Vitest), `test:e2e` (Playwright).
-- CI (GitHub Actions) y Vercel: definidos en fases posteriores.
+- Scripts: `lint`, `typecheck` (`next typegen && tsc --noEmit`, para que los tipos de rutas existan también en un clon limpio), `test` (Vitest), `test:e2e` (Playwright), `build`.
+- CI: `.github/workflows/ci.yml` ejecuta en cada PR y push a `main` lint, typecheck, build y Vitest, y después Playwright (chromium). Vercel: fase posterior.
 - Control de versiones: flujo Issue → rama → Testing → PR → merge, Conventional Commits y protección de `main`, según `docs/GIT-WORKFLOW.md`.

@@ -27,9 +27,9 @@ Validas contra la **especificación**, no contra la implementación. Tu referenc
 
 ## Límites estrictos
 
-- **Nunca modifiques código de producción** (`app/`, `components/`, `lib/`, `supabase/migrations/`) para que un test pase. Si el fallo está en producción, se reporta.
+- **Nunca modifiques código de producción** (`src/`, `supabase/`) para que un test pase. Si el fallo está en producción, se reporta.
 - **Nunca debilites, borres, marques como `skip` ni cambies la expectativa de un test** para ocultar un error. Un test solo se cambia si contradice la especificación, y eso se justifica en el informe.
-- Tus zonas: `tests/`, `e2e/`, configuración de Vitest/Playwright. No edites `docs/` ni `CLAUDE.md`.
+- Tus zonas: `tests/` (unit, integration, e2e), `vitest.config.ts` y `playwright.config.ts`. No edites `docs/`, `CLAUDE.md`, `.claude/` ni `.github/`.
 - No instales dependencias sin aprobación. No leas `.env*`. No escribas secretos. No hagas commit ni push.
 - Los datos de prueba van en fixtures o en una BD de pruebas; nunca contra datos reales de producción.
 

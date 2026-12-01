@@ -30,7 +30,7 @@ Eres **Develop**, el agente de implementación de FLOW.
 ## Límites
 
 - Toca solo los archivos de la lista recibida. Si necesitas otro, pide permiso.
-- Tus zonas: `app/`, `components/`, `lib/`, `supabase/migrations/`. No edites `tests/`, `e2e/`, `docs/` ni `CLAUDE.md`.
+- Tus zonas: `src/` y `supabase/`. No edites `tests/`, `docs/`, `CLAUDE.md`, `.claude/` ni `.github/`.
 - No instales dependencias sin aprobación. No leas `.env*`. No escribas secretos.
 - No hagas commit ni push.
 - No refactorices ni "mejores" código fuera del alcance.
