@@ -85,7 +85,9 @@ Cualquier otra transición se rechaza. `completed` y `cancelled` no se pueden mo
 
 ## 6. Requisitos no funcionales
 
-- Interfaz en español, B2B, clara y profesional, con la paleta de `ARCHITECTURE.md`.
+- Interfaz en español, B2B, clara y profesional, con la identidad visual de `ARCHITECTURE.md` §6.
+- Tema claro y oscuro, con interruptor visible; por defecto, el del sistema. La elección se recuerda en el navegador del usuario.
+- La prioridad de las órdenes se distingue de un vistazo (escala verde → rojo, con texto) y las urgentes destacan en todas las vistas.
 - Accesibilidad: contraste WCAG 2.1 AA, navegación por teclado, foco visible, formularios etiquetados.
 - Responsive: admin pensado para escritorio; técnico usable en móvil.
 - Seguridad: sin secretos en el repositorio; validación en servidor; RLS activado en todas las tablas.

@@ -15,7 +15,7 @@ src/components|lib|types   Se crean cuando haya código (ARCHITECTURE §3)
 public/             Estáticos (Next exige que esté en la raíz)
 tests/unit|integration|e2e   Vitest (unit, integración) · Playwright (e2e)
 supabase/           Migraciones, seed y config (desde la unidad 1.4)
-docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLOW
+docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLOW · design/vista-previa.html
 .github/            CI, plantillas de Issue y de PR
 .claude/agents/     orchestrator (sesión principal) · develop · testing
 .claude/rules/      Reglas por contexto (ui, database, tests) que se cargan solo al tocar esos archivos
@@ -66,7 +66,7 @@ Una unidad se valida con los cuatro en verde.
 - No instalar dependencias sin aprobación. No modificar archivos fuera de la tarea.
 - Persistencia real en Supabase; datos de ejemplo solo en `supabase/seed.sql` o fixtures de tests.
 - Antes de usar una API de Next.js, leer `node_modules/next/dist/docs/`.
-- Identidad visual: solo la paleta y los tokens de `docs/ARCHITECTURE.md` §6.
+- Identidad visual: tokens semánticos (tema claro y oscuro), escala de prioridad y patrones de `docs/ARCHITECTURE.md` §6; referencia visual en `docs/design/vista-previa.html`.
 - Respuestas breves; economizar tokens.
 
 ## Estado
