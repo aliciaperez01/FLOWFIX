@@ -1,26 +1,461 @@
+/*
+ * FLOW: identidad visual (docs/ARCHITECTURE.md §6).
+ * Único archivo con códigos de color. Los componentes usan solo los tokens
+ * semánticos (o sus utilidades de Tailwind), nunca valores sueltos.
+ */
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ------------------------------------------------------------------ */
+/* Variantes                                                           */
+/* ------------------------------------------------------------------ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Tema oscuro: elección guardada (data-theme) o, si no hay, la del sistema. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Estados de Radix (data-state) que usan los componentes de shadcn/ui. */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tokens: tema claro (por defecto)                                    */
+/* ------------------------------------------------------------------ */
+
+:root {
+  /* §6.2 color */
+  --bg: #F4FAFF;
+  --surface: #F4FAFF;
+  --panel: #FFFFFF;
+  --line: #DEE7E7;
+  --line-strong: #C9D4D6;
+  --accent: #B7ADCF;
+  --struct: #4F646F;
+  --text: #535657;
+  --text-strong: #3F4244;
+  --muted: #4F646F;
+  --nav-bg: #4F646F;
+  --nav-fg: #F4FAFF;
+
+  /* Botón principal: pizarra en ambos temas */
+  --btn-primary: #4F646F;
+  --btn-primary-hover: #43565F;
+  --btn-primary-active: #3A4B53;
+  --on-struct: #F4FAFF;
+
+  /* Navegación lateral: tintes claros sobre --nav-bg */
+  --nav-hover: rgb(244 250 255 / .08);
+  --nav-active: rgb(244 250 255 / .08); /* 4.89:1 con --nav-fg (§6.4) */
+  --nav-control: rgb(244 250 255 / .1);
+  --nav-control-hover: rgb(244 250 255 / .2);
+  --brand-from: #B7ADCF;
+  --brand-to: #DEE7E7;
+
+  /* §6.2 efectos */
+  --neo-dark: rgb(79 100 111 / .16);
+  --neo-light: rgb(255 255 255 / .85);
+  --glass-bg: rgb(244 250 255 / .72);
+  --glass-border: rgb(255 255 255 / .6);
+  --glass-shadow: rgb(79 100 111 / .14);
+  --overlay: rgb(27 34 37 / .32);
+  --hover-row: rgb(244 250 255 / .9);
+
+  /* Fondo ambiental */
+  --amb-1: rgb(183 173 207 / .26);
+  --amb-2: rgb(183 173 207 / .18);
+  --amb-3: rgb(222 231 231 / .55);
+
+  /* §6.3 prioridad (verde → rojo) y estados */
+  --p-low: #2F8F5B;
+  --p-med: #B08A12;
+  --p-high: #D06A2B;
+  --p-urgent: #C23B3B;
+  --ok-fg: #2E6B4E;
+  --err-fg: #A23B3B;
+
+  /* Valores comunes a ambos temas */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --neo-raised: 6px 6px 14px var(--neo-dark), -6px -6px 14px var(--neo-light);
+  --neo-soft: 3px 3px 7px var(--neo-dark), -3px -3px 7px var(--neo-light);
+  --neo-inset: inset 3px 3px 7px var(--neo-dark), inset -3px -3px 7px var(--neo-light);
+  --glass-blur: blur(16px) saturate(140%);
+  --glass-elevation: 0 8px 32px var(--glass-shadow);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--struct);
+  --ease: 180ms ease-out;
+  --nav-w: 224px;
+  --nav-w-collapsed: 68px;
+
+  /* Variables que esperan los componentes de shadcn/ui, mapeadas a FLOW.
+     --muted y --accent no se redefinen: son tokens propios de FLOW;
+     sus equivalentes shadcn se resuelven en @theme inline. */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--glass-bg);
+  --popover-foreground: var(--text-strong);
+  --primary: var(--btn-primary);
+  --primary-foreground: var(--on-struct);
+  --secondary: var(--line);
+  --secondary-foreground: var(--text-strong);
+  --muted-foreground: var(--muted);
+  --accent-foreground: var(--text-strong);
+  --destructive: var(--err-fg);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--struct);
+  --radius: var(--radius-md);
+
+  color-scheme: light;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tokens: tema oscuro (sistema sin elección guardada, o elección)      */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1B2225;
+    --surface: #20282C;
+    --panel: #222B2F;
+    --line: #33404A;
+    --line-strong: #44535C;
+    --accent: #B7ADCF;
+    --struct: #9DB1BB;
+    --text: #DEE7E7;
+    --text-strong: #F4FAFF;
+    --muted: #A7B6BC;
+    --nav-bg: #141A1D;
+    --nav-fg: #DEE7E7;
+    --nav-active: rgb(244 250 255 / .14);
+    --btn-primary: #4F646F;
+    --btn-primary-hover: #5B7280;
+    --btn-primary-active: #3A4B53;
+    --on-struct: #F4FAFF;
+    --neo-dark: rgb(0 0 0 / .5);
+    --neo-light: rgb(255 255 255 / .045);
+    --glass-bg: rgb(34 43 47 / .7);
+    --glass-border: rgb(255 255 255 / .09);
+    --glass-shadow: rgb(0 0 0 / .4);
+    --overlay: rgb(0 0 0 / .5);
+    --hover-row: rgb(255 255 255 / .03);
+    --amb-1: rgb(183 173 207 / .12);
+    --amb-2: rgb(183 173 207 / .08);
+    --amb-3: rgb(79 100 111 / .18);
+    --p-low: #5CC28B;
+    --p-med: #E2BF45;
+    --p-high: #F09358;
+    --p-urgent: #EC6A6A;
+    --ok-fg: #86D3AC;
+    --err-fg: #F09A9A;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1B2225;
+  --surface: #20282C;
+  --panel: #222B2F;
+  --line: #33404A;
+  --line-strong: #44535C;
+  --accent: #B7ADCF;
+  --struct: #9DB1BB;
+  --text: #DEE7E7;
+  --text-strong: #F4FAFF;
+  --muted: #A7B6BC;
+  --nav-bg: #141A1D;
+  --nav-fg: #DEE7E7;
+  --nav-active: rgb(244 250 255 / .14);
+  --btn-primary: #4F646F;
+  --btn-primary-hover: #5B7280;
+  --btn-primary-active: #3A4B53;
+  --on-struct: #F4FAFF;
+  --neo-dark: rgb(0 0 0 / .5);
+  --neo-light: rgb(255 255 255 / .045);
+  --glass-bg: rgb(34 43 47 / .7);
+  --glass-border: rgb(255 255 255 / .09);
+  --glass-shadow: rgb(0 0 0 / .4);
+  --overlay: rgb(0 0 0 / .5);
+  --hover-row: rgb(255 255 255 / .03);
+  --amb-1: rgb(183 173 207 / .12);
+  --amb-2: rgb(183 173 207 / .08);
+  --amb-3: rgb(79 100 111 / .18);
+  --p-low: #5CC28B;
+  --p-med: #E2BF45;
+  --p-high: #F09358;
+  --p-urgent: #EC6A6A;
+  --ok-fg: #86D3AC;
+  --err-fg: #F09A9A;
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ */
+/* Exposición a Tailwind                                               */
+/* ------------------------------------------------------------------ */
+
+@theme {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: ease-out;
+  --breakpoint-nav: 760px;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace;
+  --font-heading: var(--font-sans);
+
+  /* Tokens FLOW */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-struct: var(--struct);
+  --color-text: var(--text);
+  --color-text-strong: var(--text-strong);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-fg: var(--nav-fg);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active);
+  --color-nav-control: var(--nav-control);
+  --color-nav-control-hover: var(--nav-control-hover);
+  --color-on-struct: var(--on-struct);
+  --color-primary-hover: var(--btn-primary-hover);
+  --color-primary-active: var(--btn-primary-active);
+  --color-overlay: var(--overlay);
+  --color-hover-row: var(--hover-row);
+  --color-p-low: var(--p-low);
+  --color-p-med: var(--p-med);
+  --color-p-high: var(--p-high);
+  --color-p-urgent: var(--p-urgent);
+  --color-ok-fg: var(--ok-fg);
+  --color-err-fg: var(--err-fg);
+
+  /* Nombres de shadcn/ui → tokens FLOW.
+     Ojo: en Tailwind, "muted" es un fondo (--line) y "muted-foreground"
+     es el texto secundario de FLOW (--muted). */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--line);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilidades de estilo (§6.1): neo, vidrio y foco                      */
+/* ------------------------------------------------------------------ */
+
+@utility neo-raised {
+  box-shadow: var(--neo-raised);
+}
+@utility neo-soft {
+  box-shadow: var(--neo-soft);
+}
+@utility neo-inset {
+  box-shadow: var(--neo-inset);
+}
+
+/* Vidrio: solo modales, menús y elementos flotantes. Nunca junto a neo. */
+@utility glass {
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-elevation);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+
+  /* §6.5 regla 7: sin backdrop-filter, superficie opaca */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--surface);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Anillo de foco de §6.2 (con fondo, para usar sobre superficies sin sombra). */
+@utility focus-ring {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* Tinte de prioridad: el elemento define --p con uno de --p-low…--p-urgent. */
+@utility tint-p {
+  background-color: color-mix(in srgb, var(--p) 16%, transparent);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--line);
+  }
+
+  html {
+    min-height: 100%;
+  }
+
+  body {
+    min-height: 100vh;
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    /* Fondo ambiental: gradientes fijos, sin animación (§6.1) */
+    background:
+      radial-gradient(60rem 40rem at 85% -10%, var(--amb-1), transparent 60%),
+      radial-gradient(40rem 30rem at 10% 110%, var(--amb-2), transparent 60%),
+      radial-gradient(30rem 24rem at 40% 40%, var(--amb-3), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+    transition: background-color var(--ease), color var(--ease);
+  }
+
+  /* Foco visible por defecto: 2px pizarra con separación de 2px
+     (equivalente a --focus, compatible con las sombras neo). */
+  :focus-visible {
+    outline: 2px solid var(--struct);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* §6.5 regla 6: sin transiciones ni animaciones no esenciales */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Navegación lateral plegable (AppShell)                              */
+/* ------------------------------------------------------------------ */
+
+/* Sin capa: debe ganar a las utilidades de padding de los componentes. */
+.flow-side {
+  width: var(--nav-w);
+  transition: width var(--ease), background-color var(--ease);
+}
+.flow-brand-mark {
+  background: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+}
+.flow-side[data-state="collapsed"] {
+  width: var(--nav-w-collapsed);
+}
+.flow-side[data-state="collapsed"] .flow-side-top {
+  flex-direction: column;
+}
+.flow-side[data-state="collapsed"] .flow-side-brand {
+  padding-left: 0;
+}
+.flow-side[data-state="collapsed"] .flow-side-label {
+  @apply sr-only;
+}
+.flow-side[data-state="collapsed"] .flow-side-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+.flow-side[data-state="collapsed"] .flow-side-chevron {
+  transform: rotate(180deg);
+}
+
+/* Antes de hidratar (sin data-state), en ≤ 760px ya se pinta plegada. */
+@media (max-width: 760px) {
+  .flow-side:not([data-state]) {
+    width: var(--nav-w-collapsed);
+  }
+  .flow-side:not([data-state]) .flow-side-top {
+    flex-direction: column;
+  }
+  .flow-side:not([data-state]) .flow-side-brand {
+    padding-left: 0;
+  }
+  .flow-side:not([data-state]) .flow-side-label {
+    @apply sr-only;
+  }
+  .flow-side:not([data-state]) .flow-side-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .flow-side:not([data-state]) .flow-side-chevron {
+    transform: rotate(180deg);
+  }
 }

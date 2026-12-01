@@ -46,7 +46,7 @@ src/
     validation/            # esquemas zod de entrada
     domain/                # reglas puras (transiciones, fechas) — testeables sin BD
   types/                   # tipos generados de Supabase
-public/                    # (existe) estáticos; Next exige que esté en la raíz
+public/                    # estáticos (se crea cuando haga falta; Next exige que esté en la raíz)
 supabase/                  # migrations/, seed.sql, config.toml (unidad 1.4)
 tests/
   unit/                    # (existe) Vitest
@@ -180,7 +180,7 @@ Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
 
 ### 6.4 Patrones de interfaz
 
-- **Navegación lateral** (`--nav-bg`): icono + texto por sección (Órdenes, Planificación, Clientes, Técnicos, Actividad). Botón para **plegarla en un carril de iconos** (224px ↔ 68px); plegada, cada icono muestra su nombre como etiqueta accesible y `title`. En pantallas ≤ 760px empieza plegada. Sección activa: fondo claro al 14 % y filete izquierdo lavanda.
+- **Navegación lateral** (`--nav-bg`): icono + texto por sección (Órdenes, Planificación, Clientes, Técnicos, Actividad). Botón para **plegarla en un carril de iconos** (224px ↔ 68px); plegada, cada icono muestra su nombre como etiqueta accesible y `title`. En pantallas ≤ 760px empieza plegada. Sección activa: fondo blanco al 8 % en tema claro (contraste ≈ 4.9:1) y al 14 % en oscuro (≈ 9.3:1), filete izquierdo lavanda y texto al 100 % (el resto al 82 %).
 - **Interruptor de tema**: botón píldora neo hundida con sol y luna y un mando neo que se desliza. `aria-pressed` = modo oscuro. Por defecto sigue `prefers-color-scheme`; la elección se guarda por usuario en el navegador.
 - **Panel de administración en bento** (neomorfismo), cada tarjeta con estructura propia:
   - **Semana** (panel principal, todo el ancho, `--radius-lg`): navegación anterior/siguiente, selector Día/Semana/Técnico, leyenda de prioridad, una columna hundida por día laborable con carga del día, tarjetas de orden (hora, técnico o «Sin asignar», cliente, intervención, franja de prioridad) y huecos libres con borde discontinuo. Día actual con anillo lavanda.

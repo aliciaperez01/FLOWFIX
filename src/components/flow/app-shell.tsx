@@ -1,0 +1,144 @@
+"use client";
+
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Activity,
+  Building2,
+  CalendarDays,
+  ChevronLeft,
+  ClipboardList,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+/*
+ * Navegación lateral plegable (§6.4): 224px ↔ 68px. Plegada, cada enlace
+ * conserva su nombre accesible (texto sr-only) y un title.
+ * En pantallas ≤ 760px empieza plegada; antes de hidratar lo resuelve el CSS
+ * (.flow-side sin data-state) para que no haya salto.
+ *
+ * Las rutas de las secciones aún no existen: los enlaces se muestran con
+ * href="#" y aria-disabled="true", y no navegan. Cuando exista la ruta,
+ * se pone `available: true` y se cambiará <a> por <Link>.
+ */
+
+export type NavSection = "work-orders" | "planning" | "clients" | "technicians" | "activity";
+
+type NavItem = {
+  id: NavSection;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  available: boolean;
+};
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { id: "work-orders", label: "Órdenes de trabajo", href: "/work-orders", icon: ClipboardList, available: false },
+  { id: "planning", label: "Planificación", href: "/planning", icon: CalendarDays, available: false },
+  { id: "clients", label: "Clientes", href: "/clients", icon: Building2, available: false },
+  { id: "technicians", label: "Técnicos", href: "/technicians", icon: Wrench, available: false },
+  { id: "activity", label: "Actividad", href: "/activity", icon: Activity, available: false },
+];
+
+const NARROW_QUERY = "(max-width: 760px)";
+
+function subscribeNarrow(onChange: () => void) {
+  const media = window.matchMedia(NARROW_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+export function AppShell({
+  children,
+  current,
+}: {
+  children: ReactNode;
+  current?: NavSection;
+}) {
+  const sideId = useId();
+  // null en servidor: el ancho inicial lo decide el CSS por media query.
+  const narrow = useSyncExternalStore<boolean | null>(
+    subscribeNarrow,
+    () => window.matchMedia(NARROW_QUERY).matches,
+    () => null,
+  );
+  // La elección manual vale mientras no cambie el tipo de pantalla.
+  const [manual, setManual] = useState<{ collapsed: boolean; narrow: boolean | null } | null>(null);
+  const collapsed: boolean | null =
+    manual && manual.narrow === narrow ? manual.collapsed : narrow;
+
+  function toggle() {
+    const isCollapsed = collapsed ?? false;
+    setManual({ collapsed: !isCollapsed, narrow });
+  }
+
+  const state = collapsed === null ? undefined : collapsed ? "collapsed" : "expanded";
+
+  return (
+    <div className="grid min-h-screen grid-cols-[auto_minmax(0,1fr)]">
+      <aside
+        id={sideId}
+        aria-label="Menú lateral"
+        data-state={state}
+        className="flow-side sticky top-0 flex h-screen flex-col gap-5 bg-nav-bg px-3 py-5 text-nav-fg"
+      >
+        <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
+          <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] font-bold tracking-[0.14em] whitespace-nowrap">
+            <span aria-hidden="true" className="flow-brand-mark size-5.5 shrink-0 rounded-sm" />
+            <span className="flow-side-label">FLOW</span>
+          </div>
+          <button
+            type="button"
+            aria-controls={sideId}
+            aria-expanded={collapsed === null ? undefined : !collapsed}
+            aria-label={collapsed ? "Desplegar menú" : "Plegar menú"}
+            title={collapsed ? "Desplegar menú" : "Plegar menú"}
+            onClick={toggle}
+            className="grid size-8 shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
+          >
+            <ChevronLeft aria-hidden="true" className="flow-side-chevron size-4.5 transition-transform" />
+          </button>
+        </div>
+
+        <nav aria-label="Navegación principal">
+          <ul className="flex flex-col gap-0.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isCurrent = item.id === current;
+              const title = item.available ? item.label : `${item.label} (próximamente)`;
+              return (
+                <li key={item.id}>
+                  <a
+                    href={item.available ? item.href : "#"}
+                    aria-disabled={item.available ? undefined : true}
+                    aria-current={isCurrent ? "page" : undefined}
+                    title={title}
+                    onClick={item.available ? undefined : (event) => event.preventDefault()}
+                    className={cn(
+                      "flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent",
+                      isCurrent && "bg-nav-active opacity-100 shadow-[inset_3px_0_0_var(--accent)]",
+                      !item.available && "cursor-not-allowed",
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
+                    <span className="flow-side-label">{item.label}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </aside>
+
+      <main
+        id="contenido"
+        tabIndex={-1}
+        className="flex min-w-0 flex-col gap-7 px-4 pt-7 pb-12 outline-none min-[761px]:px-8"
+      >
+        {children}
+      </main>
+    </div>
+  );
+}
