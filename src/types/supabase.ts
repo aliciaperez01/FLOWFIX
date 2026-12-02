@@ -176,8 +176,22 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"list_users":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"email": string,"full_name": string,"id": string,"is_active": boolean,"role": Database["public"]['Enums']["user_role"]
+            }[]
+                           },
+"register_user_profile":
+{ Args: { "p_full_name": string,"p_phone": string,"p_role": Database["public"]['Enums']["user_role"],"p_specialty": string,"p_user_id": string }; Returns: string
+                           },
+"revoke_user_sessions":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "set_technician_active":
 { Args: { "p_active": boolean,"p_id": string }; Returns: string
+                           },
+"set_user_active":
+{ Args: { "p_active": boolean,"p_user_id": string }; Returns: string
                            },
 "update_technician":
 { Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string
