@@ -74,6 +74,8 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 | RN-05 permisos por rol | — | guard de rol | RLS |
 | RN-06 borrado consistente | — | sin acciones de borrado | FK RESTRICT, sin DELETE en RLS |
 
+- **Fechas y zona horaria:** en BD todo es `timestamptz` (UTC). La interfaz muestra y filtra en la zona fija `Europe/Madrid` (`APP_TIME_ZONE`, `src/lib/work-orders/dates.ts`), para que el HTML no dependa de la zona del servidor; los formularios también se interpretan en `Europe/Madrid` (un `datetime-local` de 09:00 es 09:00 en Madrid, esté donde esté el navegador), y al editar se rellenan en esa misma zona.
+
 ## 5. Configuración y secretos
 
 - Variables previstas: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (públicas por diseño, protegidas por RLS), `SUPABASE_SERVICE_ROLE_KEY` (solo servidor, solo si es imprescindible, p. ej. alta de usuarios por el admin).

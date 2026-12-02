@@ -103,7 +103,6 @@ describe("Issue #19 · alta de usuarios", () => {
   });
 
   it("CA-3: email repetido o contraseña corta → error legible por campo y nada creado", async () => {
-    const before = (await serviceClient().auth.admin.listUsers({ perPage: 1000 })).data.users.length;
     as(admin);
     const dup = await createUserAction(
       idle,
@@ -121,7 +120,9 @@ describe("Issue #19 · alta de usuarios", () => {
     expect(short.status).toBe("error");
     expect(short.fieldErrors.password).toMatch(/al menos 8/);
     expect(await authUserByEmail(mail)).toBeUndefined();
-    expect((await serviceClient().auth.admin.listUsers({ perPage: 1000 })).data.users.length).toBe(before);
+    // Solo filas de este test (otros archivos crean usuarios en paralelo): el email repetido sigue siendo uno.
+    const users = (await serviceClient().auth.admin.listUsers({ perPage: 1000 })).data.users;
+    expect(users.filter((u) => u.email?.toLowerCase() === "admin@flow.local")).toHaveLength(1);
     const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).in("full_name", ["Duplicado", "Corta"]);
     expect(count).toBe(0);
   });
