@@ -22,7 +22,7 @@ import {
   updateWorkOrderAction,
   type WorkOrderFormState,
 } from "@/lib/work-orders/actions";
-import { isoToLocalInput, localInputToIso } from "@/lib/work-orders/dates";
+import { isoToZonedLocalInput } from "@/lib/work-orders/dates";
 import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 import type { WorkOrderField } from "@/lib/validation/work-orders";
 import { WORK_ORDER_PRIORITIES } from "@/types/work-order";
@@ -73,16 +73,39 @@ export function WorkOrderFormDialog(props: Props) {
   );
 }
 
+type FieldProps = {
+  id: string;
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  error?: string;
+  children: ReactNode;
+};
+
+/* Etiqueta, control y error (el control lleva aria-invalid y aria-describedby). */
+function FormField({ id, label, required, wide, error, children }: FieldProps) {
+  return (
+    <div className={wide ? "flex flex-col gap-2 sm:col-span-2" : "flex flex-col gap-2"}>
+      <Label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden="true">*</span> : null}
+      </Label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="flex items-start gap-1.5 text-xs text-err-fg">
+          <AlertCircle aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onSuccess: () => void }) {
   const announce = useAnnounce();
   const action = order ? updateWorkOrderAction : createWorkOrderAction;
   const [state, formAction, pending] = useActionState(
     async (prev: WorkOrderFormState, formData: FormData) => {
-      /* datetime-local va en la hora del navegador: se envía en ISO con zona. */
-      for (const name of ["scheduled_start", "scheduled_end"] as const) {
-        const raw = formData.get(name);
-        formData.set(name, localInputToIso(typeof raw === "string" ? raw : ""));
-      }
       const result = await action(prev, formData);
       if (result.status === "success") {
         announce(result.message ?? "");
@@ -94,40 +117,28 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
   );
 
   const idPrefix = `work-order-${order?.id ?? "new"}`;
-  const value = (field: WorkOrderField, fallback = "") =>
-    state.values[field] ?? (order ? String(order[field as keyof WorkOrderRow] ?? "") : fallback);
-
-  /* Etiqueta, control y error accesibles (aria-invalid + aria-describedby). */
-  const field = (name: WorkOrderField, label: string, required: boolean, wide: boolean, render: (a11y: {
-    id: string;
-    name: WorkOrderField;
-    "aria-invalid"?: true;
-    "aria-describedby"?: string;
-  }) => ReactNode) => {
-    const id = `${idPrefix}-${name}`;
+  const idOf = (name: WorkOrderField) => `${idPrefix}-${name}`;
+  const a11y = (name: WorkOrderField) => {
     const error = state.fieldErrors[name];
-    const errorId = error ? `${id}-error` : undefined;
-    return (
-      <div className={wide ? "flex flex-col gap-2 sm:col-span-2" : "flex flex-col gap-2"}>
-        <Label htmlFor={id}>
-          {label}
-          {required ? <span aria-hidden="true">*</span> : null}
-        </Label>
-        {render({ id, name, "aria-invalid": error ? true : undefined, "aria-describedby": errorId })}
-        {error ? (
-          <p id={errorId} className="flex items-start gap-1.5 text-xs text-err-fg">
-            <AlertCircle aria-hidden="true" className="mt-px size-3.5 shrink-0" />
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
+    return {
+      id: idOf(name),
+      name,
+      "aria-invalid": error ? (true as const) : undefined,
+      "aria-describedby": error ? `${idOf(name)}-error` : undefined,
+    };
+  };
+  /* Lo enviado (si hubo error) o el dato de la orden. Las fechas van como hora de pared de APP_TIME_ZONE. */
+  const value = (name: WorkOrderField, fallback = "") => {
+    const sent = state.values[name];
+    if (sent !== undefined) return sent;
+    if (!order) return fallback;
+    if (name === "scheduled_start" || name === "scheduled_end") return isoToZonedLocalInput(order[name]);
+    return String(order[name as keyof WorkOrderRow] ?? "");
   };
 
   const activeClients = clients?.filter((client) => client.is_active) ?? [];
   const activeTechnicians = technicians?.filter((technician) => technician.is_active) ?? [];
-  const start = isoToLocalInput(value("scheduled_start"));
-  const end = isoToLocalInput(value("scheduled_end"));
+  const errors = state.fieldErrors;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -143,56 +154,57 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
         </p>
       ) : null}
 
+      {/* `key` con el valor: tras un error, React reinicia el formulario y así se rellena con lo enviado. */}
       <div className="grid gap-4 sm:grid-cols-2">
-        {order
-          ? null
-          : field("client_id", "Cliente", true, true, (a11y) => (
-              <select
-                {...a11y}
-                required
-                defaultValue={value("client_id")}
-                key={`client-${value("client_id")}`}
-                className={SELECT_CLASS}
-              >
-                <option value="" disabled>
-                  Elige un cliente activo
+        {order ? null : (
+          <FormField id={idOf("client_id")} label="Cliente" required wide error={errors.client_id}>
+            <select
+              key={`client-${value("client_id")}`}
+              {...a11y("client_id")}
+              required
+              defaultValue={value("client_id")}
+              className={SELECT_CLASS}
+            >
+              <option value="" disabled>
+                Elige un cliente activo
+              </option>
+              {activeClients.map((client) => (
+                <option key={client.id} value={client.id}>
+                  {client.name}
                 </option>
-                {activeClients.map((client) => (
-                  <option key={client.id} value={client.id}>
-                    {client.name}
-                  </option>
-                ))}
-              </select>
-            ))}
+              ))}
+            </select>
+          </FormField>
+        )}
 
-        {field("title", "Título", true, true, (a11y) => (
+        <FormField id={idOf("title")} label="Título" required wide error={errors.title}>
           <Input
-            {...a11y}
+            key={`title-${value("title")}`}
+            {...a11y("title")}
             required
             maxLength={200}
             autoComplete="off"
             defaultValue={value("title")}
-            key={`title-${value("title")}`}
           />
-        ))}
+        </FormField>
 
-        {field("description", "Descripción", false, true, (a11y) => (
+        <FormField id={idOf("description")} label="Descripción" wide error={errors.description}>
           <textarea
-            {...a11y}
+            key={`description-${value("description")}`}
+            {...a11y("description")}
             maxLength={2000}
             rows={3}
             defaultValue={value("description")}
-            key={`description-${value("description")}`}
             className={TEXTAREA_CLASS}
           />
-        ))}
+        </FormField>
 
-        {field("priority", "Prioridad", true, false, (a11y) => (
+        <FormField id={idOf("priority")} label="Prioridad" required error={errors.priority}>
           <select
-            {...a11y}
+            key={`priority-${value("priority", "medium")}`}
+            {...a11y("priority")}
             required
             defaultValue={value("priority", "medium")}
-            key={`priority-${value("priority", "medium")}`}
             className={SELECT_CLASS}
           >
             {WORK_ORDER_PRIORITIES.map((priority) => (
@@ -201,34 +213,46 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
               </option>
             ))}
           </select>
-        ))}
+        </FormField>
 
-        {order
-          ? null
-          : field("technician_id", "Técnico", false, false, (a11y) => (
-              <select
-                {...a11y}
-                defaultValue={value("technician_id")}
-                key={`technician-${value("technician_id")}`}
-                className={SELECT_CLASS}
-              >
-                <option value="">Sin técnico (pendiente)</option>
-                {activeTechnicians.map((technician) => (
-                  <option key={technician.id} value={technician.id}>
-                    {technician.name}
-                  </option>
-                ))}
-              </select>
-            ))}
+        {order ? null : (
+          <FormField id={idOf("technician_id")} label="Técnico" error={errors.technician_id}>
+            <select
+              key={`technician-${value("technician_id")}`}
+              {...a11y("technician_id")}
+              defaultValue={value("technician_id")}
+              className={SELECT_CLASS}
+            >
+              <option value="">Sin técnico (pendiente)</option>
+              {activeTechnicians.map((technician) => (
+                <option key={technician.id} value={technician.id}>
+                  {technician.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
 
-        {field("scheduled_start", "Inicio planificado", false, false, (a11y) => (
-          <Input {...a11y} type="datetime-local" defaultValue={start} key={`start-${start}`} />
-        ))}
+        <FormField id={idOf("scheduled_start")} label="Inicio planificado" error={errors.scheduled_start}>
+          <Input
+            key={`start-${value("scheduled_start")}`}
+            {...a11y("scheduled_start")}
+            type="datetime-local"
+            defaultValue={value("scheduled_start")}
+          />
+        </FormField>
 
-        {field("scheduled_end", "Fin planificado", false, false, (a11y) => (
-          <Input {...a11y} type="datetime-local" defaultValue={end} key={`end-${end}`} />
-        ))}
+        <FormField id={idOf("scheduled_end")} label="Fin planificado" error={errors.scheduled_end}>
+          <Input
+            key={`end-${value("scheduled_end")}`}
+            {...a11y("scheduled_end")}
+            type="datetime-local"
+            defaultValue={value("scheduled_end")}
+          />
+        </FormField>
       </div>
+
+      <p className="text-xs text-muted-foreground">Las fechas se indican en hora peninsular española (Madrid).</p>
 
       <DialogFooter>
         <Button type="submit" disabled={pending} aria-disabled={pending || undefined}>

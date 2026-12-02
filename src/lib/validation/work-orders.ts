@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { zonedLocalToIso } from "@/lib/work-orders/dates";
 import {
   WORK_ORDER_PRIORITIES,
   WORK_ORDER_STATUSES,
@@ -9,10 +10,26 @@ import {
 /* z.guid y no z.uuid: los ids del seed no siguen la variante RFC 4122. */
 export const workOrderIdSchema = z.guid();
 
-/* Fecha planificada: ISO con zona (la convierte el formulario) o vacío → null. */
+/*
+ * Fecha planificada: valor de `datetime-local` (hora de pared, sin zona) que se
+ * interpreta siempre en APP_TIME_ZONE y se guarda en ISO UTC; vacío → null.
+ * Un ISO con zona explícita se acepta tal cual.
+ */
 const optionalDateTime = z
-  .union([z.literal(""), z.iso.datetime({ offset: true })], { error: "Escribe una fecha y hora válidas." })
-  .transform((value) => (value === "" ? null : value));
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    /* Con zona explícita (ISO con Z u offset) no hay ambigüedad: se respeta. */
+    const iso = z.iso.datetime({ offset: true }).safeParse(value).success
+      ? new Date(value).toISOString()
+      : zonedLocalToIso(value);
+    if (!iso) {
+      ctx.addIssue({ code: "custom", message: "Escribe una fecha y hora válidas." });
+      return z.NEVER;
+    }
+    return iso;
+  });
 
 /* Texto opcional: recorta espacios y guarda null si queda vacío. */
 const optionalText = (max: number, message: string) =>
