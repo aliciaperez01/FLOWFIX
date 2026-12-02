@@ -83,24 +83,34 @@ test.describe("admin", () => {
     await expect(rows.first()).toContainText(`E2E Lista baja ${id}`);
   });
 
-  test("CA-2: crear una orden con técnico la deja asignada y aparece en la lista", async ({ page }) => {
-    const title = `E2E Alta ${uid()}`;
-    await page.goto("/work-orders");
-    await page.getByRole("button", { name: "Nueva orden" }).click();
-    const dialog = page.getByRole("dialog", { name: "Nueva orden" });
-    await dialog.getByLabel("Cliente").selectOption({ label: "Hotel Macarena" });
-    await dialog.getByLabel("Título").fill(title);
-    await dialog.getByLabel("Prioridad").selectOption("high");
-    await dialog.getByLabel("Técnico").selectOption({ label: "Teresa Técnica" });
-    await dialog.getByLabel("Inicio planificado").fill("2030-04-01T09:00");
-    await dialog.getByLabel("Fin planificado").fill("2030-04-01T11:00");
-    await dialog.getByRole("button", { name: "Crear orden" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole("status")).toContainText("creada y asignada");
-    await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
-    await expect(row(page, title)).toContainText("Asignada");
-    await expect(row(page, title)).toContainText("Teresa Técnica");
-    await expect(row(page, title)).toContainText("1/4/30, 9:00");
+  test.describe("navegador en UTC (como el CI)", () => {
+    test.use({ timezoneId: "UTC" });
+
+    test("CA-2: crear una orden con técnico la deja asignada; las horas se interpretan en Europe/Madrid", async ({ page }) => {
+      const title = `E2E Alta ${uid()}`;
+      await page.goto("/work-orders");
+      await page.getByRole("button", { name: "Nueva orden" }).click();
+      const dialog = page.getByRole("dialog", { name: "Nueva orden" });
+      await dialog.getByLabel("Cliente").selectOption({ label: "Hotel Macarena" });
+      await dialog.getByLabel("Título").fill(title);
+      await dialog.getByLabel("Prioridad").selectOption("high");
+      await dialog.getByLabel("Técnico").selectOption({ label: "Teresa Técnica" });
+      await dialog.getByLabel("Inicio planificado").fill("2030-04-01T09:00");
+      await dialog.getByLabel("Fin planificado").fill("2030-04-01T11:00");
+      await dialog.getByRole("button", { name: "Crear orden" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("status")).toContainText("creada y asignada");
+      await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
+      await expect(row(page, title)).toContainText("Asignada");
+      await expect(row(page, title)).toContainText("Teresa Técnica");
+      await expect(row(page, title)).toContainText("1/4/30, 9:00");
+      await expect(row(page, title)).toContainText("1/4/30, 11:00");
+      // Al editar, el campo vuelve con la hora de pared de Madrid, no la del navegador.
+      await row(page, title).getByRole("button", { name: /Editar/ }).click();
+      const edit = page.getByRole("dialog", { name: /Editar orden/ });
+      await expect(edit.getByLabel("Inicio planificado")).toHaveValue("2030-04-01T09:00");
+      await expect(edit.getByLabel("Fin planificado")).toHaveValue("2030-04-01T11:00");
+    });
   });
 
   test("CA-4: asignar una orden pendiente a un técnico activo", async ({ page }) => {
