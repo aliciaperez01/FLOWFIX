@@ -138,6 +138,11 @@ Cuando una acción escribe en varias tablas, va en una función para que sea **t
 
 - `list_users()`: devuelve `(id, full_name, email, role, is_active, created_at)` uniendo `profiles` con `auth.users` (el email solo vive en Auth; no se duplica). Única función `SECURITY DEFINER` (necesita leer `auth.users`): `set search_path = ''`, comprueba `is_admin()` al principio (42501 si no) y solo devuelve esas columnas. Ejecutable solo por `authenticated`.
 - `revoke_user_sessions(p_user_id uuid)`: borra sus filas de `auth.sessions` (y con ellas los refresh tokens), para que al desbloquear tenga que iniciar sesión de nuevo. `SECURITY DEFINER` (escribe en el esquema `auth`), `search_path = ''`, comprueba `is_admin()` (42501) y no permite revocarse a uno mismo. La llama `set_user_active` al bloquear, dentro de la misma transacción; no se ejecuta directamente desde la app.
+- Órdenes de trabajo del admin (Issue #21), todas `SECURITY INVOKER`, `search_path = ''`, 42501 si no es admin, P0002 si la orden no existe, y registro en `activity_logs` (entity_type `work_order`) en la misma transacción. Las reglas de §4 (transiciones, RN-01, RN-03, historial) las siguen aplicando los triggers; las funciones no las duplican:
+  - `create_work_order(p_client_id, p_title, p_description, p_priority, p_scheduled_start, p_scheduled_end, p_technician_id)` → devuelve `id` y `code`. Con técnico nace `assigned`; sin él, `pending`. `created_by = auth.uid()`. Log `create`.
+  - `update_work_order(p_id, p_title, p_description, p_priority, p_scheduled_start, p_scheduled_end)`: solo datos, no estado ni técnico. Rechaza órdenes `completed`/`cancelled`. Log `update`.
+  - `assign_work_order(p_id, p_technician_id)`: con técnico → `assigned` (asignar o reasignar); con `null` → `pending` (desasignar). Log `assign`. Rechaza con 23514 (`ASSIGN_NOOP`) una asignación sin cambio, para no dejar registros vacíos.
+  - `cancel_work_order(p_id)`: → `cancelled`. Log `cancel`.
 - Desbloquear un usuario no reactiva su ficha de técnico: se reactiva aparte desde `/technicians`. Los registros usan `entity_type = 'profile'`.
 
 ## 5. Seguridad (RLS)
