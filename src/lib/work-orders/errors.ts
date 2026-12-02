@@ -14,6 +14,10 @@ export const WORK_ORDER_ERRORS = {
   transition: "Esa acción no está permitida en el estado actual de la orden.",
   noop: "La orden ya tiene esa asignación.",
   title: "Escribe el título de la orden.",
+  notAssigned: "Esta orden no está asignada a ti.",
+  resolution: "Escribe las notas de resolución para completar la orden.",
+  futureDate: "Las horas de inicio y fin de la orden no pueden ser futuras.",
+  completedBeforeStart: "La orden no puede completarse antes de haberse iniciado.",
 } as const;
 
 export function workOrderErrorMessage(
@@ -23,17 +27,26 @@ export function workOrderErrorMessage(
   if (!error) return fallback;
   const message = error.message ?? "";
 
-  if (error.code === "42501") return WORK_ORDER_ERRORS.forbidden;
+  if (error.code === "42501") {
+    /* Técnico (RN-05): orden ajena o transición que no le corresponde. */
+    if (message.includes("no está asignada a este técnico")) return WORK_ORDER_ERRORS.notAssigned;
+    if (message.includes("no permitida al técnico") || message.includes("solo edita órdenes en curso")) {
+      return WORK_ORDER_ERRORS.transition;
+    }
+    return WORK_ORDER_ERRORS.forbidden;
+  }
   if (error.code === "P0002") return WORK_ORDER_ERRORS.notFound;
   if (error.code !== "23514") return fallback;
 
   if (message.includes("RN-01: el cliente")) return WORK_ORDER_ERRORS.inactiveClient;
   if (message.includes("RN-01: el técnico")) return WORK_ORDER_ERRORS.inactiveTechnician;
-  if (message.includes("work_orders_schedule_order_chk") || message.includes("RN-03")) {
-    return WORK_ORDER_ERRORS.schedule;
-  }
+  if (message.includes("work_orders_schedule_order_chk")) return WORK_ORDER_ERRORS.schedule;
+  /* RN-03 de ejecución: started_at/completed_at futuras o completed_at < started_at. */
+  if (message.includes("no puede ser futura")) return WORK_ORDER_ERRORS.futureDate;
+  if (message.includes("work_orders_completed_after_started_chk")) return WORK_ORDER_ERRORS.completedBeforeStart;
   if (message.includes("no se puede modificar")) return WORK_ORDER_ERRORS.final;
   if (message.includes("ASSIGN_NOOP")) return WORK_ORDER_ERRORS.noop;
+  if (message.includes("work_orders_completed_fields_chk")) return WORK_ORDER_ERRORS.resolution;
   if (message.includes("SPEC §4")) return WORK_ORDER_ERRORS.transition;
   if (message.includes("title")) return WORK_ORDER_ERRORS.title;
   return fallback;
