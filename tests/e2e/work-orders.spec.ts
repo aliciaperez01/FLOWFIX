@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { signIn } from "../integration/helpers";
+import { BG_RGB } from "./helpers";
+
+/*
+ * Issue #21 — Órdenes de trabajo del admin (F-OT-1..3, RN-05). Usuarios de supabase/seed.sql (solo local).
+ * Las órdenes que se modifican se crean aquí (RPC como admin, títulos únicos); las del seed solo se leen.
+ * Las reglas (RN-01, RN-03, §4, RN-04, atomicidad) se cubren en tests/integration/work-orders.test.ts.
+ */
+
+const PASSWORD = "flow-dev-123";
+const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+const CLIENT = "00000000-0000-4000-c000-000000000001";
+
+async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(page).not.toHaveURL(/\/login$/);
+}
+
+async function seedOrder(title: string, priority: "low" | "medium" | "high" | "urgent" = "medium", technician: string | null = null) {
+  const admin = await signIn("admin@flow.local");
+  const { data, error } = await admin.rpc("create_work_order", {
+    p_client_id: CLIENT,
+    p_title: title,
+    p_description: null,
+    p_priority: priority,
+    p_scheduled_start: null,
+    p_scheduled_end: null,
+    p_technician_id: technician,
+  });
+  if (error) throw new Error(`crear orden: ${error.message}`);
+  return data[0] as { id: string; code: string };
+}
+
+const row = (page: Page, text: string) => page.getByRole("row").filter({ hasText: text });
+
+test.describe("admin", () => {
+  test.beforeEach(async ({ page }) => {
+    await login(page, "admin@flow.local");
+  });
+
+  test("CA-1: lista con prioridad en la primera columna, urgentes primero y destacadas (también en oscuro); filtros y búsqueda en la URL", async ({ page }) => {
+    const id = uid();
+    await seedOrder(`E2E Lista baja ${id}`, "low");
+    await seedOrder(`E2E Lista urgente ${id}`, "urgent");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.getByRole("link", { name: "Órdenes de trabajo" }).click();
+    await expect(page).toHaveURL(/\/work-orders$/);
+    await expect(page.getByRole("link", { name: "Órdenes de trabajo" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("columnheader").first()).toHaveText("Prioridad");
+    await expect(row(page, "Revisión de caldera")).toBeVisible();
+
+    await page.getByRole("searchbox", { name: "Buscar" }).fill(id);
+    await page.getByRole("button", { name: "Filtrar" }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]q=${id}`));
+    const rows = page.getByRole("row").filter({ hasText: id });
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(`E2E Lista urgente ${id}`);
+    await expect(rows.first().getByRole("cell").first()).toContainText("Urgente");
+
+    // Urgente destacada con borde rojo (2px, --p-urgent) sobre el panel oscuro.
+    const look = await rows.first().getByRole("cell").first().evaluate((td) => {
+      const cs = getComputedStyle(td);
+      const probe = document.createElement("div");
+      probe.style.color = "var(--p-urgent)";
+      document.body.append(probe);
+      const urgent = getComputedStyle(probe).color;
+      probe.remove();
+      return { width: cs.borderTopWidth, color: cs.borderTopColor, urgent, bg: getComputedStyle(document.body).backgroundColor };
+    });
+    expect(look).toMatchObject({ width: "2px", color: look.urgent, bg: BG_RGB.dark });
+    await page.screenshot({ path: test.info().outputPath("work-orders-dark.png") });
+
+    await page.getByLabel("Prioridad").selectOption("low");
+    await page.getByRole("button", { name: "Filtrar" }).click();
+    await expect(page).toHaveURL(/[?&]priority=low/);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(`E2E Lista baja ${id}`);
+  });
+
+  test("CA-2: crear una orden con técnico la deja asignada y aparece en la lista", async ({ page }) => {
+    const title = `E2E Alta ${uid()}`;
+    await page.goto("/work-orders");
+    await page.getByRole("button", { name: "Nueva orden" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nueva orden" });
+    await dialog.getByLabel("Cliente").selectOption({ label: "Hotel Macarena" });
+    await dialog.getByLabel("Título").fill(title);
+    await dialog.getByLabel("Prioridad").selectOption("high");
+    await dialog.getByLabel("Técnico").selectOption({ label: "Teresa Técnica" });
+    await dialog.getByLabel("Inicio planificado").fill("2030-04-01T09:00");
+    await dialog.getByLabel("Fin planificado").fill("2030-04-01T11:00");
+    await dialog.getByRole("button", { name: "Crear orden" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("status")).toContainText("creada y asignada");
+    await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
+    await expect(row(page, title)).toContainText("Asignada");
+    await expect(row(page, title)).toContainText("Teresa Técnica");
+    await expect(row(page, title)).toContainText("1/4/30, 9:00");
+  });
+
+  test("CA-4: asignar una orden pendiente a un técnico activo", async ({ page }) => {
+    const title = `E2E Asigna ${uid()}`;
+    await seedOrder(title);
+    await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
+    await expect(row(page, title)).toContainText("Pendiente");
+    await row(page, title).getByRole("button", { name: /Asignar/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Técnico").selectOption({ label: "Tomás Técnico" });
+    await dialog.getByRole("button", { name: "Guardar asignación" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row(page, title)).toContainText("Asignada");
+    await expect(row(page, title)).toContainText("Tomás Técnico");
+  });
+
+  test("CA-5: cancelar con confirmación deja la orden cancelada y sin acciones", async ({ page }) => {
+    const title = `E2E Cancela ${uid()}`;
+    await seedOrder(title, "high");
+    await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
+    await row(page, title).getByRole("button", { name: /Cancelar/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar orden" }).click();
+    await expect(row(page, title)).toContainText("Cancelada");
+    await expect(row(page, title).getByRole("button")).toHaveCount(0);
+    await page.reload();
+    await expect(row(page, title)).toContainText("Cancelada");
+  });
+});
+
+test("CA-8: un técnico que abre /work-orders es redirigido y el HTML no contiene órdenes ajenas", async ({ page, context }) => {
+  const title = `E2E Ajena ${uid()}`;
+  await seedOrder(title, "low", "00000000-0000-4000-b000-000000000002");
+  await login(page, "tecnico1@flow.local");
+  await page.goto("/work-orders");
+  await expect(page).toHaveURL(/\/my-orders$/);
+  const html = await (await context.request.get("/work-orders", { maxRedirects: 0 })).text();
+  for (const leaked of [title, "Revisión de caldera", "Talleres Guadalquivir"]) {
+    expect(html, leaked).not.toContain(leaked);
+  }
+});
