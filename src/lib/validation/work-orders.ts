@@ -1,0 +1,140 @@
+import { z } from "zod";
+
+import {
+  WORK_ORDER_PRIORITIES,
+  WORK_ORDER_STATUSES,
+  type WorkOrderPriority,
+} from "@/types/work-order";
+
+/* z.guid y no z.uuid: los ids del seed no siguen la variante RFC 4122. */
+export const workOrderIdSchema = z.guid();
+
+/* Fecha planificada: ISO con zona (la convierte el formulario) o vacío → null. */
+const optionalDateTime = z
+  .union([z.literal(""), z.iso.datetime({ offset: true })], { error: "Escribe una fecha y hora válidas." })
+  .transform((value) => (value === "" ? null : value));
+
+/* Texto opcional: recorta espacios y guarda null si queda vacío. */
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .transform((value) => (value === "" ? null : value));
+
+/* Id opcional de un <select>: "" → null. */
+const optionalId = z
+  .union([z.literal(""), z.guid()], { error: "Elige una opción de la lista." })
+  .transform((value) => (value === "" ? null : value));
+
+const SCHEDULE_ERROR = "La fecha de fin debe ser posterior a la de inicio.";
+
+/* Datos editables de una orden (F-OT-1). RN-03 se comprueba aquí (UX) y en la BD (CHECK). */
+const workOrderFields = {
+  title: z
+    .string()
+    .trim()
+    .min(1, "Escribe el título de la orden.")
+    .max(200, "El título no puede superar los 200 caracteres."),
+  description: optionalText(2000, "La descripción no puede superar los 2000 caracteres."),
+  priority: z.enum(WORK_ORDER_PRIORITIES, { error: "Elige una prioridad." }),
+  scheduled_start: optionalDateTime,
+  scheduled_end: optionalDateTime,
+};
+
+type Schedule = { scheduled_start: string | null; scheduled_end: string | null };
+const scheduleIsCoherent = (value: Schedule) =>
+  !value.scheduled_start ||
+  !value.scheduled_end ||
+  new Date(value.scheduled_end) > new Date(value.scheduled_start);
+
+export const workOrderUpdateSchema = z
+  .object(workOrderFields)
+  .refine(scheduleIsCoherent, { message: SCHEDULE_ERROR, path: ["scheduled_end"] });
+
+/* Alta: además cliente (obligatorio, RN-02) y técnico opcional (si hay, nace `assigned`). */
+export const workOrderCreateSchema = z
+  .object({
+    ...workOrderFields,
+    client_id: z.guid({ error: "Elige un cliente." }),
+    technician_id: optionalId,
+  })
+  .refine(scheduleIsCoherent, { message: SCHEDULE_ERROR, path: ["scheduled_end"] });
+
+export type WorkOrderCreateInput = z.infer<typeof workOrderCreateSchema>;
+export type WorkOrderField = keyof WorkOrderCreateInput;
+export const WORK_ORDER_UPDATE_FIELDS = [
+  "title",
+  "description",
+  "priority",
+  "scheduled_start",
+  "scheduled_end",
+] as const satisfies readonly WorkOrderField[];
+export const WORK_ORDER_CREATE_FIELDS = [
+  "client_id",
+  ...WORK_ORDER_UPDATE_FIELDS,
+  "technician_id",
+] as const satisfies readonly WorkOrderField[];
+
+/* Asignar/reasignar (id de técnico) o desasignar (""). */
+export const workOrderAssignSchema = z.object({
+  id: workOrderIdSchema,
+  technician_id: optionalId,
+});
+
+/* ------------------------------------------------------------------ */
+/* Filtros de la lista (F-OT-3): ?q=&status=&priority=&technician=&client=&from=&to= */
+/* ------------------------------------------------------------------ */
+
+export const WORK_ORDER_STATUS_FILTERS = ["all", ...WORK_ORDER_STATUSES] as const;
+export const WORK_ORDER_PRIORITY_FILTERS = ["all", ...WORK_ORDER_PRIORITIES] as const;
+
+const optionalDate = z.union([z.literal(""), z.iso.date()]).catch("");
+
+export const workOrderFiltersSchema = z.object({
+  q: z.string().trim().max(100).catch(""),
+  status: z.enum(WORK_ORDER_STATUS_FILTERS).catch("all"),
+  priority: z.enum(WORK_ORDER_PRIORITY_FILTERS).catch("all"),
+  /* "all", "none" (sin técnico) o id. */
+  technician: z.union([z.literal("all"), z.literal("none"), z.guid()]).catch("all"),
+  client: z.union([z.literal("all"), z.guid()]).catch("all"),
+  from: optionalDate,
+  to: optionalDate,
+});
+
+export type WorkOrderFilters = z.infer<typeof workOrderFiltersSchema>;
+
+/* searchParams puede traer arrays: se toma el primer valor. */
+export function parseWorkOrderFilters(
+  params: Record<string, string | string[] | undefined>,
+): WorkOrderFilters {
+  const first = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
+  return workOrderFiltersSchema.parse({
+    q: first(params.q) ?? "",
+    status: first(params.status) ?? "all",
+    priority: first(params.priority) ?? "all",
+    technician: first(params.technician) ?? "all",
+    client: first(params.client) ?? "all",
+    from: first(params.from) ?? "",
+    to: first(params.to) ?? "",
+  });
+}
+
+/*
+ * Orden de la tabla (§6.3): urgentes primero; después por inicio planificado
+ * (las que no tienen fecha, al final) y por código.
+ */
+export function compareWorkOrders(
+  a: { priority: WorkOrderPriority; scheduled_start: string | null; code: string },
+  b: { priority: WorkOrderPriority; scheduled_start: string | null; code: string },
+): number {
+  const urgent = Number(b.priority === "urgent") - Number(a.priority === "urgent");
+  if (urgent !== 0) return urgent;
+  if (a.scheduled_start !== b.scheduled_start) {
+    if (!a.scheduled_start) return 1;
+    if (!b.scheduled_start) return -1;
+    return new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime();
+  }
+  return a.code.localeCompare(b.code);
+}
