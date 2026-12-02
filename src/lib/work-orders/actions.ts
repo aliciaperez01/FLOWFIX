@@ -8,12 +8,13 @@ import {
   WORK_ORDER_CREATE_FIELDS,
   WORK_ORDER_UPDATE_FIELDS,
   workOrderAssignSchema,
+  workOrderCompleteSchema,
   workOrderCreateSchema,
   workOrderIdSchema,
   workOrderUpdateSchema,
   type WorkOrderField,
 } from "@/lib/validation/work-orders";
-import { workOrderErrorMessage } from "./errors";
+import { WORK_ORDER_ERRORS, workOrderErrorMessage } from "./errors";
 
 export type WorkOrderFormState = {
   status: "idle" | "error" | "success";
@@ -184,4 +185,88 @@ export async function cancelWorkOrderAction(
 
   revalidatePath("/work-orders");
   return { status: "success", message: `Orden ${code} cancelada.` };
+}
+
+/* ------------------------------------------------------------------ */
+/* Técnico (F-OT-5): iniciar y completar sus órdenes                   */
+/* ------------------------------------------------------------------ */
+
+const START_ERROR = "No se pudo iniciar la orden. Inténtalo de nuevo.";
+const COMPLETE_ERROR = "No se pudo completar la orden. Inténtalo de nuevo.";
+
+export type CompleteWorkOrderState = WorkOrderActionState & {
+  fieldError: string | null;
+  /* Notas enviadas, para no perderlas si hay error. */
+  notes: string;
+};
+
+function revalidateMyOrder(id: string) {
+  revalidatePath("/my-orders");
+  revalidatePath(`/my-orders/${id}`);
+}
+
+/*
+ * Iniciar (`assigned → in_progress`, SPEC §4): un solo UPDATE; el trigger
+ * valida la transición y el rol (RN-05) y escribe el historial (RN-04) en la
+ * misma transacción. Sin filas = la orden no es suya (RLS) o no existe.
+ */
+export async function startWorkOrderAction(
+  _prev: WorkOrderActionState,
+  formData: FormData,
+): Promise<WorkOrderActionState> {
+  await requireRole("technician");
+  const id = workOrderIdSchema.safeParse(formData.get("id"));
+  if (!id.success) return { status: "error", message: "Solicitud no válida." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    /* started_at lo fija la BD con now() (trigger, DATABASE §4). */
+    .update({ status: "in_progress" })
+    .eq("id", id.data)
+    .select("code")
+    .maybeSingle();
+  if (error) return { status: "error", message: workOrderErrorMessage(error, START_ERROR) };
+  if (!data) return { status: "error", message: WORK_ORDER_ERRORS.notAssigned };
+
+  revalidateMyOrder(id.data);
+  return { status: "success", message: `Orden ${data.code} iniciada.` };
+}
+
+/*
+ * Completar (`in_progress → completed`, SPEC §4) con notas obligatorias
+ * (RN-02, también CHECK en la BD). Un solo UPDATE, como al iniciar.
+ */
+export async function completeWorkOrderAction(
+  _prev: CompleteWorkOrderState,
+  formData: FormData,
+): Promise<CompleteWorkOrderState> {
+  await requireRole("technician");
+  const rawNotes = formData.get("resolution_notes");
+  const notes = typeof rawNotes === "string" ? rawNotes : "";
+
+  const parsed = workOrderCompleteSchema.safeParse({ id: formData.get("id"), resolution_notes: notes });
+  if (!parsed.success) {
+    const notesIssue = parsed.error.issues.find((issue) => issue.path[0] === "resolution_notes");
+    return notesIssue
+      ? { status: "error", message: "Revisa los campos marcados.", fieldError: notesIssue.message, notes }
+      : { status: "error", message: "Solicitud no válida.", fieldError: null, notes };
+  }
+  const { id, resolution_notes } = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    /* completed_at lo fija la BD con now() (trigger, DATABASE §4). */
+    .update({ status: "completed", resolution_notes })
+    .eq("id", id)
+    .select("code")
+    .maybeSingle();
+  if (error) {
+    return { status: "error", message: workOrderErrorMessage(error, COMPLETE_ERROR), fieldError: null, notes };
+  }
+  if (!data) return { status: "error", message: WORK_ORDER_ERRORS.notAssigned, fieldError: null, notes };
+
+  revalidateMyOrder(id);
+  return { status: "success", message: `Orden ${data.code} completada.`, fieldError: null, notes: "" };
 }

@@ -29,6 +29,18 @@ async function statusOf(id: string): Promise<string> {
   return data.status;
 }
 
+async function timesOf(id: string): Promise<{ started_at: string | null; completed_at: string | null }> {
+  const { data, error } = await admin.from("work_orders").select("started_at, completed_at").eq("id", id).single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/* Marca puesta por la BD con now() (DATABASE §4, Issue #23): a menos de 1 min del reloj local. */
+function expectNow(iso: string | null) {
+  expect(iso).not.toBeNull();
+  expect(Math.abs(Date.parse(iso!) - Date.now())).toBeLessThan(60_000);
+}
+
 describe("Issue #9 · base de datos", () => {
   it("CA-2 RN-01: rechaza técnico inexistente/inactivo y cliente inactivo", async () => {
     const nonexistent = await admin.from("work_orders").insert({
@@ -56,33 +68,32 @@ describe("Issue #9 · base de datos", () => {
     expect(onClient.error?.code).toBe("23514");
   });
 
-  it("CA-3 RN-02: no se completa sin técnico, started_at, completed_at ni resolution_notes", async () => {
+  it("CA-3 RN-02: no se completa sin técnico ni resolution_notes; completed_at lo pone la BD", async () => {
     const direct = await admin.from("work_orders").insert({
       title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin), status: "completed",
     });
     expect(direct.error).not.toBeNull();
 
     const id = await createInProgressOrder(admin, tech1);
+    const startedAt = (await timesOf(id)).started_at;
     const complete = (fields: Record<string, unknown>) =>
       tech1.from("work_orders").update({ status: "completed", ...fields }).eq("id", id);
 
-    expect((await complete({ completed_at: isoAgo(5) })).error).not.toBeNull(); // sin notas
-    expect((await complete({ completed_at: isoAgo(5), resolution_notes: "   " })).error).not.toBeNull();
-    expect((await complete({ resolution_notes: "Hecho" })).error).not.toBeNull(); // sin completed_at
-    expect(
-      (await complete({ completed_at: isoAgo(5), resolution_notes: "Hecho", started_at: null })).error,
-    ).not.toBeNull();
-    expect(
-      (await complete({ completed_at: isoAgo(5), resolution_notes: "Hecho", technician_id: null })).error,
-    ).not.toBeNull();
+    expect((await complete({})).error).not.toBeNull(); // sin notas
+    expect((await complete({ resolution_notes: "   " })).error).not.toBeNull();
+    expect((await complete({ resolution_notes: "Hecho", technician_id: null })).error).not.toBeNull();
     expect(await statusOf(id)).toBe("in_progress");
 
-    const ok = await complete({ completed_at: isoAgo(5), resolution_notes: "Hecho" });
+    // Fechas enviadas (pasada y started_at nulo) se ignoran: completed_at = now(), started_at se conserva.
+    const ok = await complete({ completed_at: isoAgo(120), started_at: null, resolution_notes: "Hecho" });
     expect(ok.error).toBeNull();
     expect(await statusOf(id)).toBe("completed");
+    const t = await timesOf(id);
+    expect(t.started_at).toBe(startedAt);
+    expectNow(t.completed_at);
   });
 
-  it("CA-4 RN-03: rechaza fechas incoherentes o futuras", async () => {
+  it("CA-4 RN-03: rechaza planificación incoherente; las fechas de ejecución enviadas se ignoran (now())", async () => {
     const badSchedule = await admin.from("work_orders").insert({
       title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
       scheduled_start: isoAhead(120), scheduled_end: isoAhead(60),
@@ -92,19 +103,16 @@ describe("Issue #9 · base de datos", () => {
     const assigned = await createOrder(admin, { status: "assigned", technician_id: SEED.tech1 });
     const futureStart = await tech1
       .from("work_orders").update({ status: "in_progress", started_at: isoAhead(60) }).eq("id", assigned);
-    expect(futureStart.error?.code).toBe("23514");
-
-    const id = await createInProgressOrder(admin, tech1); // started_at = hace 60 min
-    const before = await tech1.from("work_orders").update({
-      status: "completed", completed_at: isoAgo(120), resolution_notes: "x",
-    }).eq("id", id);
-    expect(before.error?.code).toBe("23514");
+    expect(futureStart.error).toBeNull();
+    expectNow((await timesOf(assigned)).started_at);
 
     const future = await tech1.from("work_orders").update({
       status: "completed", completed_at: isoAhead(60), resolution_notes: "x",
-    }).eq("id", id);
-    expect(future.error?.code).toBe("23514");
-    expect(await statusOf(id)).toBe("in_progress");
+    }).eq("id", assigned);
+    expect(future.error).toBeNull();
+    const t = await timesOf(assigned);
+    expectNow(t.completed_at);
+    expect(Date.parse(t.completed_at!)).toBeGreaterThanOrEqual(Date.parse(t.started_at!));
   });
 
   it("CA-5 RN-04: cada cambio de estado/asignación deja historial inmutable", async () => {

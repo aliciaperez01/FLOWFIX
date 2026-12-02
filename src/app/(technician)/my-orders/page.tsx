@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 
+import { MyOrdersList } from "@/components/work-orders/my-orders-list";
+import { MyOrdersViewFilter } from "@/components/work-orders/my-orders-view-filter";
 import { requireRole } from "@/lib/auth/session";
+import { parseMyOrdersView, type MyOrdersView } from "@/lib/validation/work-orders";
+import { listMyWorkOrders } from "@/lib/work-orders/queries";
 
 /* El título también va tras el guard: si fuera estático, saldría en el <head> para otros roles. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,16 +15,36 @@ export async function generateMetadata(): Promise<Metadata> {
 /* Protegida por su propio guard (puede redirigir): fuera de la validación de `instant`. */
 export const instant = false;
 
+const EMPTY_MESSAGE: Record<MyOrdersView, string> = {
+  active: "No tienes órdenes asignadas ni en curso.",
+  completed: "Aún no has completado ninguna orden.",
+  all: "No tienes órdenes.",
+};
+
 /*
- * Marcador: la lista de órdenes del técnico llega en una unidad posterior.
- * Guard en la página además del layout (el layout no impide que la página se renderice).
+ * Órdenes del técnico (F-OT-4): activas por defecto, urgentes primero.
+ * Guard en la página además del layout (el layout no impide que la página se
+ * renderice); la consulta lo vuelve a comprobar y la RLS es la última barrera.
  */
-export default async function MyOrdersPage() {
+export default async function MyOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireRole("technician");
+  const view = parseMyOrdersView(await searchParams);
+  const orders = await listMyWorkOrders(view);
+
   return (
-    <header className="flex flex-col gap-1.5">
-      <h1 className="text-2xl font-semibold text-text-strong">Mis órdenes</h1>
-      <p className="text-sm text-muted-foreground">Tus órdenes asignadas. Próximamente.</p>
-    </header>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-2xl font-semibold text-text-strong">Mis órdenes</h1>
+        <p className="text-sm text-muted-foreground">
+          {orders.length === 1 ? "1 orden" : `${orders.length} órdenes`}
+        </p>
+      </header>
+      <MyOrdersViewFilter view={view} />
+      <MyOrdersList orders={orders} emptyMessage={EMPTY_MESSAGE[view]} />
+    </div>
   );
 }

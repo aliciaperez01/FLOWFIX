@@ -1,7 +1,14 @@
+import { cache } from "react";
+
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { toIlikeTerm } from "@/lib/validation/clients";
-import { compareWorkOrders, type WorkOrderFilters } from "@/lib/validation/work-orders";
+import {
+  compareWorkOrders,
+  workOrderIdSchema,
+  type MyOrdersView,
+  type WorkOrderFilters,
+} from "@/lib/validation/work-orders";
 import type { WorkOrderPriority, WorkOrderStatus } from "@/types/work-order";
 import { zonedMidnightToIso } from "./dates";
 
@@ -97,3 +104,104 @@ export async function listWorkOrderOptions(): Promise<WorkOrderOptions> {
       .sort((a, b) => a.name.localeCompare(b.name, "es")),
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Vista del técnico (F-OT-4)                                          */
+/* ------------------------------------------------------------------ */
+
+export type MyWorkOrderRow = Pick<
+  WorkOrderRow,
+  "id" | "code" | "title" | "priority" | "status" | "scheduled_start" | "scheduled_end" | "client_name"
+> & { client_address: string | null };
+
+export type MyWorkOrderDetail = MyWorkOrderRow & {
+  description: string | null;
+  client_phone: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  resolution_notes: string | null;
+};
+
+const MY_ORDERS_STATUSES: Record<MyOrdersView, WorkOrderStatus[] | null> = {
+  active: ["assigned", "in_progress"],
+  completed: ["completed"],
+  all: null,
+};
+
+/*
+ * Órdenes del técnico actual (F-OT-4). Guard aquí y filtro explícito por su
+ * perfil (`technicians.profile_id`), además de la RLS (RN-05). Urgentes primero.
+ */
+export async function listMyWorkOrders(view: MyOrdersView): Promise<MyWorkOrderRow[]> {
+  const user = await requireRole("technician");
+  const supabase = await createClient();
+
+  let query = supabase
+    .from("work_orders")
+    .select(
+      "id, code, title, priority, status, scheduled_start, scheduled_end, client:clients!inner(name, address), technician:technicians!inner(profile_id)",
+    )
+    .eq("technician.profile_id", user.id)
+    .order("scheduled_start", { ascending: true, nullsFirst: false })
+    .limit(500);
+
+  const statuses = MY_ORDERS_STATUSES[view];
+  if (statuses) query = query.in("status", statuses);
+
+  const { data, error } = await query;
+  if (error) throw new Error("No se pudieron cargar tus órdenes.");
+
+  return data
+    .map((order) => ({
+      id: order.id,
+      code: order.code,
+      title: order.title,
+      priority: order.priority,
+      status: order.status,
+      scheduled_start: order.scheduled_start,
+      scheduled_end: order.scheduled_end,
+      client_name: order.client.name,
+      client_address: order.client.address,
+    }))
+    .sort(compareWorkOrders);
+}
+
+/*
+ * Detalle de una orden propia (F-OT-4). null si el id no es válido, no existe
+ * o no es del técnico: la página responde 404 sin datos (RN-05).
+ * `cache`: una sola lectura por petición (página y metadatos).
+ */
+export const getMyWorkOrder = cache(async (id: string): Promise<MyWorkOrderDetail | null> => {
+  const user = await requireRole("technician");
+  const parsed = workOrderIdSchema.safeParse(id);
+  if (!parsed.success) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select(
+      "id, code, title, description, priority, status, scheduled_start, scheduled_end, started_at, completed_at, resolution_notes, client:clients!inner(name, address, phone), technician:technicians!inner(profile_id)",
+    )
+    .eq("id", parsed.data)
+    .eq("technician.profile_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error("No se pudo cargar la orden.");
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    code: data.code,
+    title: data.title,
+    description: data.description,
+    priority: data.priority,
+    status: data.status,
+    scheduled_start: data.scheduled_start,
+    scheduled_end: data.scheduled_end,
+    started_at: data.started_at,
+    completed_at: data.completed_at,
+    resolution_notes: data.resolution_notes,
+    client_name: data.client.name,
+    client_address: data.client.address,
+    client_phone: data.client.phone,
+  };
+});

@@ -126,6 +126,7 @@ Auditoría general. Solo inserción.
 - **Validación de asignación** (BEFORE INSERT/UPDATE): `technician_id` debe apuntar a un técnico con `is_active = true`; `client_id` a un cliente activo al crear (RN-01).
 - **Fechas no futuras** (BEFORE INSERT/UPDATE): `started_at` y `completed_at` ≤ `now()` (RN-03; no va en CHECK porque `now()` no es inmutable).
 - `updated_at` mantenido por trigger.
+- **Marcas de tiempo del técnico** (BEFORE UPDATE, Issue #23): al pasar a `in_progress` la BD fija `started_at = now()` y al pasar a `completed` fija `completed_at = now()`, ignorando lo que envíe la aplicación. En cualquier otro UPDATE se conservan los valores anteriores: nadie puede escribir `started_at` ni `completed_at` a mano. Así no dependen del reloj del servidor de la app ni se pueden manipular (RN-03).
 - `work_order_history` y `activity_logs`: sin políticas UPDATE/DELETE (RN-06).
 
 ### Funciones RPC (escrituras atómicas)

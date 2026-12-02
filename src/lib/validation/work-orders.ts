@@ -155,3 +155,26 @@ export function compareWorkOrders(
   }
   return a.code.localeCompare(b.code);
 }
+
+/* ------------------------------------------------------------------ */
+/* Vista del técnico (F-OT-4, F-OT-5)                                  */
+/* ------------------------------------------------------------------ */
+
+/* Filtro de /my-orders: activas (asignadas y en curso), completadas o todas. */
+export const MY_ORDERS_VIEWS = ["active", "completed", "all"] as const;
+export type MyOrdersView = (typeof MY_ORDERS_VIEWS)[number];
+
+export function parseMyOrdersView(params: Record<string, string | string[] | undefined>): MyOrdersView {
+  const raw = Array.isArray(params.view) ? params.view[0] : params.view;
+  return z.enum(MY_ORDERS_VIEWS).catch("active").parse(raw ?? "active");
+}
+
+/* Completar (RN-02): notas de resolución obligatorias. */
+export const workOrderCompleteSchema = z.object({
+  id: workOrderIdSchema,
+  resolution_notes: z
+    .string({ error: "Escribe las notas de resolución." })
+    .trim()
+    .min(1, "Escribe las notas de resolución.")
+    .max(2000, "Las notas no pueden superar los 2000 caracteres."),
+});

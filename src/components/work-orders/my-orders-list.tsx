@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { CalendarClock, ChevronRight, MapPin } from "lucide-react";
+
+import { PriorityDot } from "@/components/flow/priority";
+import { StatusBadge } from "@/components/flow/status-badge";
+import { cn } from "@/lib/utils";
+import { formatScheduled } from "@/lib/work-orders/dates";
+import type { MyWorkOrderRow } from "@/lib/work-orders/queries";
+
+/* Urgente (§6.3): borde rojo de 2px con fondo rojo al 10 % (16 % en hover). */
+const URGENT_CARD =
+  "border-2 border-p-urgent bg-[color-mix(in_srgb,var(--p-urgent)_10%,var(--panel))] hover:bg-[color-mix(in_srgb,var(--p-urgent)_16%,var(--panel))]";
+
+/*
+ * Lista de órdenes del técnico (F-OT-4) en tarjetas, sin tablas: se usa en
+ * campo, en el móvil. Cada tarjeta entera es el enlace al detalle.
+ */
+export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[]; emptyMessage: string }) {
+  if (orders.length === 0) {
+    return (
+      <p className="rounded-md border border-line bg-panel px-4 py-8 text-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-3" aria-label="Mis órdenes">
+      {orders.map((order) => {
+        const scheduled = formatScheduled(order.scheduled_start);
+        return (
+          <li key={order.id}>
+            <Link
+              href={`/my-orders/${order.id}`}
+              data-priority={order.priority}
+              className={cn(
+                "flex items-center gap-3 rounded-md border border-line bg-panel p-4 transition-colors hover:border-struct",
+                order.priority === "urgent" && URGENT_CARD,
+              )}
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="font-mono text-xs text-text-strong">{order.code}</span>
+                  <PriorityDot priority={order.priority} />
+                  <StatusBadge status={order.status} />
+                </div>
+                <p className="text-base font-semibold text-text-strong">{order.title}</p>
+                <p className="text-sm text-text-strong">{order.client_name}</p>
+                {order.client_address ? (
+                  <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    <span>{order.client_address}</span>
+                  </p>
+                ) : null}
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+                  <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
+                  <span>{scheduled ?? "Sin fecha planificada"}</span>
+                </p>
+              </div>
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
