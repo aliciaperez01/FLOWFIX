@@ -128,6 +128,12 @@ Auditoría general. Solo inserción.
 - `updated_at` mantenido por trigger.
 - `work_order_history` y `activity_logs`: sin políticas UPDATE/DELETE (RN-06).
 
+### Funciones RPC (escrituras atómicas)
+Cuando una acción escribe en varias tablas, va en una función para que sea **todo o nada** (una transacción). `SECURITY INVOKER` (la RLS sigue aplicando), comprueban `is_admin()` y si no lanzan SQLSTATE 42501; escriben su propio registro en `activity_logs`.
+
+- `update_technician(p_id uuid, p_full_name text, p_phone text, p_specialty text)`: actualiza `technicians` (phone, specialty) y `profiles.full_name`, y registra `update`. Si falla cualquier paso no se guarda nada (Issue #17).
+- `set_technician_active(p_id uuid, p_active boolean)`: cambia `technicians.is_active` y registra `deactivate` o `update` con `details.is_active = true`.
+
 ## 5. Seguridad (RLS)
 
 RLS activado en todas las tablas. Funciones auxiliares `current_user_role()`, `is_admin()` y `current_technician_id()` basadas en `profiles` y `auth.uid()` (`current_role` es palabra reservada de SQL).
