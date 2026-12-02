@@ -10,7 +10,6 @@ import {
   technicianSchema,
   type TechnicianField,
 } from "@/lib/validation/technicians";
-import type { Database } from "@/types/supabase";
 
 export type TechnicianFormState = {
   status: "idle" | "error" | "success";
@@ -22,11 +21,17 @@ export type TechnicianFormState = {
 
 export type TechnicianStatusState = { status: "idle" | "error" | "success"; message: string | null };
 
-type ActivityAction = Database["public"]["Tables"]["activity_logs"]["Insert"]["action"];
-type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
-
 const GENERIC_ERROR = "No se pudo guardar el técnico. Inténtalo de nuevo.";
+const STATUS_ERROR = "No se pudo cambiar el estado. Inténtalo de nuevo.";
 const NOT_FOUND = "El técnico ya no existe.";
+const FORBIDDEN = "No tienes permiso para gestionar técnicos.";
+
+/* Traduce los errores de las RPC (42501 sin permiso, P0002 no existe) a mensajes legibles. */
+function rpcErrorMessage(code: string | undefined, fallback: string): string {
+  if (code === "42501") return FORBIDDEN;
+  if (code === "P0002") return NOT_FOUND;
+  return fallback;
+}
 
 function readValues(formData: FormData): Partial<Record<TechnicianField, string>> {
   const values: Partial<Record<TechnicianField, string>> = {};
@@ -37,35 +42,17 @@ function readValues(formData: FormData): Partial<Record<TechnicianField, string>
   return values;
 }
 
-/* Registro de actividad (RN-04), después de la escritura; si falla se deja constancia en el log. */
-async function logActivity(
-  supabase: SupabaseServer,
-  actorId: string,
-  action: ActivityAction,
-  technicianId: string,
-  details: Record<string, string | boolean>,
-) {
-  const { error } = await supabase.from("activity_logs").insert({
-    actor_id: actorId,
-    action,
-    entity_type: "technician",
-    entity_id: technicianId,
-    details,
-  });
-  if (error) console.error("activity_logs: no se pudo registrar la acción", action, technicianId, error.code);
-}
-
 /*
- * Edición de técnico (F-TEC-1): `phone` y `specialty` en `technicians` y
- * `full_name` en `profiles` (solo si cambia). Son dos escrituras sin
- * transacción (no hay RPC y no se cambia el esquema): se valida todo antes y
- * se avisa si la segunda falla. Solo admin: guard (RN-05) y RLS.
+ * Edición de técnico (F-TEC-1): RPC `update_technician`, que en una sola
+ * transacción actualiza `technicians` (phone, specialty), `profiles.full_name`
+ * y registra la acción en `activity_logs` (RN-04). Todo o nada.
+ * Solo admin: guard (RN-05), comprobación en la función y RLS.
  */
 export async function updateTechnicianAction(
   _prev: TechnicianFormState,
   formData: FormData,
 ): Promise<TechnicianFormState> {
-  const user = await requireRole("admin");
+  await requireRole("admin");
   const values = readValues(formData);
   const id = technicianIdSchema.safeParse(formData.get("id"));
   if (!id.success) return { status: "error", message: "Técnico no válido.", fieldErrors: {}, values };
@@ -82,55 +69,32 @@ export async function updateTechnicianAction(
   const { full_name, phone, specialty } = parsed.data;
 
   const supabase = await createClient();
-  const { data: current, error: readError } = await supabase
-    .from("technicians")
-    .select("id, profile_id, profile:profiles!inner(full_name)")
-    .eq("id", id.data)
-    .maybeSingle();
-  if (readError) return { status: "error", message: GENERIC_ERROR, fieldErrors: {}, values };
-  if (!current) return { status: "error", message: NOT_FOUND, fieldErrors: {}, values };
-
-  const { data: updated, error: techError } = await supabase
-    .from("technicians")
-    .update({ phone, specialty })
-    .eq("id", current.id)
-    .select("id")
-    .maybeSingle();
-  if (techError) return { status: "error", message: GENERIC_ERROR, fieldErrors: {}, values };
-  if (!updated) return { status: "error", message: NOT_FOUND, fieldErrors: {}, values };
-
-  if (full_name !== current.profile.full_name) {
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .update({ full_name })
-      .eq("id", current.profile_id)
-      .select("id")
-      .maybeSingle();
-    if (profileError || !profile) {
-      return {
-        status: "error",
-        message: "Se guardaron el teléfono y la especialidad, pero no el nombre. Inténtalo de nuevo.",
-        fieldErrors: {},
-        values,
-      };
-    }
+  /* Los tipos generados no marcan los argumentos como nullables, pero la función admite null. */
+  const { error } = await supabase.rpc("update_technician", {
+    p_id: id.data,
+    p_full_name: full_name,
+    p_phone: phone as string,
+    p_specialty: specialty as string,
+  });
+  if (error) {
+    return { status: "error", message: rpcErrorMessage(error.code, GENERIC_ERROR), fieldErrors: {}, values };
   }
 
-  await logActivity(supabase, user.id, "update", current.id, { full_name });
   revalidatePath("/technicians");
   return { status: "success", message: `Técnico «${full_name}» actualizado.`, fieldErrors: {}, values: {} };
 }
 
 /*
- * Baja lógica y reactivación (F-TEC-2, RN-06): solo cambia `technicians.is_active`
- * (deja de ser asignable); no toca el acceso del usuario ni borra filas.
- * La reactivación se registra como `update` (no hay acción propia en activity_logs).
+ * Baja lógica y reactivación (F-TEC-2, RN-06): RPC `set_technician_active`,
+ * que cambia `technicians.is_active` y registra `deactivate` o `update`
+ * (con `is_active: true`) en la misma transacción. No toca el acceso del
+ * usuario ni borra filas.
  */
 export async function setTechnicianActiveAction(
   _prev: TechnicianStatusState,
   formData: FormData,
 ): Promise<TechnicianStatusState> {
-  const user = await requireRole("admin");
+  await requireRole("admin");
   const id = technicianIdSchema.safeParse(formData.get("id"));
   const active = formData.get("active");
   if (!id.success || (active !== "true" && active !== "false")) {
@@ -139,23 +103,12 @@ export async function setTechnicianActiveAction(
   const isActive = active === "true";
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("technicians")
-    .update({ is_active: isActive })
-    .eq("id", id.data)
-    .select("id, profile:profiles!inner(full_name)")
-    .maybeSingle();
-  if (error) return { status: "error", message: "No se pudo cambiar el estado. Inténtalo de nuevo." };
-  if (!data) return { status: "error", message: NOT_FOUND };
+  const { data: name, error } = await supabase.rpc("set_technician_active", {
+    p_id: id.data,
+    p_active: isActive,
+  });
+  if (error) return { status: "error", message: rpcErrorMessage(error.code, STATUS_ERROR) };
 
-  const name = data.profile.full_name;
-  await logActivity(
-    supabase,
-    user.id,
-    isActive ? "update" : "deactivate",
-    data.id,
-    isActive ? { full_name: name, is_active: true } : { full_name: name },
-  );
   revalidatePath("/technicians");
   return {
     status: "success",

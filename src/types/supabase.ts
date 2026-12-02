@@ -175,6 +175,12 @@ isOneToOne: false
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"set_technician_active":
+{ Args: { "p_active": boolean,"p_id": string }; Returns: string
+                           },
+"update_technician":
+{ Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string
                            }
           }
           Enums: {
