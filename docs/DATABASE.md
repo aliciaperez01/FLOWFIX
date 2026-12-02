@@ -133,6 +133,12 @@ Cuando una acción escribe en varias tablas, va en una función para que sea **t
 
 - `update_technician(p_id uuid, p_full_name text, p_phone text, p_specialty text)`: actualiza `technicians` (phone, specialty) y `profiles.full_name`, y registra `update`. Si falla cualquier paso no se guarda nada (Issue #17).
 - `set_technician_active(p_id uuid, p_active boolean)`: cambia `technicians.is_active` y registra `deactivate` o `update` con `details.is_active = true`.
+- `register_user_profile(p_user_id uuid, p_full_name text, p_role user_role, p_phone text, p_specialty text)`: tras crear el usuario en Auth, crea `profiles` y, si el rol es `technician`, `technicians`, y registra `create` (entity_type `profile`). Si falla, la Server Action borra el usuario recién creado en Auth (única excepción al borrado físico: un alta que no llegó a existir) (Issue #19).
+- `set_user_active(p_user_id uuid, p_active boolean)`: cambia `profiles.is_active` (y `technicians.is_active` al bloquear) y registra `deactivate`/`update`. Rechaza que el admin se bloquee a sí mismo. El bloqueo en Supabase Auth (`ban_duration`) lo aplica la Server Action con la `service_role`.
+
+- `list_users()`: devuelve `(id, full_name, email, role, is_active, created_at)` uniendo `profiles` con `auth.users` (el email solo vive en Auth; no se duplica). Única función `SECURITY DEFINER` (necesita leer `auth.users`): `set search_path = ''`, comprueba `is_admin()` al principio (42501 si no) y solo devuelve esas columnas. Ejecutable solo por `authenticated`.
+- `revoke_user_sessions(p_user_id uuid)`: borra sus filas de `auth.sessions` (y con ellas los refresh tokens), para que al desbloquear tenga que iniciar sesión de nuevo. `SECURITY DEFINER` (escribe en el esquema `auth`), `search_path = ''`, comprueba `is_admin()` (42501) y no permite revocarse a uno mismo. La llama `set_user_active` al bloquear, dentro de la misma transacción; no se ejecuta directamente desde la app.
+- Desbloquear un usuario no reactiva su ficha de técnico: se reactiva aparte desde `/technicians`. Los registros usan `entity_type = 'profile'`.
 
 ## 5. Seguridad (RLS)
 

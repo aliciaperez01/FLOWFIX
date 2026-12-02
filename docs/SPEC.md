@@ -44,6 +44,11 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 ### 3.6 Historial de actividad (solo admin)
 - F-ACT-1 Consulta del registro de actividad (quién hizo qué y cuándo) sobre clientes, técnicos y órdenes.
 
+### 3.7 Usuarios (solo admin)
+- F-USR-1 Listar y buscar usuarios (nombre, email, rol, estado).
+- F-USR-2 Dar de alta un usuario (admin o técnico) con contraseña temporal que el admin le comunica. Si es técnico, se crea también su ficha en `technicians`. Sin registro público. El alta es todo o nada.
+- F-USR-3 Bloquear y desbloquear el acceso (baja lógica en `profiles.is_active` + bloqueo en Supabase Auth). Un usuario bloqueado no inicia sesión y su sesión abierta deja de valer; un técnico bloqueado deja de ser asignable. El admin no puede bloquearse a sí mismo.
+
 ## 4. Ciclo de vida de una orden
 
 ```
