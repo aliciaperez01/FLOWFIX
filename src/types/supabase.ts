@@ -167,7 +167,18 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "current_technician_id":
+            "assign_work_order":
+{ Args: { "p_id": string,"p_technician_id": string }; Returns: string
+                           },
+"cancel_work_order":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"create_work_order":
+{ Args: { "p_client_id": string,"p_description": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_technician_id": string,"p_title": string }; Returns: {
+              "code": string,"id": string
+            }[]
+                           },
+"current_technician_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "current_user_role":
@@ -195,6 +206,9 @@ isOneToOne: false
                            },
 "update_technician":
 { Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string
+                           },
+"update_work_order":
+{ Args: { "p_description": string,"p_id": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_title": string }; Returns: string
                            }
           }
           Enums: {
