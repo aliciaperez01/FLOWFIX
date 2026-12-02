@@ -52,7 +52,7 @@ const ADMIN_NAV: readonly NavItem[] = [
   { id: "dashboard", label: "Panel", href: "/dashboard", icon: LayoutDashboard, available: true },
   { id: "work-orders", label: "Órdenes de trabajo", href: "/work-orders", icon: ClipboardList, available: false },
   { id: "planning", label: "Planificación", href: "/planning", icon: CalendarDays, available: false },
-  { id: "clients", label: "Clientes", href: "/clients", icon: Building2, available: false },
+  { id: "clients", label: "Clientes", href: "/clients", icon: Building2, available: true },
   { id: "technicians", label: "Técnicos", href: "/technicians", icon: Wrench, available: false },
   { id: "activity", label: "Actividad", href: "/activity", icon: Activity, available: false },
 ];
