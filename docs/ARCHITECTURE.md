@@ -78,7 +78,9 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 
 - Variables previstas: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (públicas por diseño, protegidas por RLS), `SUPABASE_SERVICE_ROLE_KEY` (solo servidor, solo si es imprescindible, p. ej. alta de usuarios por el admin).
 - Valores en `.env.local` (ignorado por git) y en Vercel. En el repo, solo `.env.example` sin valores.
-- La `service_role` nunca se importa en código cliente.
+- La `service_role` nunca se importa en código cliente. Solo la usa `src/lib/supabase/admin.ts` (con `import "server-only"`, que hace fallar el build si se importa desde el cliente), y solo desde Server Actions protegidas con `requireRole("admin")`: alta de usuarios y bloqueo en Supabase Auth (Issue #19). Para todo lo demás, el cliente con la sesión del usuario y RLS.
+- En local, `npm run setup:env` escribe las tres variables en `.env.local`; en CI se exportan desde `supabase status`.
+- `requireRole` también rechaza perfiles con `is_active = false` (usuario bloqueado → `/login`).
 
 ## 6. Identidad visual
 

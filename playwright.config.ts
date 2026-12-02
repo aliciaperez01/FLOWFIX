@@ -2,23 +2,29 @@ import { execSync } from "node:child_process";
 
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://localhost:3000";
+// PLAYWRIGHT_BASE_URL permite validar contra otro servidor ya arrancado (p. ej. `next start` con su entorno).
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 
 /*
- * Variables públicas de Supabase para el servidor de pruebas. En CI ya vienen
+ * Variables de Supabase para el servidor de pruebas (públicas y la clave de servidor). En CI ya vienen
  * en el entorno; en local se obtienen de `supabase status` (sin leer .env*).
  */
 function supabaseEnv(): Record<string, string> {
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   let anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+  let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !anonKey || !serviceKey) {
     const out = execSync("npx supabase status -o env", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     const read = (name: string) => out.match(new RegExp(`^${name}="?([^"\\r\\n]*)"?`, "m"))?.[1];
     url ??= read("API_URL");
     anonKey ??= read("ANON_KEY");
+    serviceKey ??= read("SERVICE_ROLE_KEY") ?? read("SECRET_KEY");
   }
-  if (!url || !anonKey) throw new Error("No se pudieron obtener API_URL/ANON_KEY de `supabase status`.");
-  return { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey };
+  if (!url || !anonKey || !serviceKey) {
+    throw new Error("No se pudieron obtener API_URL/ANON_KEY/SERVICE_ROLE_KEY de `supabase status`.");
+  }
+  // La clave de administrador solo va al servidor de pruebas, sin prefijo NEXT_PUBLIC_ (Issue #19).
+  return { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey };
 }
 
 export default defineConfig({
