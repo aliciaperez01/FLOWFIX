@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /*
  * Genera el archivo de entorno local de desarrollo a partir de
- * `npx supabase status -o env` (Supabase local en marcha). Solo escribe las dos
- * variables públicas que usa la app y no imprime sus valores ni la salida de status.
+ * `npx supabase status -o env` (Supabase local en marcha). Escribe las dos
+ * variables públicas que usa la app y la clave de administrador (solo servidor,
+ * sin prefijo NEXT_PUBLIC_). No imprime sus valores ni la salida de status.
  * En Windows añade al PATH del subproceso las rutas de Docker Desktop que existan
  * (Git Bash no siempre las incluye).
  * Uso: npm run setup:env
@@ -74,8 +75,9 @@ for (const line of status.stdout.split(/\r?\n/)) {
 
 const url = vars.API_URL;
 const anonKey = vars.ANON_KEY ?? vars.PUBLISHABLE_KEY;
-if (!url || !anonKey) {
-  fail("`supabase status` no devolvió API_URL y ANON_KEY.", "npx supabase start");
+const serviceRoleKey = vars.SERVICE_ROLE_KEY ?? vars.SECRET_KEY;
+if (!url || !anonKey || !serviceRoleKey) {
+  fail("`supabase status` no devolvió API_URL, ANON_KEY y SERVICE_ROLE_KEY.", "npx supabase start");
 }
 
 const target = resolve(process.cwd(), TARGET_NAME);
@@ -83,7 +85,11 @@ writeFileSync(
   target,
   "# Generado por scripts/setup-local-env.mjs (Supabase local). No versionar.\n" +
     `NEXT_PUBLIC_SUPABASE_URL=${url}\n` +
-    `NEXT_PUBLIC_SUPABASE_ANON_KEY=${anonKey}\n`,
+    `NEXT_PUBLIC_SUPABASE_ANON_KEY=${anonKey}\n` +
+    "# Solo servidor (src/lib/supabase/admin.ts). Nunca con prefijo NEXT_PUBLIC_.\n" +
+    `SUPABASE_SERVICE_ROLE_KEY=${serviceRoleKey}\n`,
   { encoding: "utf8" },
 );
-console.log(`Escrito ${target} con NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY.`);
+console.log(
+  `Escrito ${target} con NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY.`,
+);
