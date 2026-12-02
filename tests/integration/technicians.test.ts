@@ -188,3 +188,68 @@ describe("Issue #17 · técnicos", () => {
     expect(updProfile.data ?? []).toEqual([]);
   });
 });
+
+describe("Issue #17 · RPC atómicas (DATABASE §4, «Funciones RPC»)", () => {
+  const logCount = async (entityId: string, action?: string) => {
+    let q = admin.from("activity_logs").select("id", { count: "exact", head: true }).eq("entity_id", entityId);
+    if (action) q = q.eq("action", action);
+    const { count } = await q;
+    return count;
+  };
+
+  it("atomicidad: si falla un paso (full_name null viola NOT NULL) no se guarda nada en technicians, profiles ni activity_logs", async () => {
+    const t = await createTechnician(`Atom ${uid()}`, "Original");
+    const before = await snapshot(t.id);
+    const logsBefore = await logCount(t.id);
+    const { error } = await admin.rpc("update_technician", {
+      p_id: t.id,
+      p_full_name: null as unknown as string,
+      p_phone: "699999999",
+      p_specialty: "Cambiada",
+    });
+    expect(error?.code).toBe("23502");
+    expect(await snapshot(t.id)).toEqual(before);
+    expect(before).toMatchObject({ phone: "611", specialty: "Original" });
+    expect(await logCount(t.id)).toBe(logsBefore);
+  });
+
+  it("RN-05: un técnico recibe 42501 en ambas RPC; anon no tiene permiso de ejecución; inexistente → mensaje legible", async () => {
+    const before = await snapshot(SEED.tech2);
+    const logsBefore = await logCount(SEED.tech2);
+    for (const client of [tech, anonClient()]) {
+      const up = await client.rpc("update_technician", { p_id: SEED.tech2, p_full_name: "Hackeado", p_phone: "000", p_specialty: "X" });
+      const st = await client.rpc("set_technician_active", { p_id: SEED.tech2, p_active: false });
+      expect(up.error?.code).toBe("42501");
+      expect(st.error?.code).toBe("42501");
+      if (client === tech) {
+        expect(up.error?.message).toMatch(/RN-05/);
+        expect(st.error?.message).toMatch(/RN-05/);
+      } else {
+        // Rechazo por privilegio (REVOKE), no por la comprobación interna de la función.
+        expect(up.error?.message).toMatch(/permission denied for function/);
+        expect(st.error?.message).toMatch(/permission denied for function/);
+      }
+    }
+    expect(await snapshot(SEED.tech2)).toEqual(before);
+    expect(await logCount(SEED.tech2)).toBe(logsBefore);
+
+    as(admin);
+    const missing = await setTechnicianActiveAction(idleStatus, form({ id: randomUUID(), active: "false" }));
+    expect(missing).toEqual({ status: "error", message: "El técnico ya no existe." });
+  });
+
+  it("RN-04: una edición y una desactivación correctas escriben exactamente un log cada una", async () => {
+    const id = uid();
+    const t = await createTechnician(`Log ${id}`);
+    as(admin);
+    expect(await logCount(t.id)).toBe(0);
+    const ed = await updateTechnicianAction(idle, form({ id: t.id, full_name: `Log2 ${id}`, phone: "", specialty: "" }));
+    expect(ed.status, ed.message ?? "").toBe("success");
+    expect(await logCount(t.id)).toBe(1);
+    expect(await logCount(t.id, "update")).toBe(1);
+    const off = await setTechnicianActiveAction(idleStatus, form({ id: t.id, active: "false" }));
+    expect(off).toEqual({ status: "success", message: `Técnico «Log2 ${id}» desactivado.` });
+    expect(await logCount(t.id)).toBe(2);
+    expect(await logCount(t.id, "deactivate")).toBe(1);
+  });
+});
