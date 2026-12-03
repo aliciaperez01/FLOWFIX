@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/session";
+import { classifyDbError } from "@/lib/errors/db";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import {
   TECHNICIAN_FIELDS,
@@ -26,11 +28,16 @@ const STATUS_ERROR = "No se pudo cambiar el estado. Inténtalo de nuevo.";
 const NOT_FOUND = "El técnico ya no existe.";
 const FORBIDDEN = "No tienes permiso para gestionar técnicos.";
 
-/* Traduce los errores de las RPC (42501 sin permiso, P0002 no existe) a mensajes legibles. */
-function rpcErrorMessage(code: string | undefined, fallback: string): string {
-  if (code === "42501") return FORBIDDEN;
-  if (code === "P0002") return NOT_FOUND;
-  return fallback;
+/* Categoría del error de la RPC (ARCHITECTURE §8) → mensaje del módulo. */
+function rpcErrorMessage(error: unknown, fallback: string): string {
+  switch (classifyDbError(error)) {
+    case "forbidden":
+      return FORBIDDEN;
+    case "not_found":
+      return NOT_FOUND;
+    default:
+      return fallback;
+  }
 }
 
 function readValues(formData: FormData): Partial<Record<TechnicianField, string>> {
@@ -77,7 +84,8 @@ export async function updateTechnicianAction(
     p_specialty: specialty as string,
   });
   if (error) {
-    return { status: "error", message: rpcErrorMessage(error.code, GENERIC_ERROR), fieldErrors: {}, values };
+    logServerError("technicians.update", error, { technicianId: id.data });
+    return { status: "error", message: rpcErrorMessage(error, GENERIC_ERROR), fieldErrors: {}, values };
   }
 
   revalidatePath("/technicians");
@@ -107,7 +115,10 @@ export async function setTechnicianActiveAction(
     p_id: id.data,
     p_active: isActive,
   });
-  if (error) return { status: "error", message: rpcErrorMessage(error.code, STATUS_ERROR) };
+  if (error) {
+    logServerError("technicians.set_active", error, { technicianId: id.data });
+    return { status: "error", message: rpcErrorMessage(error, STATUS_ERROR) };
+  }
 
   revalidatePath("/technicians");
   return {

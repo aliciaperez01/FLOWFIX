@@ -1,8 +1,10 @@
+import { classifyDbError } from "@/lib/errors/db";
+
 /*
- * Traduce los errores de las RPC de órdenes a mensajes legibles.
- * Códigos: 42501 (sin permiso, RN-05), P0002 (no existe) y 23514 (reglas de
- * negocio de los triggers y CHECK: RN-01, RN-03, transiciones de SPEC §4).
- * Nunca se muestra el mensaje técnico de la BD.
+ * Traduce los errores de las RPC de órdenes a mensajes legibles. La categoría
+ * viene de `classifyDbError` (ARCHITECTURE §8); aquí solo se afinan, por el
+ * texto del trigger o CHECK, las de permiso (RN-05) y regla (RN-01, RN-03,
+ * transiciones de SPEC §4). Nunca se muestra el mensaje técnico de la BD.
  */
 export const WORK_ORDER_ERRORS = {
   forbidden: "No tienes permiso para gestionar órdenes.",
@@ -27,17 +29,25 @@ export function workOrderErrorMessage(
   if (!error) return fallback;
   const message = error.message ?? "";
 
-  if (error.code === "42501") {
-    /* Técnico (RN-05): orden ajena o transición que no le corresponde. */
-    if (message.includes("no está asignada a este técnico")) return WORK_ORDER_ERRORS.notAssigned;
-    if (message.includes("no permitida al técnico") || message.includes("solo edita órdenes en curso")) {
-      return WORK_ORDER_ERRORS.transition;
-    }
-    return WORK_ORDER_ERRORS.forbidden;
+  switch (classifyDbError(error)) {
+    case "forbidden":
+      /* Técnico (RN-05): orden ajena o transición que no le corresponde. */
+      if (message.includes("no está asignada a este técnico")) return WORK_ORDER_ERRORS.notAssigned;
+      if (message.includes("no permitida al técnico") || message.includes("solo edita órdenes en curso")) {
+        return WORK_ORDER_ERRORS.transition;
+      }
+      return WORK_ORDER_ERRORS.forbidden;
+    case "not_found":
+      return WORK_ORDER_ERRORS.notFound;
+    case "rule":
+      return ruleMessage(message) ?? fallback;
+    default:
+      return fallback;
   }
-  if (error.code === "P0002") return WORK_ORDER_ERRORS.notFound;
-  if (error.code !== "23514") return fallback;
+}
 
+/* Detalle de la regla incumplida, según el texto del trigger o del CHECK. */
+function ruleMessage(message: string): string | null {
   if (message.includes("RN-01: el cliente")) return WORK_ORDER_ERRORS.inactiveClient;
   if (message.includes("RN-01: el técnico")) return WORK_ORDER_ERRORS.inactiveTechnician;
   if (message.includes("work_orders_schedule_order_chk")) return WORK_ORDER_ERRORS.schedule;
@@ -49,5 +59,5 @@ export function workOrderErrorMessage(
   if (message.includes("work_orders_completed_fields_chk")) return WORK_ORDER_ERRORS.resolution;
   if (message.includes("SPEC §4")) return WORK_ORDER_ERRORS.transition;
   if (message.includes("title")) return WORK_ORDER_ERRORS.title;
-  return fallback;
+  return null;
 }

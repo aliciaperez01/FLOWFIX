@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/auth/session";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
 import { matchesUserQuery, matchesUserStatus, type UserFilters } from "@/lib/validation/users";
@@ -15,7 +16,10 @@ export async function listUsers(filters: UserFilters): Promise<UserRow[]> {
   const supabase = await createClient();
 
   const { data, error } = await supabase.rpc("list_users");
-  if (error) throw new Error("No se pudo cargar la lista de usuarios.");
+  if (error) {
+    logServerError("users.list", error);
+    throw new Error("No se pudo cargar la lista de usuarios.");
+  }
 
   return data
     .filter((user) => matchesUserStatus(user, filters.status) && matchesUserQuery(user, filters.q))

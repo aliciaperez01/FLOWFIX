@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/auth/session";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import { toIlikeTerm, type ClientFilters } from "@/lib/validation/clients";
 import type { Database } from "@/types/supabase";
@@ -28,6 +29,9 @@ export async function listClients(filters: ClientFilters): Promise<ClientRow[]> 
   }
 
   const { data, error } = await query;
-  if (error) throw new Error("No se pudo cargar la lista de clientes.");
+  if (error) {
+    logServerError("clients.list", error);
+    throw new Error("No se pudo cargar la lista de clientes.");
+  }
   return data;
 }

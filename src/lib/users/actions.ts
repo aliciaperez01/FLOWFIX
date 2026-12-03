@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { classifyDbError } from "@/lib/errors/db";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import { USER_FIELDS, userIdSchema, userSchema, type UserField } from "@/lib/validation/users";
 
@@ -28,12 +30,19 @@ const EMAIL_TAKEN = "Ya existe un usuario con este email.";
 const BAN_FOREVER = "876000h";
 const BAN_NONE = "none";
 
-/* Errores de las RPC (42501 sin permiso, P0002 no existe, 23514 regla) a mensajes legibles. */
-function rpcErrorMessage(code: string | undefined, fallback: string): string {
-  if (code === "42501") return FORBIDDEN;
-  if (code === "P0002") return NOT_FOUND;
-  if (code === "23514") return SELF_BLOCK;
-  return fallback;
+/* Categoría del error de la RPC (ARCHITECTURE §8) → mensaje del módulo. */
+function rpcErrorMessage(error: unknown, fallback: string): string {
+  switch (classifyDbError(error)) {
+    case "forbidden":
+      return FORBIDDEN;
+    case "not_found":
+      return NOT_FOUND;
+    case "rule":
+      /* Solo el 23514 de `set_user_active` significa autobloqueo; otra regla (P0001) es genérica. */
+      return (error as { code?: string }).code === "23514" ? SELF_BLOCK : fallback;
+    default:
+      return fallback;
+  }
 }
 
 function readValues(formData: FormData): Partial<Record<UserField, string>> {
@@ -85,6 +94,7 @@ export async function createUserAction(_prev: UserFormState, formData: FormData)
     email_confirm: true,
   });
   if (authError || !created.user) {
+    if (authError) logServerError("users.create.auth", authError);
     const code = authError?.code;
     if (code === "email_exists" || code === "user_already_exists") {
       return { status: "error", message: "Revisa los campos marcados.", fieldErrors: { email: EMAIL_TAKEN }, values };
@@ -112,8 +122,10 @@ export async function createUserAction(_prev: UserFormState, formData: FormData)
   });
   if (rpcError) {
     // Deshace el alta en Auth para no dejar usuarios a medias.
-    await admin.auth.admin.deleteUser(userId);
-    return { status: "error", message: rpcErrorMessage(rpcError.code, GENERIC_ERROR), fieldErrors: {}, values };
+    logServerError("users.create.profile", rpcError, { userId });
+    const { error: rollbackError } = await admin.auth.admin.deleteUser(userId);
+    if (rollbackError) logServerError("users.create.rollback", rollbackError, { userId });
+    return { status: "error", message: rpcErrorMessage(rpcError, GENERIC_ERROR), fieldErrors: {}, values };
   }
 
   revalidatePath("/users");
@@ -149,6 +161,7 @@ export async function setUserActiveAction(_prev: UserStatusState, formData: Form
     ban_duration: isActive ? BAN_NONE : BAN_FOREVER,
   });
   if (authError) {
+    logServerError("users.set_active.auth", authError, { userId: id.data });
     return { status: "error", message: authError.code === "user_not_found" ? NOT_FOUND : STATUS_ERROR };
   }
 
@@ -158,8 +171,12 @@ export async function setUserActiveAction(_prev: UserStatusState, formData: Form
     p_active: isActive,
   });
   if (error) {
-    await admin.auth.admin.updateUserById(id.data, { ban_duration: isActive ? BAN_FOREVER : BAN_NONE });
-    return { status: "error", message: rpcErrorMessage(error.code, STATUS_ERROR) };
+    logServerError("users.set_active", error, { userId: id.data });
+    const { error: rollbackError } = await admin.auth.admin.updateUserById(id.data, {
+      ban_duration: isActive ? BAN_FOREVER : BAN_NONE,
+    });
+    if (rollbackError) logServerError("users.set_active.rollback", rollbackError, { userId: id.data });
+    return { status: "error", message: rpcErrorMessage(error, STATUS_ERROR) };
   }
 
   revalidatePath("/users");

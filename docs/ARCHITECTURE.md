@@ -214,3 +214,21 @@ Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
 - Scripts: `lint`, `typecheck` (`next typegen && tsc --noEmit`, para que los tipos de rutas existan también en un clon limpio), `test` (Vitest), `test:e2e` (Playwright), `build`.
 - CI: `.github/workflows/ci.yml` ejecuta en cada PR y push a `main` lint, typecheck, build y Vitest, y después Playwright (chromium). Vercel: fase posterior.
 - Control de versiones: flujo Issue → rama → Testing → PR → merge, Conventional Commits y protección de `main`, según `docs/GIT-WORKFLOW.md`.
+
+## 8. Gestión de errores (Issue #26)
+
+Por capas, cada mecanismo para lo suyo. No hay clase `AppError` ni catálogo global: cada módulo conserva sus mensajes y su tipo de estado.
+
+| Capa | Mecanismo | Qué hace |
+|---|---|---|
+| Petición | `src/proxy.ts` | Solo refresca la sesión y manda a `/login` sin sesión. No captura errores. |
+| Autenticación / permisos | `requireRole` + RLS | Sin sesión → `/login`; rol ajeno → su área; recurso ajeno → `notFound()` (no se revela que existe). |
+| Validación | Zod en `src/lib/validation/*` | Mismo esquema en servidor; errores por campo junto al campo, valores conservados. |
+| Server Actions | Estado serializable `{ status, message, … }` | Errores esperados → mensaje en español dentro del diálogo; nunca el texto de la BD. |
+| Base de datos | `src/lib/errors/db.ts` → `classifyDbError` | Única traducción de códigos: `42501` forbidden, `P0002`/`PGRST116` not_found, `23505` conflict, `23514`/`P0001` rule, fallo de fetch network, resto unknown. Cada módulo mapea la categoría a su mensaje (los detalles de regla, como RN-01, siguen en su módulo). |
+| Carga de páginas | `queries.ts` lanza → `error.tsx` | `error.tsx` en `(admin)` y `(technician)` (dentro del menú) y en la raíz; `global-error.tsx` si falla el layout raíz. Mensaje en español, «Reintentar» (`retry()`), código de referencia = `digest`. |
+| No encontrado | `notFound()` → `not-found.tsx` | 404 propio en español. |
+| Registro | `src/lib/errors/log.ts` → `logServerError(operation, error, context?)` + `instrumentation.ts` (`onRequestError`) | Una línea JSON: categoría `FLOW_AUTH|VAL|RES|DB|NET|SYS`, operación, código PG, constraint, `digest`, fecha. En producción sin `message`/`details`/`hint` (pueden llevar datos); en desarrollo, completo. Nunca contraseñas, tokens, cookies, emails ni contenido de formularios. Ningún error se descarta sin registrarse. |
+
+- Lista vacía ≠ error: el estado vacío se muestra como hasta ahora.
+- `src/lib/errors/*` es `server-only`; los componentes de error son cliente y solo leen `digest`.
