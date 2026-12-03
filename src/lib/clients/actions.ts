@@ -11,8 +11,8 @@ import {
   clientIdSchema,
   clientSchema,
   type ClientField,
+  type ClientInput,
 } from "@/lib/validation/clients";
-import type { Database } from "@/types/supabase";
 
 export type ClientFormState = {
   status: "idle" | "error" | "success";
@@ -24,11 +24,9 @@ export type ClientFormState = {
 
 export type ClientStatusState = { status: "idle" | "error" | "success"; message: string | null };
 
-type ActivityAction = Database["public"]["Tables"]["activity_logs"]["Insert"]["action"];
-type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
-
 const DUPLICATE_TAX_ID = "Ya existe un cliente con este CIF/NIF. Revísalo o busca el cliente existente.";
 const GENERIC_ERROR = "No se pudo guardar el cliente. Inténtalo de nuevo.";
+const MISSING_CLIENT = "El cliente ya no existe.";
 
 function readValues(formData: FormData): Partial<Record<ClientField, string>> {
   const values: Partial<Record<ClientField, string>> = {};
@@ -39,7 +37,7 @@ function readValues(formData: FormData): Partial<Record<ClientField, string>> {
   return values;
 }
 
-function parseClient(formData: FormData): ClientFormState | { data: ReturnType<typeof clientSchema.parse> } {
+function parseClient(formData: FormData): ClientFormState | { data: ClientInput } {
   const values = readValues(formData);
   const parsed = clientSchema.safeParse(values);
   if (parsed.success) return { data: parsed.data };
@@ -59,54 +57,50 @@ function failure(values: ClientFormState["values"], error: unknown): ClientFormS
   return { status: "error", message: GENERIC_ERROR, fieldErrors: {}, values };
 }
 
-/*
- * Registro de actividad (RN-04). Va después de la escritura: si falla, el cambio
- * ya está guardado y no se revierte; se deja constancia en el log del servidor.
- */
-async function logActivity(
-  supabase: SupabaseServer,
-  actorId: string,
-  action: ActivityAction,
-  clientId: string,
-  details: Record<string, string | boolean>,
-) {
-  const { error } = await supabase.from("activity_logs").insert({
-    actor_id: actorId,
-    action,
-    entity_type: "client",
-    entity_id: clientId,
-    details,
-  });
-  if (error) logServerError("clients.activity_log", error, { action, clientId });
+/* Parámetros comunes de las RPC create_client y update_client (los tipos generados no marcan null). */
+function rpcFields(data: ClientInput) {
+  return {
+    p_name: data.name,
+    p_tax_id: data.tax_id as string,
+    p_contact_name: data.contact_name as string,
+    p_email: data.email as string,
+    p_phone: data.phone as string,
+    p_address: data.address as string,
+  };
 }
 
-/* Alta de cliente (F-CLI-1). Solo admin: guard en servidor (RN-05) y RLS. */
+/*
+ * Las escrituras van por RPC (DATABASE §4): el cliente y su registro en
+ * activity_logs (RN-04) se guardan en una sola transacción, o nada.
+ */
+
+/* Alta de cliente (F-CLI-1). Solo admin: guard en servidor (RN-05), is_admin() en la RPC y RLS. */
 export async function createClientAction(
   _prev: ClientFormState,
   formData: FormData,
 ): Promise<ClientFormState> {
-  const user = await requireRole("admin");
+  await requireRole("admin");
   const parsed = parseClient(formData);
   if (!("data" in parsed)) return parsed;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("clients").insert(parsed.data).select("id, name").single();
+  const { data: rows, error } = await supabase.rpc("create_client", rpcFields(parsed.data));
+  const data = rows?.[0];
   if (error || !data) {
     if (error) logServerError("clients.create", error);
     return failure(readValues(formData), error);
   }
 
-  await logActivity(supabase, user.id, "create", data.id, { name: data.name });
   revalidatePath("/clients");
   return { status: "success", message: `Cliente «${data.name}» creado.`, fieldErrors: {}, values: {} };
 }
 
-/* Edición de cliente (F-CLI-1). El id viene del formulario y se valida; la RLS limita al admin. */
+/* Edición de cliente (F-CLI-1). El id viene del formulario y se valida; P0002 = ya no existe. */
 export async function updateClientAction(
   _prev: ClientFormState,
   formData: FormData,
 ): Promise<ClientFormState> {
-  const user = await requireRole("admin");
+  await requireRole("admin");
   const values = readValues(formData);
   const id = clientIdSchema.safeParse(formData.get("id"));
   if (!id.success) return { status: "error", message: "Cliente no válido.", fieldErrors: {}, values };
@@ -115,33 +109,31 @@ export async function updateClientAction(
   if (!("data" in parsed)) return parsed;
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("clients")
-    .update(parsed.data)
-    .eq("id", id.data)
-    .select("id, name")
-    .maybeSingle();
-  if (error) {
-    logServerError("clients.update", error, { clientId: id.data });
+  const { data: name, error } = await supabase.rpc("update_client", {
+    p_id: id.data,
+    ...rpcFields(parsed.data),
+  });
+  if (error && classifyDbError(error) === "not_found") {
+    return { status: "error", message: MISSING_CLIENT, fieldErrors: {}, values };
+  }
+  if (error || !name) {
+    if (error) logServerError("clients.update", error, { clientId: id.data });
     return failure(values, error);
   }
-  if (!data) return { status: "error", message: "El cliente ya no existe.", fieldErrors: {}, values };
 
-  await logActivity(supabase, user.id, "update", data.id, { name: data.name });
   revalidatePath("/clients");
-  return { status: "success", message: `Cliente «${data.name}» actualizado.`, fieldErrors: {}, values: {} };
+  return { status: "success", message: `Cliente «${name}» actualizado.`, fieldErrors: {}, values: {} };
 }
 
 /*
  * Baja lógica y reactivación (F-CLI-2, RN-06): solo cambia `is_active`; nunca
- * se borra la fila. La reactivación se registra como `update` porque
- * `activity_logs.action` no tiene un valor propio para ella.
+ * se borra la fila. La RPC registra `deactivate` o `activate`.
  */
 export async function setClientActiveAction(
   _prev: ClientStatusState,
   formData: FormData,
 ): Promise<ClientStatusState> {
-  const user = await requireRole("admin");
+  await requireRole("admin");
   const id = clientIdSchema.safeParse(formData.get("id"));
   const active = formData.get("active");
   if (!id.success || (active !== "true" && active !== "false")) {
@@ -150,28 +142,21 @@ export async function setClientActiveAction(
   const isActive = active === "true";
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("clients")
-    .update({ is_active: isActive })
-    .eq("id", id.data)
-    .select("id, name")
-    .maybeSingle();
-  if (error) {
-    logServerError("clients.set_active", error, { clientId: id.data });
+  const { data: name, error } = await supabase.rpc("set_client_active", {
+    p_id: id.data,
+    p_active: isActive,
+  });
+  if (error && classifyDbError(error) === "not_found") {
+    return { status: "error", message: MISSING_CLIENT };
+  }
+  if (error || !name) {
+    if (error) logServerError("clients.set_active", error, { clientId: id.data });
     return { status: "error", message: "No se pudo cambiar el estado. Inténtalo de nuevo." };
   }
-  if (!data) return { status: "error", message: "El cliente ya no existe." };
 
-  await logActivity(
-    supabase,
-    user.id,
-    isActive ? "update" : "deactivate",
-    data.id,
-    isActive ? { name: data.name, is_active: true } : { name: data.name },
-  );
   revalidatePath("/clients");
   return {
     status: "success",
-    message: isActive ? `Cliente «${data.name}» reactivado.` : `Cliente «${data.name}» desactivado.`,
+    message: isActive ? `Cliente «${name}» reactivado.` : `Cliente «${name}» desactivado.`,
   };
 }
