@@ -101,6 +101,12 @@ export async function createWorkOrderAction(
   };
 }
 
+/* Lista y detalle del admin (F-OT-6) tras cambiar una orden. */
+function revalidateAdminOrder(id: string) {
+  revalidatePath("/work-orders");
+  revalidatePath(`/work-orders/${id}`);
+}
+
 /*
  * Edición de datos (F-OT-1): RPC `update_work_order`. No cambia estado ni
  * técnico; el trigger rechaza órdenes `completed`/`cancelled` (SPEC §4).
@@ -139,7 +145,7 @@ export async function updateWorkOrderAction(
     return { status: "error", message: workOrderErrorMessage(error, SAVE_ERROR), fieldErrors: {}, values };
   }
 
-  revalidatePath("/work-orders");
+  revalidateAdminOrder(id.data);
   return { status: "success", message: `Orden ${code} actualizada.`, fieldErrors: {}, values: {} };
 }
 
@@ -169,7 +175,7 @@ export async function assignWorkOrderAction(
     return { status: "error", message: workOrderErrorMessage(error, ASSIGN_ERROR) };
   }
 
-  revalidatePath("/work-orders");
+  revalidateAdminOrder(id);
   return {
     status: "success",
     message: technician_id ? `Orden ${code} asignada.` : `Orden ${code} sin técnico (pendiente).`,
@@ -192,7 +198,7 @@ export async function cancelWorkOrderAction(
     return { status: "error", message: workOrderErrorMessage(error, CANCEL_ERROR) };
   }
 
-  revalidatePath("/work-orders");
+  revalidateAdminOrder(id.data);
   return { status: "success", message: `Orden ${code} cancelada.` };
 }
 
