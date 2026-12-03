@@ -1,7 +1,7 @@
 @AGENTS.md
 @.claude/agents/orchestrator.md
 
-# FLOW
+# FlowFix
 
 SaaS de gestión de servicios técnicos de campo (*Field Service Management*): clientes, técnicos, órdenes de trabajo, planificación, seguimiento e historial. Roles: **admin** y **técnico**.
 

@@ -1,4 +1,4 @@
-# FLOW — Modelo de datos
+# FlowFix — Modelo de datos
 
 Versión 0.1 · Fase 0. **Diseño previsto**: aún no existen tablas reales. PostgreSQL (Supabase). Las reglas RN-xx están en `SPEC.md` §5.
 

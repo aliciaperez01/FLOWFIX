@@ -1,4 +1,4 @@
-# FLOW — Flujo de trabajo con Git y GitHub
+# FlowFix — Flujo de trabajo con Git y GitHub
 
 Versión 0.1 · 1-dic-2026. Obligatorio para todas las unidades de trabajo.
 

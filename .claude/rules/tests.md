@@ -5,7 +5,7 @@ paths:
   - "playwright.config.ts"
 ---
 
-# Reglas de pruebas (FLOW)
+# Reglas de pruebas (FlowFix)
 
 Fuente: `docs/TEST-PLAN.md`.
 
