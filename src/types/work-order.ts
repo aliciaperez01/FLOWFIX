@@ -15,3 +15,22 @@ export const WORK_ORDER_STATUSES = [
   "cancelled",
 ] as const;
 export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
+
+/*
+ * Línea del historial de una orden (F-OT-6, `work_order_history`), ya
+ * resuelta en servidor para quien la ve: el admin ve el nombre real del
+ * autor; el técnico, «Tú» o «Administración». Ambos ven el nombre de los
+ * técnicos (el técnico vía RPC `list_my_work_order_history`).
+ */
+export type WorkOrderHistoryEntry = {
+  id: string;
+  created_at: string;
+  from_status: WorkOrderStatus | null;
+  to_status: WorkOrderStatus;
+  /* true en la creación con técnico y en cada asignación, reasignación o desasignación. */
+  technician_changed: boolean;
+  from_technician: string | null;
+  to_technician: string | null;
+  author: string;
+  note: string | null;
+};

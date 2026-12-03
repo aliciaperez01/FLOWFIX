@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { PriorityDot } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
 import {
@@ -81,7 +83,14 @@ export function WorkOrdersTable({
                   <TableCell className="font-mono text-xs whitespace-nowrap text-text-strong">
                     {order.code}
                   </TableCell>
-                  <TableCell className="font-medium text-text-strong">{order.title}</TableCell>
+                  <TableCell className="font-medium text-text-strong">
+                    <Link
+                      href={`/work-orders/${order.id}`}
+                      className="rounded-sm text-text-strong underline-offset-2 hover:text-struct hover:underline"
+                    >
+                      {order.title}
+                    </Link>
+                  </TableCell>
                   <TableCell>{order.client_name}</TableCell>
                   <TableCell>{order.technician_name ?? EMPTY}</TableCell>
                   <TableCell>

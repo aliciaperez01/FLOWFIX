@@ -8,10 +8,11 @@ import { ActionAnnouncer } from "@/components/flow/action-announcer";
 import { PriorityChip } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
 import { WorkOrderCompleteForm } from "@/components/work-orders/work-order-complete-form";
+import { WorkOrderHistory } from "@/components/work-orders/work-order-history";
 import { WorkOrderStartDialog } from "@/components/work-orders/work-order-start-dialog";
 import { requireRole } from "@/lib/auth/session";
 import { formatScheduled } from "@/lib/work-orders/dates";
-import { getMyWorkOrder } from "@/lib/work-orders/queries";
+import { getMyWorkOrder, listMyWorkOrderHistory } from "@/lib/work-orders/queries";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -39,7 +40,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /*
- * Detalle de una orden propia (F-OT-4) con iniciar y completar (F-OT-5).
+ * Detalle de una orden propia (F-OT-4) con iniciar y completar (F-OT-5) e
+ * historial de solo lectura (F-OT-6).
  * La consulta filtra por el técnico actual además de la RLS: si no es suya,
  * notFound() antes de renderizar ningún dato.
  */
@@ -47,6 +49,8 @@ export default async function MyOrderDetailPage({ params }: Props) {
   await requireRole("technician");
   const order = await getMyWorkOrder((await params).id);
   if (!order) notFound();
+  const history = await listMyWorkOrderHistory(order.id);
+  if (!history) notFound();
 
   const date = (iso: string | null) => formatScheduled(iso) ?? EMPTY;
 
@@ -125,6 +129,13 @@ export default async function MyOrderDetailPage({ params }: Props) {
             <WorkOrderCompleteForm orderId={order.id} />
           </section>
         ) : null}
+
+        <section aria-labelledby="history-heading" className={SECTION_CLASS}>
+          <h2 id="history-heading" className="text-base font-semibold text-text-strong">
+            Historial
+          </h2>
+          <WorkOrderHistory entries={history} />
+        </section>
       </ActionAnnouncer>
     </div>
   );

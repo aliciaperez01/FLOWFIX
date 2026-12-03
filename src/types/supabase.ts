@@ -187,6 +187,11 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"list_my_work_order_history":
+{ Args: { "p_work_order_id": string }; Returns: {
+              "changed_by_self": boolean,"created_at": string,"from_status": Database["public"]['Enums']["work_order_status"],"from_technician_name": string,"id": string,"note": string,"technician_changed": boolean,"to_status": Database["public"]['Enums']["work_order_status"],"to_technician_name": string
+            }[]
+                           },
 "list_users":
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"email": string,"full_name": string,"id": string,"is_active": boolean,"role": Database["public"]['Enums']["user_role"]

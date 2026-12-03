@@ -10,7 +10,11 @@ import {
   type MyOrdersView,
   type WorkOrderFilters,
 } from "@/lib/validation/work-orders";
-import type { WorkOrderPriority, WorkOrderStatus } from "@/types/work-order";
+import type {
+  WorkOrderHistoryEntry,
+  WorkOrderPriority,
+  WorkOrderStatus,
+} from "@/types/work-order";
 import { zonedMidnightToIso } from "./dates";
 
 export type WorkOrderRow = {
@@ -218,3 +222,127 @@ export const getMyWorkOrder = cache(async (id: string): Promise<MyWorkOrderDetai
     client_phone: data.client.phone,
   };
 });
+
+/* ------------------------------------------------------------------ */
+/* Detalle del admin e historial (F-OT-6)                              */
+/* ------------------------------------------------------------------ */
+
+export type WorkOrderDetail = WorkOrderRow & {
+  client_address: string | null;
+  client_phone: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  resolution_notes: string | null;
+};
+
+/*
+ * Cualquier orden para el admin (F-OT-6). null si el id no es válido o no
+ * existe: la página responde 404. `cache`: una lectura por petición.
+ */
+export const getWorkOrder = cache(async (id: string): Promise<WorkOrderDetail | null> => {
+  await requireRole("admin");
+  const parsed = workOrderIdSchema.safeParse(id);
+  if (!parsed.success) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select(
+      "id, code, title, description, priority, status, scheduled_start, scheduled_end, started_at, completed_at, resolution_notes, client_id, technician_id, client:clients!inner(name, address, phone), technician:technicians(profile:profiles!inner(full_name))",
+    )
+    .eq("id", parsed.data)
+    .maybeSingle();
+  if (error) {
+    logServerError("work_orders.get", error, { orderId: parsed.data });
+    throw new Error("No se pudo cargar la orden.");
+  }
+  if (!data) return null;
+
+  const { client, technician, ...order } = data;
+  return {
+    ...order,
+    client_name: client.name,
+    client_address: client.address,
+    client_phone: client.phone,
+    technician_name: technician?.profile.full_name ?? null,
+  };
+});
+
+const HISTORY_ERROR = "No se pudo cargar el historial de la orden.";
+
+/*
+ * Historial de una orden para el admin (F-OT-6), de la más antigua a la más
+ * reciente, con los nombres reales de técnicos y autor.
+ */
+export async function listWorkOrderHistory(orderId: string): Promise<WorkOrderHistoryEntry[]> {
+  await requireRole("admin");
+  const parsed = workOrderIdSchema.safeParse(orderId);
+  if (!parsed.success) return [];
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_order_history")
+    .select(
+      "id, created_at, from_status, to_status, from_technician_id, to_technician_id, note, author:profiles!work_order_history_changed_by_fkey(full_name), from_technician:technicians!work_order_history_from_technician_id_fkey(profile:profiles!inner(full_name)), to_technician:technicians!work_order_history_to_technician_id_fkey(profile:profiles!inner(full_name))",
+    )
+    .eq("work_order_id", parsed.data)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(500);
+  if (error) {
+    logServerError("work_orders.history", error, { orderId: parsed.data });
+    throw new Error(HISTORY_ERROR);
+  }
+
+  return data.map((row) => ({
+    id: row.id,
+    created_at: row.created_at,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    technician_changed: row.from_technician_id !== row.to_technician_id,
+    from_technician: row.from_technician?.profile.full_name ?? null,
+    to_technician: row.to_technician?.profile.full_name ?? null,
+    author: row.author.full_name,
+    note: row.note,
+  }));
+}
+
+/*
+ * Historial de una orden propia para el técnico (F-OT-6) mediante la RPC
+ * `list_my_work_order_history` (DATABASE §4): ve el nombre de los técnicos,
+ * no otros perfiles; el autor es «Tú» o «Administración». null si el id no es
+ * válido o la orden no es suya ahora (42501) → la página responde 404.
+ */
+export async function listMyWorkOrderHistory(
+  orderId: string,
+): Promise<WorkOrderHistoryEntry[] | null> {
+  await requireRole("technician");
+  const parsed = workOrderIdSchema.safeParse(orderId);
+  if (!parsed.success) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_my_work_order_history", {
+    p_work_order_id: parsed.data,
+  });
+  if (error?.code === "42501") return null;
+  if (error) {
+    logServerError("work_orders.history_mine", error, { orderId: parsed.data });
+    throw new Error(HISTORY_ERROR);
+  }
+
+  return data.map((row) => {
+    const from = row.from_technician_name ?? null;
+    const to = row.to_technician_name ?? null;
+    return {
+      id: row.id,
+      created_at: row.created_at,
+      from_status: row.from_status ?? null,
+      to_status: row.to_status,
+      technician_changed: row.technician_changed,
+      from_technician: from,
+      to_technician: to,
+      author: row.changed_by_self ? "Tú" : "Administración",
+      note: row.note ?? null,
+    };
+  });
+}
