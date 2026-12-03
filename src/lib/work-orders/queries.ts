@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { requireRole } from "@/lib/auth/session";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import { toIlikeTerm } from "@/lib/validation/clients";
 import {
@@ -64,7 +65,10 @@ export async function listWorkOrders(filters: WorkOrderFilters): Promise<WorkOrd
   }
 
   const { data, error } = await query;
-  if (error) throw new Error("No se pudo cargar la lista de órdenes.");
+  if (error) {
+    logServerError("work_orders.list", error);
+    throw new Error("No se pudo cargar la lista de órdenes.");
+  }
 
   return data
     .map(({ client, technician, ...order }) => ({
@@ -90,7 +94,10 @@ export async function listWorkOrderOptions(): Promise<WorkOrderOptions> {
       .select("id, is_active, profile:profiles!inner(full_name, is_active)")
       .limit(1000),
   ]);
-  if (clients.error || technicians.error) throw new Error("No se pudieron cargar clientes y técnicos.");
+  if (clients.error || technicians.error) {
+    logServerError("work_orders.options", clients.error ?? technicians.error);
+    throw new Error("No se pudieron cargar clientes y técnicos.");
+  }
 
   return {
     clients: clients.data,
@@ -149,7 +156,10 @@ export async function listMyWorkOrders(view: MyOrdersView): Promise<MyWorkOrderR
   if (statuses) query = query.in("status", statuses);
 
   const { data, error } = await query;
-  if (error) throw new Error("No se pudieron cargar tus órdenes.");
+  if (error) {
+    logServerError("work_orders.list_mine", error);
+    throw new Error("No se pudieron cargar tus órdenes.");
+  }
 
   return data
     .map((order) => ({
@@ -185,7 +195,10 @@ export const getMyWorkOrder = cache(async (id: string): Promise<MyWorkOrderDetai
     .eq("id", parsed.data)
     .eq("technician.profile_id", user.id)
     .maybeSingle();
-  if (error) throw new Error("No se pudo cargar la orden.");
+  if (error) {
+    logServerError("work_orders.get_mine", error, { orderId: parsed.data });
+    throw new Error("No se pudo cargar la orden.");
+  }
   if (!data) return null;
 
   return {

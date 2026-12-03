@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/auth/session";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import { matchesTechnicianQuery, type TechnicianFilters } from "@/lib/validation/technicians";
 
@@ -28,7 +29,10 @@ export async function listTechnicians(filters: TechnicianFilters): Promise<Techn
   if (filters.status !== "all") query = query.eq("is_active", filters.status === "active");
 
   const { data, error } = await query;
-  if (error) throw new Error("No se pudo cargar la lista de técnicos.");
+  if (error) {
+    logServerError("technicians.list", error);
+    throw new Error("No se pudo cargar la lista de técnicos.");
+  }
 
   return data
     .map(({ profile, ...technician }) => ({ ...technician, full_name: profile.full_name }))

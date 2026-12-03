@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/session";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import {
   WORK_ORDER_CREATE_FIELDS,
@@ -86,6 +87,7 @@ export async function createWorkOrderAction(
     p_technician_id: input.technician_id as string,
   });
   if (error) {
+    logServerError("work_orders.create", error);
     return { status: "error", message: workOrderErrorMessage(error, SAVE_ERROR), fieldErrors: {}, values };
   }
 
@@ -133,6 +135,7 @@ export async function updateWorkOrderAction(
     p_scheduled_end: input.scheduled_end as string,
   });
   if (error) {
+    logServerError("work_orders.update", error, { orderId: id.data });
     return { status: "error", message: workOrderErrorMessage(error, SAVE_ERROR), fieldErrors: {}, values };
   }
 
@@ -161,7 +164,10 @@ export async function assignWorkOrderAction(
     p_id: id,
     p_technician_id: technician_id as string,
   });
-  if (error) return { status: "error", message: workOrderErrorMessage(error, ASSIGN_ERROR) };
+  if (error) {
+    logServerError("work_orders.assign", error, { orderId: id });
+    return { status: "error", message: workOrderErrorMessage(error, ASSIGN_ERROR) };
+  }
 
   revalidatePath("/work-orders");
   return {
@@ -181,7 +187,10 @@ export async function cancelWorkOrderAction(
 
   const supabase = await createClient();
   const { data: code, error } = await supabase.rpc("cancel_work_order", { p_id: id.data });
-  if (error) return { status: "error", message: workOrderErrorMessage(error, CANCEL_ERROR) };
+  if (error) {
+    logServerError("work_orders.cancel", error, { orderId: id.data });
+    return { status: "error", message: workOrderErrorMessage(error, CANCEL_ERROR) };
+  }
 
   revalidatePath("/work-orders");
   return { status: "success", message: `Orden ${code} cancelada.` };
@@ -226,7 +235,10 @@ export async function startWorkOrderAction(
     .eq("id", id.data)
     .select("code")
     .maybeSingle();
-  if (error) return { status: "error", message: workOrderErrorMessage(error, START_ERROR) };
+  if (error) {
+    logServerError("work_orders.start", error, { orderId: id.data });
+    return { status: "error", message: workOrderErrorMessage(error, START_ERROR) };
+  }
   if (!data) return { status: "error", message: WORK_ORDER_ERRORS.notAssigned };
 
   revalidateMyOrder(id.data);
@@ -263,6 +275,7 @@ export async function completeWorkOrderAction(
     .select("code")
     .maybeSingle();
   if (error) {
+    logServerError("work_orders.complete", error, { orderId: id });
     return { status: "error", message: workOrderErrorMessage(error, COMPLETE_ERROR), fieldError: null, notes };
   }
   if (!data) return { status: "error", message: WORK_ORDER_ERRORS.notAssigned, fieldError: null, notes };

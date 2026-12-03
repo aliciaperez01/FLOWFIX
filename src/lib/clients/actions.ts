@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/session";
+import { classifyDbError } from "@/lib/errors/db";
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import {
   CLIENT_FIELDS,
@@ -50,8 +52,8 @@ function parseClient(formData: FormData): ClientFormState | { data: ReturnType<t
   return { status: "error", message: "Revisa los campos marcados.", fieldErrors, values };
 }
 
-function failure(values: ClientFormState["values"], error: { code?: string } | null): ClientFormState {
-  if (error?.code === "23505") {
+function failure(values: ClientFormState["values"], error: unknown): ClientFormState {
+  if (classifyDbError(error) === "conflict") {
     return { status: "error", message: DUPLICATE_TAX_ID, fieldErrors: { tax_id: DUPLICATE_TAX_ID }, values };
   }
   return { status: "error", message: GENERIC_ERROR, fieldErrors: {}, values };
@@ -75,7 +77,7 @@ async function logActivity(
     entity_id: clientId,
     details,
   });
-  if (error) console.error("activity_logs: no se pudo registrar la acción", action, clientId, error.code);
+  if (error) logServerError("clients.activity_log", error, { action, clientId });
 }
 
 /* Alta de cliente (F-CLI-1). Solo admin: guard en servidor (RN-05) y RLS. */
@@ -89,7 +91,10 @@ export async function createClientAction(
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("clients").insert(parsed.data).select("id, name").single();
-  if (error || !data) return failure(readValues(formData), error);
+  if (error || !data) {
+    if (error) logServerError("clients.create", error);
+    return failure(readValues(formData), error);
+  }
 
   await logActivity(supabase, user.id, "create", data.id, { name: data.name });
   revalidatePath("/clients");
@@ -116,7 +121,10 @@ export async function updateClientAction(
     .eq("id", id.data)
     .select("id, name")
     .maybeSingle();
-  if (error) return failure(values, error);
+  if (error) {
+    logServerError("clients.update", error, { clientId: id.data });
+    return failure(values, error);
+  }
   if (!data) return { status: "error", message: "El cliente ya no existe.", fieldErrors: {}, values };
 
   await logActivity(supabase, user.id, "update", data.id, { name: data.name });
@@ -148,7 +156,10 @@ export async function setClientActiveAction(
     .eq("id", id.data)
     .select("id, name")
     .maybeSingle();
-  if (error) return { status: "error", message: "No se pudo cambiar el estado. Inténtalo de nuevo." };
+  if (error) {
+    logServerError("clients.set_active", error, { clientId: id.data });
+    return { status: "error", message: "No se pudo cambiar el estado. Inténtalo de nuevo." };
+  }
   if (!data) return { status: "error", message: "El cliente ya no existe." };
 
   await logActivity(
