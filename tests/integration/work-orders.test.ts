@@ -240,7 +240,10 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
     expect(await assign(SEED.tech1, SEED.tech2CompletedOrder)).toEqual({ status: "error", message: WORK_ORDER_ERRORS.final });
     expect(await history(o.id)).toHaveLength(hBefore);
     expect(await logs(o.id)).toHaveLength(4);
-    expect(await logs(inProg)).toEqual([]);
+    // Las asignaciones rechazadas no escriben nada; solo queda el inicio del técnico (F-ACT-1, Issue #35).
+    expect(await logs(inProg)).toEqual([
+      { action: "status_change", entity_type: "work_order", actor_id: "00000000-0000-4000-a000-000000000002" },
+    ]);
   });
 
   it("RN-06 / RN-04: cancelar deja la orden cancelled, con historial y log; no se borra; finales no se cancelan", async () => {
