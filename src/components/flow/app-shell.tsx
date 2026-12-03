@@ -58,7 +58,7 @@ const ADMIN_NAV: readonly NavItem[] = [
   { id: "clients", label: "Clientes", href: "/clients", icon: Building2, available: true },
   { id: "technicians", label: "Técnicos", href: "/technicians", icon: Wrench, available: true },
   { id: "users", label: "Usuarios", href: "/users", icon: Users, available: true },
-  { id: "activity", label: "Actividad", href: "/activity", icon: Activity, available: false },
+  { id: "activity", label: "Actividad", href: "/activity", icon: Activity, available: true },
 ];
 
 const TECHNICIAN_NAV: readonly NavItem[] = [

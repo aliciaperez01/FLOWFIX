@@ -173,6 +173,11 @@ isOneToOne: false
 "cancel_work_order":
 { Args: { "p_id": string }; Returns: string
                            },
+"create_client":
+{ Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: {
+              "id": string,"name": string
+            }[]
+                           },
 "create_work_order":
 { Args: { "p_client_id": string,"p_description": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_technician_id": string,"p_title": string }; Returns: {
               "code": string,"id": string
@@ -203,11 +208,17 @@ isOneToOne: false
 "revoke_user_sessions":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"set_client_active":
+{ Args: { "p_active": boolean,"p_id": string }; Returns: string
+                           },
 "set_technician_active":
 { Args: { "p_active": boolean,"p_id": string }; Returns: string
                            },
 "set_user_active":
 { Args: { "p_active": boolean,"p_user_id": string }; Returns: string
+                           },
+"update_client":
+{ Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_id": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: string
                            },
 "update_technician":
 { Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string

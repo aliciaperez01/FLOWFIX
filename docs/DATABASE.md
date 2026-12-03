@@ -113,7 +113,7 @@ Auditoría general. Solo inserción.
 |---|---|---|
 | id | uuid | PK |
 | actor_id | uuid | NOT NULL, FK → profiles.id |
-| action | text | NOT NULL (`create`, `update`, `deactivate`, `assign`, `status_change`, `cancel`) |
+| action | text | NOT NULL (`create`, `update`, `deactivate`, `activate`, `assign`, `status_change`, `cancel`); `activate` = reactivar (Issue de actividad) |
 | entity_type | text | NOT NULL (`client`, `technician`, `work_order`, `profile`) |
 | entity_id | uuid | NOT NULL |
 | details | jsonb | nullable (campos cambiados; nunca secretos) |
@@ -122,6 +122,8 @@ Auditoría general. Solo inserción.
 ## 4. Lógica en base de datos (prevista)
 
 - **Trigger de historial** en `work_orders` (AFTER INSERT/UPDATE de `status` o `technician_id`) → inserta en `work_order_history` (RN-04). Así no depende de que la aplicación lo recuerde.
+- **Actividad del técnico** (AFTER UPDATE de `status` en `work_orders`, `SECURITY DEFINER`, `search_path = ''`): si quien cambia el estado es un técnico (`current_user_role() = 'technician'`), inserta en `activity_logs` `status_change` con `details = {from, to}` en la misma transacción. Las RPC del admin ya registran sus propios cambios, así que el trigger no duplica. El técnico sigue sin permiso de inserción directa en `activity_logs`.
+- **Clientes** pasan a RPC (`create_client`, `update_client`, `set_client_active`) con el registro dentro de la transacción, como técnicos, usuarios y órdenes (decisión del 2-dic, se aplica al tocar clientes).
 - **Validación de transiciones** (BEFORE UPDATE): rechaza transiciones no listadas en `SPEC.md` §4 y cambios sobre órdenes `completed`/`cancelled`.
 - **Validación de asignación** (BEFORE INSERT/UPDATE): `technician_id` debe apuntar a un técnico con `is_active = true`; `client_id` a un cliente activo al crear (RN-01).
 - **Fechas no futuras** (BEFORE INSERT/UPDATE): `started_at` y `completed_at` ≤ `now()` (RN-03; no va en CHECK porque `now()` no es inmutable).

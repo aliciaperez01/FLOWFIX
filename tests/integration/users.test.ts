@@ -179,7 +179,8 @@ describe("Issue #19 · bloqueo de acceso", () => {
     expect((await state())?.profile).toEqual({ is_active: true });
 
     const { data: logs } = await admin.from("activity_logs").select("action").eq("entity_id", u.id).order("created_at");
-    expect(logs?.map((l) => l.action)).toEqual(["create", "deactivate", "update"]);
+    // F-ACT-1 (Issue #35): la reactivación es una acción propia, `activate`.
+    expect(logs?.map((l) => l.action)).toEqual(["create", "deactivate", "activate"]);
     // RN-06: el admin no puede borrar el perfil por API.
     const del = await admin.from("profiles").delete().eq("id", u.id).select("id");
     expect(del.data ?? []).toEqual([]);
