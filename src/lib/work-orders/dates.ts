@@ -145,6 +145,14 @@ export function weekDayKeys(monday: string): string[] {
  * fecha válida, la semana de `today`.
  */
 export function parseWeekParam(value: string | string[] | undefined, today: string): string {
+  return startOfWeekKey(parseDateParam(value, today));
+}
+
+/*
+ * Parámetro `?date=YYYY-MM-DD` → ese día. Si falta o no es una fecha válida
+ * (años 2000–2100), `today`.
+ */
+export function parseDateParam(value: string | string[] | undefined, today: string): string {
   const raw = Array.isArray(value) ? value[0] : value;
   const match = raw ? DATE_KEY.exec(raw) : null;
   if (match) {
@@ -156,10 +164,10 @@ export function parseWeekParam(value: string | string[] | undefined, today: stri
       check.getUTCMonth() === month - 1 &&
       check.getUTCDate() === day
     ) {
-      return startOfWeekKey(raw as string);
+      return raw as string;
     }
   }
-  return startOfWeekKey(today);
+  return today;
 }
 
 const timeFormat = new Intl.DateTimeFormat("es-ES", {
