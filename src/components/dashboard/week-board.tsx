@@ -17,7 +17,13 @@ import {
 } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 
-type Day = WeekColumn<DashboardOrder>;
+/*
+ * Orden de un día. Planificación (#32) añade `continued` en los días de
+ * continuación de una orden de varios días («En proceso») y `dayStart`, la
+ * hora en que empieza a ocupar ese día; el panel no los usa.
+ */
+type BoardOrder = DashboardOrder & { continued?: boolean; dayStart?: string | null };
+type Day = WeekColumn<BoardOrder>;
 
 /* Columnas según los días visibles (5 laborables + sábado/domingo con órdenes). */
 const COLUMNS: Record<number, string> = {
@@ -47,7 +53,7 @@ export function WeekBoard({
   basePath = "/dashboard",
   tools,
 }: {
-  week: WeekBoardData;
+  week: Omit<WeekBoardData, "days"> & { days: Day[] };
   basePath?: string;
   tools?: React.ReactNode;
 }) {
@@ -254,7 +260,7 @@ function OrderList({
   label,
   className,
 }: {
-  orders: DashboardOrder[];
+  orders: BoardOrder[];
   label?: string;
   className?: string;
 }) {
@@ -273,7 +279,7 @@ function OrderList({
 }
 
 /* Tarjeta de orden: hora, técnico o «Sin asignar», cliente, título y franja de prioridad. */
-function WeekOrderCard({ order }: { order: DashboardOrder }) {
+function WeekOrderCard({ order }: { order: BoardOrder }) {
   const urgent = order.priority === "urgent";
 
   return (
@@ -281,6 +287,7 @@ function WeekOrderCard({ order }: { order: DashboardOrder }) {
       href={`/work-orders/${order.id}`}
       data-priority={order.priority}
       data-urgent={urgent || undefined}
+      data-continued={order.continued || undefined}
       className={cn(
         "grid min-w-0 gap-0.5 rounded-sm border-l-4 border-(--p) bg-panel py-2 pr-2.5 pl-3 text-xs transition-colors hover:bg-hover-row",
         PRIORITY_VAR[order.priority],
@@ -289,8 +296,19 @@ function WeekOrderCard({ order }: { order: DashboardOrder }) {
       )}
     >
       <span className="flex justify-between gap-1.5 font-mono text-[0.6875rem] text-muted-foreground">
-        <span className="tabular-nums">
-          {order.scheduled_start ? formatTime(order.scheduled_start) : "—"}
+        <span className="flex min-w-0 items-center gap-1.5 tabular-nums">
+          {order.continued ? (
+            <span className="shrink-0 rounded-full bg-line px-1.5 font-sans text-[0.625rem] font-bold tracking-wide text-text-strong uppercase">
+              En proceso
+            </span>
+          ) : null}
+          {order.dayStart
+            ? formatTime(order.dayStart)
+            : order.continued || !order.scheduled_start
+              ? order.continued
+                ? null
+                : "—"
+              : formatTime(order.scheduled_start)}
         </span>
         {order.technician_name ? (
           <span className="truncate">{order.technician_name}</span>
