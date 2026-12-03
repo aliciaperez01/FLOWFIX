@@ -1,10 +1,10 @@
-# FLOW — Especificación funcional
+# FlowFix — Especificación funcional
 
 Versión 0.1 · Fase 0 (documental). Alcance inicial (MVP). Todo lo que no aparece aquí queda **fuera de alcance**.
 
 ## 1. Producto
 
-FLOW es una aplicación web SaaS de gestión de servicios técnicos de campo (*Field Service Management*) para empresas de mantenimiento. Centraliza clientes, técnicos, órdenes de trabajo, su asignación y planificación, el seguimiento de las intervenciones y el historial de actividad.
+FlowFix es una aplicación web SaaS de gestión de servicios técnicos de campo (*Field Service Management*) para empresas de mantenimiento. Centraliza clientes, técnicos, órdenes de trabajo, su asignación y planificación, el seguimiento de las intervenciones y el historial de actividad.
 
 ## 2. Roles
 

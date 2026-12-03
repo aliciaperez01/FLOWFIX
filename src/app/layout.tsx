@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "FLOW",
-    template: "%s · FLOW",
+    default: "FlowFix",
+    template: "%s · FlowFix",
   },
   description: "Gestión de servicios técnicos de campo.",
 };

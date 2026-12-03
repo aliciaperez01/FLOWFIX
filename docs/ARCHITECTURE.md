@@ -1,4 +1,4 @@
-# FLOW — Arquitectura técnica
+# FlowFix — Arquitectura técnica
 
 Versión 0.1 · Fase 0. Alcance funcional en `SPEC.md`; datos en `DATABASE.md`; pruebas en `TEST-PLAN.md`.
 
@@ -88,7 +88,7 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 
 Referencia visual aprobada (1-dic-2026): [`docs/design/vista-previa.html`](design/vista-previa.html) — ábrela en el navegador; incluye ambos temas y todos los estados. Si este documento y la vista previa discrepan, manda este documento.
 
-Paleta de identidad de FLOW:
+Paleta de identidad de FlowFix:
 
 | Color | Código | Uso |
 |---|---|---|
@@ -208,6 +208,23 @@ Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
 8. Tablas, formularios e información operativa: minimalismo; nada de superficies decorativas.
 9. Ambos temas cumplen AA; ningún color se define solo en un tema.
 10. Prioridad y estado nunca se comunican solo con color (§6.3).
+
+### 6.6 Logo (Issue #27)
+
+Aprobado el 3-dic-2026 (variante B2·2). **Símbolo**: una «F» de dos alas con degradado índigo → lavanda (`#4C5FD5` → `#9B7BF0`, de abajo-izquierda a arriba-derecha); el ala inferior va al 85 % de opacidad. **Wordmark**: «FlowFix» en Geist, «Flow» 600 + «Fix» 500, sin espaciado extra.
+
+| Token | Claro | Oscuro | Uso |
+|---|---|---|---|
+| `--brand-from` / `--brand-to` | `#4C5FD5` / `#9B7BF0` | igual | Degradado del símbolo |
+| `--brand-fix` | `#5B47D6` (6:1 sobre `#F4FAFF`) | `#B3A4F7` (6.6:1 sobre `--panel`) | «Fix» sobre superficies |
+| `--brand-tile` | `#F4FAFF` | igual | Loseta del símbolo en el menú lateral |
+| `--nav-brand-fix` | `#E0DAFC` (4.6:1 sobre `--nav-bg`) | `#B3A4F7` (8:1) | «Fix» en el menú lateral |
+
+- «Flow» usa el color de texto del contexto (`--text-strong` o `--nav-fg`).
+- En el menú lateral (fondo pizarra) el símbolo va sobre una **loseta** clara `#F4FAFF` con radio `--radius-sm`, porque el índigo no destaca sobre la pizarra; plegado, solo se ve la loseta.
+- Archivos: `public/brand/flowfix-simbolo.svg` (fuente única del trazado) y `src/app/icon.svg`, `apple-icon.png` y `favicon.ico` (Next los sirve solo). En la interfaz el wordmark es texto real (accesible); el símbolo lleva `aria-hidden`.
+- Área de respeto: la altura del ala superior alrededor. Tamaño mínimo: símbolo 16 px; logo horizontal 96 px de ancho.
+- No se deforma, no se cambia el degradado ni se pone el símbolo sobre fotos o fondos con poco contraste.
 
 ## 7. Calidad y CI
 

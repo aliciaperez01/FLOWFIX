@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Rol de la sesión principal de FLOW (se carga desde CLAUDE.md). Coordina, divide en unidades, delega en develop y testing y cierra con evidencias. No invocar como subagente; un subagente no puede delegar en otros.
+description: Rol de la sesión principal de FlowFix (se carga desde CLAUDE.md). Coordina, divide en unidades, delega en develop y testing y cierra con evidencias. No invocar como subagente; un subagente no puede delegar en otros.
 ---
 
 # Orchestrator

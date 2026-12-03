@@ -30,3 +30,15 @@ describe.each([
     expect(retry).toHaveBeenCalledOnce();
   });
 });
+
+/* Issue #27 (§6.6): la pantalla de error global usa la marca FlowFix. */
+describe("GlobalError: marca", () => {
+  it("título de pestaña y encabezado con FlowFix, sin FLOW", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: GlobalError } = await import("@/app/global-error");
+    const html = renderToStaticMarkup(<GlobalError error={new Error("x")} retry={() => {}} />);
+    expect(html).toContain("<title>Error · FlowFix</title>");
+    expect(html).toContain("FlowFix no está disponible");
+    expect(html).not.toMatch(/\bFLOW\b/);
+  });
+});

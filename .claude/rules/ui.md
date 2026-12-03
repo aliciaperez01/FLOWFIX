@@ -4,7 +4,7 @@ paths:
   - "src/**/*.css"
 ---
 
-# Reglas de interfaz (FLOW)
+# Reglas de interfaz (FlowFix)
 
 Fuente: `docs/ARCHITECTURE.md` §6. Referencia visual: `docs/design/vista-previa.html`. Antes de crear o cambiar UI:
 

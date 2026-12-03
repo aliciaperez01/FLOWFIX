@@ -4,7 +4,7 @@ paths:
   - "src/lib/supabase/**"
 ---
 
-# Reglas de base de datos (FLOW)
+# Reglas de base de datos (FlowFix)
 
 Fuente: `docs/DATABASE.md` y reglas RN-01…RN-06 de `docs/SPEC.md` §5.
 

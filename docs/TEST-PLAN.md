@@ -1,4 +1,4 @@
-# FLOW — Plan de pruebas
+# FlowFix — Plan de pruebas
 
 Versión 0.1 · Fase 0. Lo ejecuta el agente **Testing** (`.claude/agents/testing.md`). Reglas de referencia en `SPEC.md` §4–§5.
 

@@ -12,7 +12,8 @@ const AA = 4.5;
 const TARGETS: { label: string; selector: string }[] = [
   { label: "nav: enlace normal", selector: 'nav[aria-label="Navegación principal"] a:not([aria-current]) .flow-side-label' },
   { label: "nav: enlace activo", selector: 'nav[aria-label="Navegación principal"] a[aria-current="page"] .flow-side-label' },
-  { label: "nav: marca FLOW", selector: ".flow-side-brand .flow-side-label" },
+  { label: "nav: marca «Flow»", selector: ".flow-side-brand .flow-side-label" },
+  { label: "nav: marca «Fix»", selector: ".flow-side-brand .flow-side-label > span" },
   { label: "chip prioridad baja", selector: '[data-priority="low"]:not(tr):not(td *)' },
   { label: "chip prioridad media", selector: '[data-priority="medium"]:not(tr):not(td *)' },
   { label: "chip prioridad alta", selector: '[data-priority="high"]:not(tr):not(td *)' },
@@ -40,5 +41,18 @@ for (const theme of THEMES) {
       if (m.ratio < AA) failures.push(line);
     }
     expect(failures, "textos por debajo de AA (4.5:1)").toEqual([]);
+  });
+}
+
+/* Wordmark del login (§6.6): «Flow» y «Fix» AA en ambos temas. */
+for (const theme of THEMES) {
+  test(`contraste AA del wordmark FlowFix en el login (tema ${theme})`, async ({ page }) => {
+    await gotoWithSystemTheme(page, "/login", theme);
+    for (const selector of ["main span:has(> .text-brand-fix)", "main .text-brand-fix"]) {
+      await expect(page.locator(selector)).toHaveCount(1);
+      const m = await measureContrast(page, selector);
+      console.log(`${theme} · login ${selector}: ${m.ratio}:1`);
+      expect(m.ratio, `${selector} por debajo de AA`).toBeGreaterThanOrEqual(AA);
+    }
   });
 }

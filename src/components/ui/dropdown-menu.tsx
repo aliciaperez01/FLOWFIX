@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 
-/* FLOW: menús flotantes no modales por defecto (no ocultan el resto de la página). */
+/* FlowFix: menús flotantes no modales por defecto (no ocultan el resto de la página). */
 function DropdownMenu({
   modal = false,
   ...props
