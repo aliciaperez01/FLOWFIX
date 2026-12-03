@@ -91,6 +91,7 @@ export async function createWorkOrderAction(
     return { status: "error", message: workOrderErrorMessage(error, SAVE_ERROR), fieldErrors: {}, values };
   }
 
+  revalidatePath("/dashboard");
   revalidatePath("/work-orders");
   const code = data?.[0]?.code ?? "";
   return {
@@ -101,8 +102,9 @@ export async function createWorkOrderAction(
   };
 }
 
-/* Lista y detalle del admin (F-OT-6) tras cambiar una orden. */
+/* Panel, lista y detalle del admin (§6.4, F-OT-6) tras cambiar una orden. */
 function revalidateAdminOrder(id: string) {
+  revalidatePath("/dashboard");
   revalidatePath("/work-orders");
   revalidatePath(`/work-orders/${id}`);
 }

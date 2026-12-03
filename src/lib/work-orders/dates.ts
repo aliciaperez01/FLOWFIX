@@ -99,3 +99,150 @@ export function isoToZonedLocalInput(iso: string | null | undefined, timeZone = 
   const p = zonedParts(ms, timeZone);
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Semana (panel del admin, Planificación): lunes a domingo en la zona  */
+/* de la aplicación. Los días se manejan como `YYYY-MM-DD`.             */
+/* ------------------------------------------------------------------ */
+
+const DATE_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/* Instante → día `YYYY-MM-DD` en `timeZone`. null si no es una fecha válida. */
+export function zonedDateKey(
+  value: string | number | Date,
+  timeZone = APP_TIME_ZONE,
+): string | null {
+  const ms = new Date(value).getTime();
+  if (Number.isNaN(ms)) return null;
+  const p = zonedParts(ms, timeZone);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+/* `YYYY-MM-DD` + n días (sin zona: aritmética de calendario). */
+export function addDaysToKey(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/* Día de la semana de `YYYY-MM-DD`: 0 = lunes … 6 = domingo. */
+export function weekdayIndex(date: string): number {
+  const [year, month, day] = date.split("-").map(Number);
+  return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+}
+
+/* Lunes de la semana que contiene `date`. */
+export function startOfWeekKey(date: string): string {
+  return addDaysToKey(date, -weekdayIndex(date));
+}
+
+/* Los 7 días (lunes → domingo) de la semana que empieza en `monday`. */
+export function weekDayKeys(monday: string): string[] {
+  return Array.from({ length: 7 }, (_, index) => addDaysToKey(monday, index));
+}
+
+/*
+ * Parámetro `?week=YYYY-MM-DD` → lunes de esa semana. Si falta o no es una
+ * fecha válida, la semana de `today`.
+ */
+export function parseWeekParam(value: string | string[] | undefined, today: string): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const match = raw ? DATE_KEY.exec(raw) : null;
+  if (match) {
+    const [year, month, day] = match.slice(1).map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (
+      year >= 2000 &&
+      year <= 2100 &&
+      check.getUTCMonth() === month - 1 &&
+      check.getUTCDate() === day
+    ) {
+      return startOfWeekKey(raw as string);
+    }
+  }
+  return startOfWeekKey(today);
+}
+
+const timeFormat = new Intl.DateTimeFormat("es-ES", {
+  timeZone: APP_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/* Hora `HH:mm` en la zona de la aplicación. */
+export function formatTime(iso: string): string {
+  return timeFormat.format(new Date(iso));
+}
+
+/* `YYYY-MM-DD` → fecha UTC al mediodía (para formatear el día sin saltos de zona). */
+function keyToNoon(date: string): Date {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 12));
+}
+
+const dayShortFormat = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+});
+const dayLongFormat = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+const dayMonthFormat = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/* «Lun 30». */
+export function formatDayShort(date: string): string {
+  return capitalize(dayShortFormat.format(keyToNoon(date)).replace(".", "").replace(",", ""));
+}
+
+/* «lunes, 30 de noviembre» (etiquetas accesibles). */
+export function formatDayLong(date: string): string {
+  return dayLongFormat.format(keyToNoon(date));
+}
+
+/* «Semana del 30 nov al 6 dic». */
+export function formatWeekRange(monday: string): string {
+  const fmt = (date: string) => dayMonthFormat.format(keyToNoon(date)).replace(".", "");
+  return `Semana del ${fmt(monday)} al ${fmt(addDaysToKey(monday, 6))}`;
+}
+
+export type WeekColumn<T> = { date: string; isToday: boolean; items: T[] };
+
+/*
+ * Reparte `items` por día (zona de la aplicación) en la semana de `monday`,
+ * conservando su orden. Lunes a viernes siempre; sábado y domingo solo si
+ * tienen elementos. Lo que cae fuera de la semana se ignora.
+ */
+export function groupByWeekDay<T>(
+  monday: string,
+  today: string,
+  items: readonly T[],
+  getIso: (item: T) => string | null,
+): WeekColumn<T>[] {
+  const columns = weekDayKeys(monday).map((date) => ({
+    date,
+    isToday: date === today,
+    items: [] as T[],
+  }));
+  const byDate = new Map(columns.map((column) => [column.date, column]));
+  for (const item of items) {
+    const iso = getIso(item);
+    const key = iso ? zonedDateKey(iso) : null;
+    if (key) byDate.get(key)?.items.push(item);
+  }
+  return columns.filter((column, index) => index < 5 || column.items.length > 0);
+}
+
+/* Día actual `YYYY-MM-DD` en la zona de la aplicación (llamar en tiempo de petición). */
+export function zonedTodayKey(timeZone = APP_TIME_ZONE): string {
+  return zonedDateKey(Date.now(), timeZone) as string;
+}
