@@ -17,6 +17,7 @@ import {
 
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
+import { BrandMark, Wordmark } from "@/components/flow/brand-mark";
 
 /*
  * Navegación lateral plegable (§6.4): 224px ↔ 68px. Plegada, cada enlace
@@ -119,9 +120,11 @@ export function AppShell({
         className="flow-side sticky top-0 flex h-screen flex-col gap-5 bg-nav-bg px-3 py-5 text-nav-fg"
       >
         <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
-          <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] font-bold tracking-[0.14em] whitespace-nowrap">
-            <span aria-hidden="true" className="flow-brand-mark size-5.5 shrink-0 rounded-sm" />
-            <span className="flow-side-label">FLOW</span>
+          <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] whitespace-nowrap">
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
+              <BrandMark className="size-5.5" />
+            </span>
+            <Wordmark className="flow-side-label text-nav-fg" fixClassName="text-nav-brand-fix" />
           </div>
           <button
             type="button"

@@ -1,5 +1,5 @@
 /*
- * FLOW: identidad visual (docs/ARCHITECTURE.md §6).
+ * FlowFix: identidad visual (docs/ARCHITECTURE.md §6).
  * Único archivo con códigos de color. Los componentes usan solo los tokens
  * semánticos (o sus utilidades de Tailwind), nunca valores sueltos.
  */
@@ -95,8 +95,12 @@
   --nav-active: rgb(244 250 255 / .08); /* 4.89:1 con --nav-fg (§6.4) */
   --nav-control: rgb(244 250 255 / .1);
   --nav-control-hover: rgb(244 250 255 / .2);
-  --brand-from: #B7ADCF;
-  --brand-to: #DEE7E7;
+  /* §6.6 logo: degradado y loseta comunes a ambos temas */
+  --brand-from: #4C5FD5;
+  --brand-to: #9B7BF0;
+  --brand-tile: #F4FAFF;
+  --brand-fix: #5B47D6;
+  --nav-brand-fix: #E0DAFC;
 
   /* §6.2 efectos */
   --neo-dark: rgb(79 100 111 / .16);
@@ -134,8 +138,8 @@
   --nav-w: 224px;
   --nav-w-collapsed: 68px;
 
-  /* Variables que esperan los componentes de shadcn/ui, mapeadas a FLOW.
-     --muted y --accent no se redefinen: son tokens propios de FLOW;
+  /* Variables que esperan los componentes de shadcn/ui, mapeadas a FlowFix.
+     --muted y --accent no se redefinen: son tokens propios de FlowFix;
      sus equivalentes shadcn se resuelven en @theme inline. */
   --background: var(--bg);
   --foreground: var(--text);
@@ -177,6 +181,8 @@
     --nav-bg: #141A1D;
     --nav-fg: #DEE7E7;
     --nav-active: rgb(244 250 255 / .14);
+    --brand-fix: #B3A4F7;
+    --nav-brand-fix: #B3A4F7;
     --btn-primary: #4F646F;
     --btn-primary-hover: #5B7280;
     --btn-primary-active: #3A4B53;
@@ -215,6 +221,8 @@
   --nav-bg: #141A1D;
   --nav-fg: #DEE7E7;
   --nav-active: rgb(244 250 255 / .14);
+  --brand-fix: #B3A4F7;
+  --nav-brand-fix: #B3A4F7;
   --btn-primary: #4F646F;
   --btn-primary-hover: #5B7280;
   --btn-primary-active: #3A4B53;
@@ -256,7 +264,7 @@
   --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace;
   --font-heading: var(--font-sans);
 
-  /* Tokens FLOW */
+  /* Tokens FlowFix */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-panel: var(--panel);
@@ -272,6 +280,9 @@
   --color-nav-active: var(--nav-active);
   --color-nav-control: var(--nav-control);
   --color-nav-control-hover: var(--nav-control-hover);
+  --color-brand-tile: var(--brand-tile);
+  --color-brand-fix: var(--brand-fix);
+  --color-nav-brand-fix: var(--nav-brand-fix);
   --color-on-struct: var(--on-struct);
   --color-primary-hover: var(--btn-primary-hover);
   --color-primary-active: var(--btn-primary-active);
@@ -284,9 +295,9 @@
   --color-ok-fg: var(--ok-fg);
   --color-err-fg: var(--err-fg);
 
-  /* Nombres de shadcn/ui → tokens FLOW.
+  /* Nombres de shadcn/ui → tokens FlowFix.
      Ojo: en Tailwind, "muted" es un fondo (--line) y "muted-foreground"
-     es el texto secundario de FLOW (--muted). */
+     es el texto secundario de FlowFix (--muted). */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -413,9 +424,6 @@
 .flow-side {
   width: var(--nav-w);
   transition: width var(--ease), background-color var(--ease);
-}
-.flow-brand-mark {
-  background: linear-gradient(135deg, var(--brand-from), var(--brand-to));
 }
 .flow-side[data-state="collapsed"] {
   width: var(--nav-w-collapsed);

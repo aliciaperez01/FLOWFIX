@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
+import { BrandMark, Wordmark } from "@/components/flow/brand-mark";
 import { ThemeToggle } from "@/components/flow/theme-toggle";
 import { getCurrentUser } from "@/lib/auth/session";
 import { homeFor } from "@/lib/auth/roles";
@@ -32,9 +33,9 @@ export default function LoginPage() {
 
       <div className="flex w-full max-w-sm flex-col gap-6 rounded-md bg-panel p-8 neo-raised">
         <div className="flex flex-col gap-1.5">
-          <p className="flex items-center gap-2.5 text-[0.9375rem] font-bold tracking-[0.14em] text-text-strong">
-            <span aria-hidden="true" className="flow-brand-mark size-5.5 shrink-0 rounded-sm" />
-            FLOW
+          <p className="flex items-center gap-2 text-lg text-text-strong">
+            <BrandMark className="size-7" />
+            <Wordmark fixClassName="text-brand-fix" />
           </p>
           <h1 className="text-2xl font-semibold text-text-strong">Iniciar sesión</h1>
           <p className="text-sm text-muted-foreground">Accede con tu email y contraseña.</p>

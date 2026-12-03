@@ -12,12 +12,12 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   return (
     <html lang="es" suppressHydrationWarning className="antialiased">
       <head>
-        <title>Error · FLOW</title>
+        <title>Error · FlowFix</title>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         <ErrorState
-          title="FLOW no está disponible"
+          title="FlowFix no está disponible"
           description="Ha ocurrido un error inesperado. Vuelve a intentarlo en unos segundos."
           digest={error instanceof Error ? error.digest : undefined}
           onRetry={() => retry()}

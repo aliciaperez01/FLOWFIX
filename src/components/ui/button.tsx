@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 /*
- * Botones FLOW (§6.2, §6.4):
+ * Botones FlowFix (§6.2, §6.4):
  * - default: acción principal, azul pizarra con texto azul hielo.
  * - neo: acción secundaria, neomorfismo elevado que se hunde al pulsar.
  * - ghost: acción terciaria, texto de estructura con tinte lavanda al pasar.
