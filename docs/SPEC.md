@@ -36,7 +36,7 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 - F-OT-3 (admin) Listar y filtrar órdenes por estado, técnico, cliente, prioridad y fechas.
 - F-OT-4 (técnico) Listar solo sus órdenes asignadas y ver su detalle.
 - F-OT-5 (técnico) Cambiar el estado de sus órdenes: `assigned → in_progress → completed`, añadiendo las notas de resolución.
-- F-OT-6 Ver el historial de cambios de estado de una orden (admin: todas; técnico: las suyas).
+- F-OT-6 Ver el historial de cambios de estado y asignación de una orden (admin: todas, en `/work-orders/[id]`; técnico: las suyas, en `/my-orders/[id]`). El técnico ve el nombre de los técnicos a los que se asignó la orden y «Administración» como autor de los cambios que no son suyos (RPC `list_my_work_order_history`, DATABASE §4).
 
 ### 3.5 Planificación (solo admin)
 - F-PLAN-1 Vista de órdenes planificadas por fecha y técnico (agenda/lista por días) para ver la carga de trabajo.
