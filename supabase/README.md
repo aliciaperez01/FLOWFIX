@@ -36,12 +36,28 @@ con el mensaje prefijado por `RN-xx` o `SPEC §4`.
 
 Creados por `seed.sql`. Contraseña de todos: **`flow-dev-123`**. Nunca en producción.
 
-| Email | Rol | profile id | technician id |
-|---|---|---|---|
-| admin@flow.local | admin | `00000000-0000-4000-a000-000000000001` | — |
-| tecnico1@flow.local | technician | `00000000-0000-4000-a000-000000000002` | `00000000-0000-4000-b000-000000000001` |
-| tecnico2@flow.local | technician | `00000000-0000-4000-a000-000000000003` | `00000000-0000-4000-b000-000000000002` |
+| Email | Rol | Nombre · especialidad | profile id | technician id |
+|---|---|---|---|---|
+| admin@flow.local | admin | Ana Admin | `00000000-0000-4000-a000-000000000001` | — |
+| tecnico1@flow.local | technician | Tomás Técnico · Climatización | `…-a000-000000000002` | `…-b000-000000000001` |
+| tecnico2@flow.local | technician | Teresa Técnica · Electricidad | `…-a000-000000000003` | `…-b000-000000000002` |
+| tecnico3@flow.local | technician | Javier Moreno Díaz · Fontanería | `…-a000-000000000004` | `…-b000-000000000003` |
+| tecnico4@flow.local | technician | Lucía Romero Vega · Ascensores | `…-a000-000000000005` | `…-b000-000000000004` |
+| tecnico5@flow.local | technician | Manuel Jiménez Ortega · Calefacción | `…-a000-000000000006` | `…-b000-000000000005` |
+| tecnico6@flow.local | technician | Carmen Navarro Ruiz · Telecomunicaciones | `…-a000-000000000007` | `…-b000-000000000006` |
 
-Datos de ejemplo: 3 clientes (`…-c000-00000000000{1,2,3}`) y 5 órdenes
-(`…-d000-00000000000{1..5}`): 1 pending, 1 assigned, 1 in_progress (técnico 1),
-1 completed (técnica 2) y 1 cancelled.
+Datos de ejemplo inventados (empresas de Sevilla y alrededores; CIF con formato válido y
+numeración ficticia, teléfonos 954 000 xxx, emails `@example.com`):
+
+- **25 clientes** (`…-c000-0000000000{01..25}`). Los 3 primeros son los originales que usan los tests.
+- **60 órdenes** (`…-d000-0000000000{01..60}`), con fechas relativas a `now()` en días laborables
+  (Europe/Madrid): semana anterior, actual, siguiente y resto del mes. Todas las prioridades y
+  estados; urgentes, sin asignar, 4 de varios días, 3 sin fecha y 2 asignadas vencidas. Carga
+  desigual entre técnicos (16/12/10/5/4/3) para dejar huecos en la planificación.
+- Las órdenes 1–5 son las originales (ids estables para los tests).
+
+Las marcas `started_at`/`completed_at` las fija normalmente el trigger
+`work_orders_a_stamp_status_times` (= `now()`). El seed lo desactiva **solo mientras siembra**
+para tener completadas en días pasados y lo vuelve a activar; las transiciones se hacen con la
+sesión simulada de cada técnico, así que el resto de triggers (RN-01…RN-05, historial) se aplica.
+Las filas de `work_order_history` quedan con la fecha del seed (las pone la BD).

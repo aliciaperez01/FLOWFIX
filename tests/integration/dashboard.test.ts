@@ -1,11 +1,11 @@
 // @vitest-environment node
 // Issue #31 · Panel del admin (ARCHITECTURE §6.4, §4). Consultas reales de
 // `getDashboardData` sobre Supabase local; solo se sustituyen las piezas de Next.
-// Los tests corren en paralelo con otros archivos: se usan datos propios
-// (semana lejana, técnico propio) y no se cuentan filas globales a ciegas.
+// Este archivo corre solo, después del resto (vitest.config.ts, groupOrder), porque
+// compara recuentos globales; aun así usa datos propios (semana lejana, técnico propio).
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createClientRow, createOrder, SEED, serviceClient, signIn } from "./helpers";
 
@@ -110,6 +110,10 @@ describe("Issue #31 · getDashboardData", () => {
     const lowEarly = await order({ priority: "low", scheduled_start: "2000-01-01T10:00:00Z" });
     // Una asignada no cuenta como pendiente.
     await order({ priority: "urgent", scheduled_start: "2000-01-01T09:00:00Z", status: "assigned", technician_id: SEED.tech1 });
+    // Se cancelan al final para no encabezar la cola en la siguiente ejecución sin db reset.
+    onTestFinished(async () => {
+      for (const id of [urgentLate, urgentEarly, lowEarly]) await cancel(id);
+    });
 
     const count = async () =>
       (await admin.from("work_orders").select("id", { count: "exact", head: true }).eq("status", "pending")).count;

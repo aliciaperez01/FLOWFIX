@@ -92,6 +92,7 @@ test("Semana: orden en su día y hora Madrid, sábado solo con órdenes, navegac
     expect(m.ratio, `«Sin asignar» ${scheme}: ${JSON.stringify(m)}`).toBeGreaterThanOrEqual(4.5);
   }
   await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForTimeout(400); // transición de vuelta al claro antes de axe
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 
@@ -170,12 +171,13 @@ test("Móvil: la semana actual empieza por hoy, los días pasados van plegados a
 
   // Días pasados (si los hay en la semana) plegados al final.
   if (weekdayIndex(today) > 0) {
-    const past = region.locator("details").last();
-    await expect(past.locator("summary")).toContainText("Días pasados");
+    // Hijo directo y último de la región (los «+N más» de cada día también son <details>).
+    const past = region.locator(":scope > details:last-child");
+    await expect(past.locator(":scope > summary")).toContainText("Días pasados");
     await expect(past).not.toHaveAttribute("open", "");
     const pastDay = past.getByRole("listitem", { name: new RegExp(`^${formatDayLong(startOfWeekKey(today))}:`) });
     await expect(pastDay).toBeHidden();
-    await past.locator("summary").click();
+    await past.locator(":scope > summary").click();
     await expect(pastDay).toBeVisible();
   }
 

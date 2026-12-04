@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 // (que pasa `--dir tests/integration`).
 const integration = process.argv.some((arg) => arg.replace(/\\/g, "/").includes("tests/integration"));
 
+const dashboardTest = "tests/integration/dashboard.test.ts";
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -17,9 +19,30 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: [integration ? "**/*.test.ts" : "tests/unit/**/*.test.{ts,tsx}"],
+    // En integración, cada proyecto define su include (los arrays se concatenan con extends).
+    include: integration ? [] : ["tests/unit/**/*.test.{ts,tsx}"],
     testTimeout: integration ? 30_000 : 5_000,
     hookTimeout: integration ? 60_000 : 10_000,
     exclude: ["tests/e2e/**", "node_modules/**"],
+    ...(integration && {
+      // Al terminar, la BD local vuelve al seed (Issue #39).
+      globalSetup: ["tests/integration/global-teardown.ts"],
+      // dashboard.test.ts compara recuentos globales: corre solo, después del resto (en paralelo).
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: "integration",
+            include: ["tests/integration/**/*.test.ts"],
+            exclude: [dashboardTest],
+            sequence: { groupOrder: 0 },
+          },
+        },
+        {
+          extends: true,
+          test: { name: "integration-dashboard", include: [dashboardTest], sequence: { groupOrder: 1 } },
+        },
+      ],
+    }),
   },
 });

@@ -1,12 +1,24 @@
--- FLOW · Datos de ejemplo SOLO PARA DESARROLLO LOCAL (supabase db reset).
+-- FlowFix · Datos de ejemplo SOLO PARA DESARROLLO LOCAL (supabase db reset).
 -- Nunca ejecutar en producción. Contraseña de todos los usuarios: flow-dev-123
 -- (ver supabase/README.md).
 --
--- Los cambios de estado se hacen como lo haría la aplicación: simulando la sesión
--- de cada usuario (request.jwt.claims), para que los triggers registren el autor real.
+-- Datos inventados pero verosímiles: empresas de Sevilla y alrededores, CIF con formato y
+-- dígito de control válidos pero numeración ficticia, teléfonos 954 000 xxx / 600 000 00x,
+-- emails @example.com y direcciones genéricas sin número de portal.
+--
+-- Fechas relativas a now() (Europe/Madrid): días laborables alrededor de hoy, así siempre hay
+-- órdenes en la semana actual, la anterior, la siguiente y el resto del mes.
+--
+-- Los cambios de estado se hacen como lo haría la aplicación: simulando la sesión de cada
+-- usuario (request.jwt.claims), para que los triggers validen transiciones y registren el autor.
+-- Única excepción: el trigger work_orders_a_stamp_status_times fija started_at/completed_at
+-- = now(); se desactiva SOLO durante el seed para sembrar fechas pasadas realistas. El resto
+-- de triggers (transiciones, RN-01…RN-05, historial) sigue activo; RN-03 (no futuras) se cumple.
+
+-- Usuarios 1–3, clientes c000-1..3 y órdenes d000-1..5 conservan ids (los usan los tests).
 
 -- ---------------------------------------------------------------------------
--- Usuarios de auth (admin + 2 técnicos)
+-- Usuarios de auth (1 admin + 6 técnicos)
 -- ---------------------------------------------------------------------------
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -22,7 +34,11 @@ select
 from (values
   ('00000000-0000-4000-a000-000000000001'::uuid, 'admin@flow.local',    'Ana Admin'),
   ('00000000-0000-4000-a000-000000000002'::uuid, 'tecnico1@flow.local', 'Tomás Técnico'),
-  ('00000000-0000-4000-a000-000000000003'::uuid, 'tecnico2@flow.local', 'Teresa Técnica')
+  ('00000000-0000-4000-a000-000000000003'::uuid, 'tecnico2@flow.local', 'Teresa Técnica'),
+  ('00000000-0000-4000-a000-000000000004'::uuid, 'tecnico3@flow.local', 'Javier Moreno Díaz'),
+  ('00000000-0000-4000-a000-000000000005'::uuid, 'tecnico4@flow.local', 'Lucía Romero Vega'),
+  ('00000000-0000-4000-a000-000000000006'::uuid, 'tecnico5@flow.local', 'Manuel Jiménez Ortega'),
+  ('00000000-0000-4000-a000-000000000007'::uuid, 'tecnico6@flow.local', 'Carmen Navarro Ruiz')
 ) as u(id, email, full_name);
 
 insert into auth.identities (
@@ -39,16 +55,24 @@ where u.email like '%@flow.local';
 -- Perfiles y técnicos
 -- ---------------------------------------------------------------------------
 insert into public.profiles (id, full_name, role) values
-  ('00000000-0000-4000-a000-000000000001', 'Ana Admin',      'admin'),
-  ('00000000-0000-4000-a000-000000000002', 'Tomás Técnico',  'technician'),
-  ('00000000-0000-4000-a000-000000000003', 'Teresa Técnica', 'technician');
+  ('00000000-0000-4000-a000-000000000001', 'Ana Admin',             'admin'),
+  ('00000000-0000-4000-a000-000000000002', 'Tomás Técnico',         'technician'),
+  ('00000000-0000-4000-a000-000000000003', 'Teresa Técnica',        'technician'),
+  ('00000000-0000-4000-a000-000000000004', 'Javier Moreno Díaz',    'technician'),
+  ('00000000-0000-4000-a000-000000000005', 'Lucía Romero Vega',     'technician'),
+  ('00000000-0000-4000-a000-000000000006', 'Manuel Jiménez Ortega', 'technician'),
+  ('00000000-0000-4000-a000-000000000007', 'Carmen Navarro Ruiz',   'technician');
 
 insert into public.technicians (id, profile_id, phone, specialty) values
   ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000002', '600000001', 'Climatización'),
-  ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000003', '600000002', 'Electricidad');
+  ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000003', '600000002', 'Electricidad'),
+  ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000004', '600000003', 'Fontanería'),
+  ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000005', '600000004', 'Ascensores'),
+  ('00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000006', '600000005', 'Calefacción'),
+  ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000007', '600000006', 'Telecomunicaciones');
 
 -- ---------------------------------------------------------------------------
--- Clientes
+-- Clientes (25)
 -- ---------------------------------------------------------------------------
 insert into public.clients (id, name, tax_id, contact_name, email, phone, address) values
   ('00000000-0000-4000-c000-000000000001', 'Talleres Guadalquivir S.L.', 'B00000001', 'Luis Ruiz',
@@ -56,41 +80,215 @@ insert into public.clients (id, name, tax_id, contact_name, email, phone, addres
   ('00000000-0000-4000-c000-000000000002', 'Clínica Triana', 'B00000002', 'Marta Gil',
    'marta@example.com', '954000002', 'C/ Ejemplo 2, Sevilla'),
   ('00000000-0000-4000-c000-000000000003', 'Hotel Macarena', 'B00000003', 'Pablo Sanz',
-   'pablo@example.com', '954000003', 'C/ Ejemplo 3, Sevilla');
+   'pablo@example.com', '954000003', 'C/ Ejemplo 3, Sevilla'),
+  ('00000000-0000-4000-c000-000000000004', 'Comunidad de Propietarios Edificio Los Remedios', 'H41900135',
+   'Rosario Márquez', 'administracion.losremedios@example.com', '954000104', 'Barrio de Los Remedios s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000005', 'Colegio Nuestra Señora del Rocío', 'R4190027E',
+   'Francisco Delgado', 'secretaria@colegio-rocio.example.com', '954000105', 'Av. de la Educación s/n, Bormujos'),
+  ('00000000-0000-4000-c000-000000000006', 'Restaurante La Alameda S.L.', 'B41900317',
+   'Elena Castro', 'elena@laalameda.example.com', '954000106', 'Zona Alameda de Hércules s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000007', 'Hotel Puerta de Triana S.A.', 'A41900457',
+   'Sergio Herrera', 'mantenimiento@hotelpuertatriana.example.com', '954000107', 'Barrio de Triana s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000008', 'Clínica Dental Nervión S.L.', 'B41900580',
+   'Isabel Molina', 'isabel@dentalnervion.example.com', '954000108', 'Zona Nervión s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000009', 'Residencia de Mayores Aljarafe S.L.', 'B41900622',
+   'Antonio Gómez', 'direccion@residencia-aljarafe.example.com', '954000109', 'Urbanización El Aljarafe s/n, Mairena del Aljarafe'),
+  ('00000000-0000-4000-c000-000000000010', 'Talleres Mecánicos Dos Hermanas S.L.', 'B41900762',
+   'José Manuel Rivas', 'taller@tmdoshermanas.example.com', '954000110', 'Polígono Industrial s/n, Dos Hermanas'),
+  ('00000000-0000-4000-c000-000000000011', 'Panadería Hermanos Lora S.L.', 'B41900804',
+   'Dolores Lora', 'pedidos@panaderialora.example.com', '954000111', 'C/ Mayor s/n, Alcalá de Guadaíra'),
+  ('00000000-0000-4000-c000-000000000012', 'Gimnasio Sevilla Este S.L.', 'B41900945',
+   'Raúl Fernández', 'raul@gimnasiosevillaeste.example.com', '954000112', 'Barrio de Sevilla Este s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000013', 'Comunidad de Propietarios Parque Alcosa', 'H41901075',
+   'Carmen Ortiz', 'cp.alcosa@example.com', '954000113', 'Barrio Parque Alcosa s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000014', 'Supermercados La Campana S.L.', 'B41901117',
+   'Miguel Ángel Prieto', 'mantenimiento@lacampana-super.example.com', '954000114', 'Av. de Andalucía s/n, La Rinconada'),
+  ('00000000-0000-4000-c000-000000000015', 'Centro Médico Bormujos S.L.', 'B41901257',
+   'Laura Benítez', 'laura@cmbormujos.example.com', '954000115', 'Zona Centro s/n, Bormujos'),
+  ('00000000-0000-4000-c000-000000000016', 'Hostal Santa Cruz S.L.', 'B41901398',
+   'Manuel Vargas', 'reservas@hostalsantacruz.example.com', '954000116', 'Barrio de Santa Cruz s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000017', 'Colegio Altair Mairena S.Coop.And.', 'F41901422',
+   'Pilar Rodríguez', 'administracion@colegioaltair.example.com', '954000117', 'Camino del Colegio s/n, Mairena del Alcor'),
+  ('00000000-0000-4000-c000-000000000018', 'Bodegas El Aljarafe S.L.', 'B41901562',
+   'Juan Carlos Muñoz', 'jcmunoz@bodegasaljarafe.example.com', '954000118', 'Carretera Comarcal s/n, Umbrete'),
+  ('00000000-0000-4000-c000-000000000019', 'Farmacia Ortiz C.B.', 'E41901604',
+   'Beatriz Ortiz', 'farmacia.ortiz@example.com', '954000119', 'Plaza del Ayuntamiento s/n, Camas'),
+  ('00000000-0000-4000-c000-000000000020', 'Asociación Vecinal Pino Montano', 'G41901745',
+   'Rafael León', 'av.pinomontano@example.com', '954000120', 'Barrio Pino Montano s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000021', 'Oficinas Cartuja Business S.L.', 'B41901885',
+   'Cristina Serrano', 'facility@cartujabusiness.example.com', '954000121', 'Isla de la Cartuja s/n, Sevilla'),
+  ('00000000-0000-4000-c000-000000000022', 'Mesón del Río S.L.', 'B41901919',
+   'Alberto Campos', 'alberto@mesondelrio.example.com', '954000122', 'Paseo del Río s/n, Coria del Río'),
+  ('00000000-0000-4000-c000-000000000023', 'Hacienda Olivares Hotel Rural S.L.', 'B41902057',
+   'Inmaculada Reyes', 'info@haciendaolivares.example.com', '954000123', 'Camino Rural s/n, Olivares'),
+  ('00000000-0000-4000-c000-000000000024', 'Lavandería Industrial Utrera S.L.', 'B41902198',
+   'David Sánchez', 'produccion@lavanderiautrera.example.com', '954000124', 'Polígono Industrial s/n, Utrera'),
+  ('00000000-0000-4000-c000-000000000025', 'Escuela Infantil Los Girasoles S.L.', 'B41902230',
+   'Nuria Domínguez', 'direccion@losgirasoles.example.com', '954000125', 'C/ de las Flores s/n, Tomares');
 
 -- ---------------------------------------------------------------------------
--- Órdenes de trabajo (creadas y gestionadas por el admin)
+-- Auxiliares temporales (solo existen durante la sesión del seed)
 -- ---------------------------------------------------------------------------
+-- n-ésimo día laborable desde hoy (Europe/Madrid). wd(0) = hoy, o el lunes si hoy es fin de semana.
+create function pg_temp.wd(n int) returns date
+language plpgsql
+as $$
+declare
+  d date := (now() at time zone 'Europe/Madrid')::date;
+  k int := abs(n);
+  step int := case when n < 0 then -1 else 1 end;
+begin
+  if n >= 0 then
+    while extract(isodow from d) > 5 loop d := d + 1; end loop;
+  end if;
+  while k > 0 loop
+    d := d + step;
+    if extract(isodow from d) <= 5 then k := k - 1; end if;
+  end loop;
+  return d;
+end;
+$$;
+
+-- Plan de órdenes 6–60. off = día laborable relativo (null = sin fecha); rel = horas antes de
+-- now() para las que están en curso hoy; span = días laborables extra (órdenes de varios días).
+-- tech = n.º de técnico (b000-…), null = sin asignar. status = estado final.
+create temp table seed_orders (
+  n int, client int, tech int, title text, description text,
+  priority public.work_order_priority, status public.work_order_status,
+  off int, hh time, dur numeric, span int, rel numeric, notes text
+);
+
+insert into seed_orders values
+  -- Completadas (días laborables pasados)
+  ( 6,  7, 1, 'Revisión de enfriadora en cubierta', 'Ruido anómalo en compresor 2', 'medium', 'completed', -9, '09:00', 3, 0, null, 'Ajustado soporte antivibratorio y revisadas presiones.'),
+  ( 7,  8, 2, 'Sustitución de luminarias en gabinetes', null, 'low', 'completed', -9, '10:00', 2, 0, null, 'Cambiadas 6 pantallas por LED.'),
+  ( 8,  4, 4, 'Mantenimiento trimestral de ascensor', null, 'medium', 'completed', -8, '09:00', 2, 0, null, 'Mantenimiento según contrato. Sin incidencias.'),
+  ( 9,  6, 3, 'Fuga en desagüe de cámara frigorífica', 'Charco bajo la cámara', 'high', 'completed', -8, '12:00', 2, 0, null, 'Sustituida junta del desagüe.'),
+  (10,  9, 5, 'Purgado de radiadores planta baja', null, 'low', 'completed', -7, '09:30', 2, 0, null, 'Purgados 14 radiadores y ajustada presión.'),
+  (11, 10, 2, 'Revisión de cuadro general', null, 'medium', 'completed', -7, '08:00', 3, 0, null, 'Reapretadas conexiones; termografía correcta.'),
+  (12, 11, 1, 'Avería de cámara de conservación', 'Temperatura a 12 °C', 'urgent', 'completed', -6, '07:30', 2, 0, null, 'Sustituido ventilador del evaporador.'),
+  (13, 13, 3, 'Bajante comunitaria obstruida', 'Afecta a bajos B y C', 'high', 'completed', -6, '11:00', 3, 0, null, 'Desatasco con máquina y limpieza de arqueta.'),
+  (14, 16, 1, 'Limpieza de filtros de splits', null, 'low', 'completed', -5, '09:00', 4, 0, null, 'Limpiados 18 equipos.'),
+  (15, 21, 6, 'Ampliación de puntos de red', '8 puestos en planta 1', 'medium', 'completed', -5, '10:00', 4, 0, null, 'Instalados y certificados 8 puntos Cat6.'),
+  (16, 15, 2, 'Prueba de carga del grupo electrógeno', null, 'medium', 'completed', -4, '09:00', 2, 0, null, 'Prueba correcta durante 45 minutos.'),
+  (17,  5, 1, 'Recarga de gas en aulas', 'Aulas 3 y 4 no enfrían', 'medium', 'completed', -3, '16:00', 3, 0, null, 'Localizada microfuga, reparada y recargado R32.'),
+  (18, 14, 3, 'Sustitución de termo eléctrico', null, 'medium', 'completed', -2, '09:00', 2, 0, null, 'Instalado termo de 80 L.'),
+  (19, 12, 2, 'Iluminación de emergencia sin batería', null, 'high', 'completed', -2, '12:00', 2, 0, null, 'Sustituidas 5 baterías de emergencia.'),
+  (20, 23, 1, 'Instalación de bomba de calor', 'Obra de varios días en zona de huéspedes', 'medium', 'completed', -4, '08:00', 10, 2, null, 'Instalación terminada y puesta en marcha.'),
+  (21, 19, 4, 'Puerta de ascensor no cierra', 'Personas mayores sin acceso', 'urgent', 'completed', -1, '08:30', 2, 0, null, 'Ajustado operador de puerta y cambiada fotocélula.'),
+  (22, 22, 3, 'Sifón de fregadero industrial', null, 'low', 'completed', -1, '13:00', 1, 0, null, 'Cambiado sifón.'),
+  -- En curso
+  (23, 25, 1, 'Climatizador de aulas no arranca', null, 'high', 'in_progress', null, null, 3, 0, 2, null),
+  (24, 18, 2, 'Cableado de nave de embotellado', 'Obra de varios días', 'medium', 'in_progress', -1, '08:00', 10, 2, null, null),
+  (25, 20, 6, 'Antena colectiva sin señal', null, 'medium', 'in_progress', null, null, 2, 0, 1, null),
+  (26, 24, 5, 'Caldera industrial con presión baja', 'Producción parada', 'urgent', 'in_progress', null, null, 4, 0, 3, null),
+  -- Asignadas (hoy, próximas y dos vencidas sin iniciar)
+  (27,  2, 1, 'Revisión de climatización de quirófano', null, 'high', 'assigned', 0, '16:00', 2, 0, null, null),
+  (28,  7, 2, 'Revisión de alumbrado del parking', null, 'medium', 'assigned', 1, '09:00', 3, 0, null, null),
+  (29,  9, 1, 'Mantenimiento de fan-coils', null, 'medium', 'assigned', 1, '12:00', 3, 0, null, null),
+  (30, 13, 4, 'Inspección periódica de ascensor', null, 'medium', 'assigned', 1, '10:00', 2, 0, null, null),
+  (31,  6, 3, 'Revisión de grifería en cocina', null, 'low', 'assigned', 2, '09:00', 2, 0, null, null),
+  (32, 17, 1, 'Revisión de climatización del comedor', null, 'medium', 'assigned', 2, '11:00', 2, 0, null, null),
+  (33,  3, 2, 'Cuadro de habitaciones planta 4', 'Sin luz en 6 habitaciones', 'urgent', 'assigned', 0, '09:00', 2, 0, null, null),
+  (34,  8, 1, 'Split de recepción gotea', null, 'high', 'assigned', 2, '16:00', 2, 0, null, null),
+  (35, 10, 3, 'Instalación de lavamanos en taller', null, 'low', 'assigned', 3, '09:00', 3, 0, null, null),
+  (36, 11, 2, 'Toma de corriente del horno', 'Salta el diferencial al encender', 'high', 'assigned', 3, '08:00', 2, 0, null, null),
+  (37, 15, 1, 'Mantenimiento preventivo de VRV', null, 'medium', 'assigned', 3, '10:00', 4, 0, null, null),
+  (38, 21, 6, 'Configuración de centralita IP', null, 'low', 'assigned', 4, '10:00', 3, 0, null, null),
+  (39,  4, 1, 'Extractores de garaje ruidosos', null, 'medium', 'assigned', 4, '09:00', 2, 0, null, null),
+  (40, 12, 3, 'Fuga en vestuarios', null, 'high', 'assigned', 4, '12:00', 2, 0, null, null),
+  (41, 16, 2, 'Revisión de instalación eléctrica (OCA)', null, 'medium', 'assigned', 5, '09:00', 4, 0, null, null),
+  (42,  5, 1, 'Renovación de climatización de biblioteca', 'Obra de varios días', 'medium', 'assigned', 6, '08:00', 10, 3, null, null),
+  (43, 14, 4, 'Mantenimiento de ascensor de carga', null, 'low', 'assigned', 7, '09:00', 3, 0, null, null),
+  (44, 19, 3, 'Revisión de acometida de agua', null, 'low', 'assigned', 8, '11:00', 2, 0, null, null),
+  (45, 22, 2, 'Conexión eléctrica de campana extractora', null, 'medium', 'assigned', 9, '09:00', 2, 0, null, null),
+  (46, 23, 1, 'Revisión de bomba de calor', null, 'low', 'assigned', 12, '10:00', 2, 0, null, null),
+  (47,  9, 5, 'Revisión anual de calderas', 'Dos días: edificio A y B', 'medium', 'assigned', 10, '08:00', 10, 1, null, null),
+  (48,  1, 3, 'Fuga en circuito de lavado de vehículos', null, 'urgent', 'assigned', -1, '16:00', 2, 0, null, null),
+  (49, 25, 2, 'Luces del patio intermitentes', null, 'low', 'assigned', -2, '10:00', 1, 0, null, null),
+  (50, 18, 3, 'Válvula de llenado del depósito de agua', null, 'medium', 'assigned', 15, '09:00', 2, 0, null, null),
+  -- Pendientes (sin técnico)
+  (51, 20, null, 'Revisión de porteros automáticos', null, 'medium', 'pending', 1, '10:00', 2, 0, null, null),
+  (52, 24, null, 'Calefacción de oficinas no enciende', null, 'urgent', 'pending', 0, '12:00', 2, 0, null, null),
+  (53,  2, null, 'Toma eléctrica para equipo de rayos', null, 'high', 'pending', 3, '09:00', 3, 0, null, null),
+  (54,  6, null, 'Revisión de terraza climatizada', 'Antes de la temporada', 'low', 'pending', null, null, null, 0, null, null),
+  (55, 13, null, 'Portero automático sin audio', null, 'medium', 'pending', 5, '11:00', 1, 0, null, null),
+  (56, 17, null, 'Cambio de radiadores en aulas', null, 'low', 'pending', 14, '09:00', 4, 0, null, null),
+  -- Canceladas
+  (57, 11, null, 'Revisión de horno de convección', 'El cliente lo resuelve con el fabricante', 'low', 'cancelled', 2, '09:00', 2, 0, null, null),
+  (58,  7, 4, 'Revisión de montacargas', 'Aplazada por el cliente', 'medium', 'cancelled', 3, '12:00', 2, 0, null, null),
+  (59, 21, null, 'Cableado de sala de reuniones', null, 'low', 'cancelled', null, null, null, 0, null, null),
+  (60, 10, 5, 'Purgado de circuito de calefacción', null, 'low', 'cancelled', -3, '09:00', 2, 0, null, null);
+
+alter table seed_orders add column id uuid, add column tech_id uuid,
+  add column s_start timestamptz, add column s_end timestamptz;
+
+update seed_orders set
+  id      = ('00000000-0000-4000-d000-' || lpad(n::text, 12, '0'))::uuid,
+  tech_id = case when tech is null then null
+                 else ('00000000-0000-4000-b000-' || lpad(tech::text, 12, '0'))::uuid end,
+  s_start = case
+    when rel is not null then date_trunc('minute', now()) - rel * interval '1 hour'
+    when off is not null then (pg_temp.wd(off) + hh) at time zone 'Europe/Madrid'
+  end;
+
+update seed_orders set s_end = case
+  when s_start is null then null
+  when span > 0 then (pg_temp.wd(off + span) + time '18:00') at time zone 'Europe/Madrid'
+  else s_start + dur * interval '1 hour'
+end;
+
+-- ---------------------------------------------------------------------------
+-- Órdenes de trabajo
+-- ---------------------------------------------------------------------------
+alter table public.work_orders disable trigger work_orders_a_stamp_status_times;
+
+-- Admin: alta (como pending o assigned), cancelaciones y registro de actividad.
 do $$
+declare
+  v_admin constant uuid := '00000000-0000-4000-a000-000000000001';
 begin
   perform set_config('request.jwt.claims',
     '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}', true);
 
+  -- Órdenes originales 1–5 (ids estables para los tests)
   insert into public.work_orders
     (id, client_id, technician_id, title, description, priority, status,
      scheduled_start, scheduled_end, created_by)
   values
     ('00000000-0000-4000-d000-000000000001', '00000000-0000-4000-c000-000000000001', null,
      'Revisión de caldera', 'Revisión anual', 'medium', 'pending',
-     now() + interval '1 day', now() + interval '1 day 2 hours', '00000000-0000-4000-a000-000000000001'),
+     now() + interval '1 day', now() + interval '1 day 2 hours', v_admin),
     ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-c000-000000000002', null,
      'Avería de aire acondicionado', 'No enfría en consulta 3', 'high', 'pending',
-     now() + interval '2 hours', now() + interval '4 hours', '00000000-0000-4000-a000-000000000001'),
+     now() + interval '2 hours', now() + interval '4 hours', v_admin),
     ('00000000-0000-4000-d000-000000000003', '00000000-0000-4000-c000-000000000001',
      '00000000-0000-4000-b000-000000000001',
      'Mantenimiento de climatización', null, 'low', 'assigned',
-     now() - interval '1 hour', now() + interval '1 hour', '00000000-0000-4000-a000-000000000001'),
+     now() - interval '1 hour', now() + interval '1 hour', v_admin),
     ('00000000-0000-4000-d000-000000000004', '00000000-0000-4000-c000-000000000003',
      '00000000-0000-4000-b000-000000000002',
      'Cuadro eléctrico saltando', 'Planta 2', 'urgent', 'assigned',
-     now() - interval '4 hours', now() - interval '1 hour', '00000000-0000-4000-a000-000000000001'),
+     now() - interval '4 hours', now() - interval '1 hour', v_admin),
     ('00000000-0000-4000-d000-000000000005', '00000000-0000-4000-c000-000000000003', null,
      'Instalación de enchufes', null, 'medium', 'pending',
-     null, null, '00000000-0000-4000-a000-000000000001');
+     null, null, v_admin);
 
-  insert into public.activity_logs (actor_id, action, entity_type, entity_id, details)
-  select '00000000-0000-4000-a000-000000000001', 'create', 'work_order', wo.id,
-         jsonb_build_object('code', wo.code)
+  -- Órdenes 6–60. created_at: unos días antes de la fecha prevista (o de hoy).
+  insert into public.work_orders
+    (id, client_id, technician_id, title, description, priority, status,
+     scheduled_start, scheduled_end, created_by, created_at)
+  select
+    s.id, ('00000000-0000-4000-c000-' || lpad(s.client::text, 12, '0'))::uuid, s.tech_id,
+    s.title, s.description, s.priority,
+    case when s.tech_id is null then 'pending' else 'assigned' end::public.work_order_status,
+    s.s_start, s.s_end, v_admin,
+    least(coalesce(s.s_start, now()), now()) - ((s.n % 5) + 1) * interval '1 day'
+  from seed_orders s
+  order by s.n;
+
+  insert into public.activity_logs (actor_id, action, entity_type, entity_id, details, created_at)
+  select v_admin, 'create', 'work_order', wo.id, jsonb_build_object('code', wo.code), wo.created_at
   from public.work_orders wo;
 
   -- Asignación (pending → assigned)
@@ -98,34 +296,61 @@ begin
     set technician_id = '00000000-0000-4000-b000-000000000001', status = 'assigned'
     where id = '00000000-0000-4000-d000-000000000002';
 
-  -- Cancelación (pending → cancelled)
+  -- Cancelaciones (pending/assigned → cancelled)
   update public.work_orders set status = 'cancelled'
-    where id = '00000000-0000-4000-d000-000000000005';
+    where id = '00000000-0000-4000-d000-000000000005'
+       or id in (select id from seed_orders where status = 'cancelled');
+
+  insert into public.activity_logs (actor_id, action, entity_type, entity_id, details)
+  select v_admin, 'cancel', 'work_order', s.id, jsonb_build_object('code', wo.code)
+  from seed_orders s join public.work_orders wo on wo.id = s.id
+  where s.status = 'cancelled';
 end;
 $$;
 
--- Técnico 1 inicia su orden (assigned → in_progress)
+-- Cada técnico inicia y completa sus órdenes (assigned → in_progress → completed).
 do $$
+declare
+  t record;
 begin
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}', true);
-  update public.work_orders
-    set status = 'in_progress', started_at = now() - interval '30 minutes'
-    where id = '00000000-0000-4000-d000-000000000003';
+  for t in
+    select tc.id as tech_id, tc.profile_id from public.technicians tc order by tc.id
+  loop
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', t.profile_id, 'role', 'authenticated')::text, true);
+
+    -- Originales: orden 3 en curso (técnico 1); orden 4 completada (técnica 2).
+    update public.work_orders
+      set status = 'in_progress', started_at = now() - interval '30 minutes'
+      where id = '00000000-0000-4000-d000-000000000003' and technician_id = t.tech_id;
+    update public.work_orders
+      set status = 'in_progress', started_at = now() - interval '3 hours'
+      where id = '00000000-0000-4000-d000-000000000004' and technician_id = t.tech_id;
+    update public.work_orders
+      set status = 'completed', completed_at = now() - interval '1 hour',
+          resolution_notes = 'Sustituido diferencial defectuoso.'
+      where id = '00000000-0000-4000-d000-000000000004' and technician_id = t.tech_id;
+
+    -- Inicio: unos minutos después de la hora prevista (nunca futuro).
+    update public.work_orders wo
+      set status = 'in_progress',
+          started_at = least(s.s_start + ((s.n % 3) * 10 + 5) * interval '1 minute', now())
+      from seed_orders s
+      where wo.id = s.id and s.tech_id = t.tech_id
+        and s.status in ('in_progress', 'completed');
+
+    -- Cierre: poco antes del fin previsto.
+    update public.work_orders wo
+      set status = 'completed',
+          completed_at = s.s_end - ((s.n % 3) * 10) * interval '1 minute',
+          resolution_notes = s.notes
+      from seed_orders s
+      where wo.id = s.id and s.tech_id = t.tech_id and s.status = 'completed';
+  end loop;
 end;
 $$;
 
--- Técnica 2 inicia y completa su orden (assigned → in_progress → completed)
-do $$
-begin
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated"}', true);
-  update public.work_orders
-    set status = 'in_progress', started_at = now() - interval '3 hours'
-    where id = '00000000-0000-4000-d000-000000000004';
-  update public.work_orders
-    set status = 'completed', completed_at = now() - interval '1 hour',
-        resolution_notes = 'Sustituido diferencial defectuoso.'
-    where id = '00000000-0000-4000-d000-000000000004';
-end;
-$$;
+alter table public.work_orders enable trigger work_orders_a_stamp_status_times;
+
+drop table seed_orders;
+drop function pg_temp.wd(int);
