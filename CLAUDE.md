@@ -20,7 +20,7 @@ docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLO
 .claude/agents/     orchestrator (sesión principal) · develop · testing
 .claude/rules/      Reglas por contexto (ui, database, tests) que se cargan solo al tocar esos archivos
 .claude/hooks/      guard.mjs: bloquea .env* y pide autorización para Git/GitHub protegidos
-.claude/skills/     Una carpeta por skill con SKILL.md (aún ninguna)
+.claude/skills/     Skills de diseño de Emil Kowalski (ver .claude/skills/README.md)
 .claude/settings.json        Configuración compartida · settings.local.json = personal, no se sube
 ```
 

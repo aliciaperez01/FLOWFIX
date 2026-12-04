@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skills de terceros (Emil Kowalski, MIT): herramientas externas, no código de la app.
+    ".claude/skills/**",
   ]),
 ]);
 
