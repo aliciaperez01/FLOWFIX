@@ -61,6 +61,8 @@ npm run test:integration  # Vitest contra Supabase local
 npm run test:e2e     # Playwright (tests/e2e; arranca next dev con Supabase)
 ```
 
+Al terminar, `test:integration` y `test:e2e` hacen `supabase db reset` en local (vuelve al seed y **borra lo creado a mano**). Para conservar los datos: `FLOW_KEEP_TEST_DATA=1`. En CI no se resetea.
+
 Una unidad se valida con los cuatro en verde.
 
 ## Reglas generales (todos los agentes)

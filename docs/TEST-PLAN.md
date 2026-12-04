@@ -23,6 +23,8 @@ Una unidad se considera **aprobada** cuando:
 3. No hay hallazgos de seguridad abiertos.
 4. Ningún test se ha desactivado, borrado ni relajado para pasar.
 
+**Datos de test (#39):** los datos de prueba no se pueden borrar (RN-06), así que las baterías de integración y E2E terminan con un `supabase db reset` local (`tests/reset-local-db.ts`; se omite en CI, con `PLAYWRIGHT_BASE_URL` o con `FLOW_KEEP_TEST_DATA=1`). Los tests que cuentan filas globales corren aislados (proyecto `dashboard` de Vitest, después del resto) o se comparan con datos propios.
+
 ## 3. Casos por regla de negocio
 
 | Regla | Casos mínimos |
