@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { SegmentedLinks } from "@/components/flow/filters";
 import { PriorityScale } from "@/components/flow/priority";
 import { Button } from "@/components/ui/button";
 import type { PlanningView } from "@/lib/planning/board";
-import { cn } from "@/lib/utils";
 
 const VIEW_LABEL: Record<PlanningView, string> = {
   day: "Día",
@@ -21,24 +21,15 @@ export function PlanningViewSwitch({
   hrefs: Record<PlanningView, string>;
 }) {
   return (
-    <nav aria-label="Vista de planificación">
-      <ul className="inline-flex gap-1 rounded-md p-1 neo-inset">
-        {(Object.keys(VIEW_LABEL) as PlanningView[]).map((option) => (
-          <li key={option}>
-            <Link
-              href={hrefs[option]}
-              aria-current={option === view ? "page" : undefined}
-              className={cn(
-                "flex min-h-9 items-center justify-center rounded-sm px-3.5 text-sm text-muted-foreground transition-[color,background-color,box-shadow] hover:text-text-strong",
-                option === view && "bg-surface font-medium text-text-strong neo-soft",
-              )}
-            >
-              {VIEW_LABEL[option]}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <SegmentedLinks
+      label="Vista de planificación"
+      items={(Object.keys(VIEW_LABEL) as PlanningView[]).map((option) => ({
+        key: option,
+        href: hrefs[option],
+        label: VIEW_LABEL[option],
+        current: option === view,
+      }))}
+    />
   );
 }
 

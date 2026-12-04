@@ -1,15 +1,17 @@
-import Link from "next/link";
-import { Search } from "lucide-react";
-
+import {
+  FilterBar,
+  formatFilterDay,
+  FilterDate,
+  FilterField,
+  FilterSearch,
+  FilterSelect,
+  type ActiveFilter,
+} from "@/components/flow/filters";
 import { PRIORITY_LABEL } from "@/components/flow/priority";
 import { STATUS_LABEL } from "@/components/flow/status-badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { WorkOrderOptions } from "@/lib/work-orders/queries";
 import type { WorkOrderFilters } from "@/lib/validation/work-orders";
 import { WORK_ORDER_PRIORITIES, WORK_ORDER_STATUSES } from "@/types/work-order";
-import { SELECT_CLASS } from "./field-styles";
 
 /*
  * Filtros de órdenes (F-OT-3) como formulario GET: se pueden compartir y
@@ -22,71 +24,70 @@ export function WorkOrdersFilters({
   filters: WorkOrderFilters;
   options: WorkOrderOptions;
 }) {
+  const active: ActiveFilter[] = [];
+  if (filters.q) active.push({ key: "q", label: "Texto", value: `«${filters.q}»`, param: filters.q });
+  if (filters.status !== "all") {
+    active.push({ key: "status", label: "Estado", value: STATUS_LABEL[filters.status], param: filters.status });
+  }
+  if (filters.priority !== "all") {
+    active.push({ key: "priority", label: "Prioridad", value: PRIORITY_LABEL[filters.priority], param: filters.priority });
+  }
+  if (filters.client !== "all") {
+    const client = options.clients.find((option) => option.id === filters.client);
+    active.push({ key: "client", label: "Cliente", value: client?.name ?? "Desconocido", param: filters.client });
+  }
+  if (filters.technician !== "all") {
+    const technician = options.technicians.find((option) => option.id === filters.technician);
+    const value = filters.technician === "none" ? "Sin técnico" : (technician?.name ?? "Desconocido");
+    active.push({ key: "technician", label: "Técnico", value, param: filters.technician });
+  }
+  if (filters.from) active.push({ key: "from", label: "Inicio desde", value: formatFilterDay(filters.from), param: filters.from });
+  if (filters.to) active.push({ key: "to", label: "Inicio hasta", value: formatFilterDay(filters.to), param: filters.to });
+
   return (
-    <form
-      method="get"
+    <FilterBar
       action="/work-orders"
-      role="search"
-      aria-label="Filtrar órdenes"
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      label="Filtrar órdenes"
+      submitLabel="Filtrar"
+      active={active}
+      fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-4"
+      submitClassName="justify-self-end sm:col-span-2 lg:col-span-4"
     >
-      <div className="flex flex-col gap-2 sm:col-span-2">
-        <Label htmlFor="work-orders-q">Buscar</Label>
-        <Input
-          id="work-orders-q"
-          name="q"
-          type="search"
-          defaultValue={filters.q}
-          placeholder="Código o título"
-          maxLength={100}
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-status">Estado</Label>
-        <select id="work-orders-status" name="status" defaultValue={filters.status} className={SELECT_CLASS}>
+      <FilterField id="work-orders-q" label="Buscar" className="sm:col-span-2">
+        <FilterSearch id="work-orders-q" defaultValue={filters.q} placeholder="Código o título" />
+      </FilterField>
+      <FilterField id="work-orders-status" label="Estado">
+        <FilterSelect id="work-orders-status" name="status" defaultValue={filters.status}>
           <option value="all">Todos</option>
           {WORK_ORDER_STATUSES.map((status) => (
             <option key={status} value={status}>
               {STATUS_LABEL[status]}
             </option>
           ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-priority">Prioridad</Label>
-        <select
-          id="work-orders-priority"
-          name="priority"
-          defaultValue={filters.priority}
-          className={SELECT_CLASS}
-        >
+        </FilterSelect>
+      </FilterField>
+      <FilterField id="work-orders-priority" label="Prioridad">
+        <FilterSelect id="work-orders-priority" name="priority" defaultValue={filters.priority}>
           <option value="all">Todas</option>
           {WORK_ORDER_PRIORITIES.map((priority) => (
             <option key={priority} value={priority}>
               {PRIORITY_LABEL[priority]}
             </option>
           ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-client">Cliente</Label>
-        <select id="work-orders-client" name="client" defaultValue={filters.client} className={SELECT_CLASS}>
+        </FilterSelect>
+      </FilterField>
+      <FilterField id="work-orders-client" label="Cliente">
+        <FilterSelect id="work-orders-client" name="client" defaultValue={filters.client}>
           <option value="all">Todos</option>
           {options.clients.map((client) => (
             <option key={client.id} value={client.id}>
               {client.is_active ? client.name : `${client.name} (inactivo)`}
             </option>
           ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-technician">Técnico</Label>
-        <select
-          id="work-orders-technician"
-          name="technician"
-          defaultValue={filters.technician}
-          className={SELECT_CLASS}
-        >
+        </FilterSelect>
+      </FilterField>
+      <FilterField id="work-orders-technician" label="Técnico">
+        <FilterSelect id="work-orders-technician" name="technician" defaultValue={filters.technician}>
           <option value="all">Todos</option>
           <option value="none">Sin técnico</option>
           {options.technicians.map((technician) => (
@@ -94,25 +95,14 @@ export function WorkOrdersFilters({
               {technician.is_active ? technician.name : `${technician.name} (inactivo)`}
             </option>
           ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-from">Inicio desde</Label>
-        <Input id="work-orders-from" name="from" type="date" defaultValue={filters.from} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="work-orders-to">Inicio hasta</Label>
-        <Input id="work-orders-to" name="to" type="date" defaultValue={filters.to} />
-      </div>
-      <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
-        <Button type="submit" variant="outline">
-          <Search aria-hidden="true" />
-          Filtrar
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/work-orders">Quitar filtros</Link>
-        </Button>
-      </div>
-    </form>
+        </FilterSelect>
+      </FilterField>
+      <FilterField id="work-orders-from" label="Inicio desde">
+        <FilterDate id="work-orders-from" name="from" defaultValue={filters.from} />
+      </FilterField>
+      <FilterField id="work-orders-to" label="Inicio hasta">
+        <FilterDate id="work-orders-to" name="to" defaultValue={filters.to} />
+      </FilterField>
+    </FilterBar>
   );
 }
