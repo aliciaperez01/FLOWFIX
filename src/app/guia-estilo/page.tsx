@@ -7,7 +7,6 @@ import { AppShell } from "@/components/flow/app-shell";
 import { BentoCard, BentoGrid, BentoStat } from "@/components/flow/bento";
 import { PriorityChip, PriorityDot, PriorityScale, PRIORITY_LABEL, PRIORITY_VAR } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
-import { ThemeToggle } from "@/components/flow/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -97,9 +96,6 @@ export default function GuiaEstiloPage() {
             Solo desarrollo · datos de ejemplo
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-text-strong">Guía de estilo</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <ThemeToggle />
         </div>
       </header>
 
