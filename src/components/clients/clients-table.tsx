@@ -12,6 +12,7 @@ import {
 import type { ClientRow } from "@/lib/clients/queries";
 import { ClientFormDialog } from "./client-form-dialog";
 import { ClientStatusDialog } from "./client-status-dialog";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const EMPTY = <span className="text-muted-foreground">—</span>;
 
@@ -43,7 +44,9 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
           ) : (
             clients.map((client) => (
               <TableRow key={client.id}>
-                <TableCell className="font-medium text-text-strong">{client.name}</TableCell>
+                <TableCell className="font-medium text-text-strong">
+                  <TruncatedText text={client.name} className="max-w-56" />
+                </TableCell>
                 <TableCell className="font-mono text-xs">{client.tax_id ?? EMPTY}</TableCell>
                 <TableCell>{client.contact_name ?? EMPTY}</TableCell>
                 <TableCell>{client.email ?? EMPTY}</TableCell>

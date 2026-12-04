@@ -1,5 +1,6 @@
 import { BentoCard, BentoStat } from "@/components/flow/bento";
 import type { TechnicianLoad } from "@/lib/dashboard/queries";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 /* Iniciales del avatar: primera letra de las dos primeras palabras. */
 export function initials(name: string): string {
@@ -39,7 +40,7 @@ export function TodayLoadCard({ loads }: { loads: TechnicianLoad[] }) {
                 {initials(load.name)}
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="truncate text-xs text-text-strong">{load.name}</span>
+                <TruncatedText text={load.name} className="text-xs text-text-strong" />
                 <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full neo-inset">
                   <span
                     className="block h-full rounded-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"

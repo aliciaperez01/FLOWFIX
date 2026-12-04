@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/flow/status-badge";
 import { cn } from "@/lib/utils";
 import { formatScheduled } from "@/lib/work-orders/dates";
 import type { MyWorkOrderRow } from "@/lib/work-orders/queries";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 /* Urgente (§6.3): borde rojo de 2px con fondo rojo al 10 % (16 % en hover). */
 const URGENT_CARD =
@@ -44,8 +45,8 @@ export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[
                   <PriorityDot priority={order.priority} />
                   <StatusBadge status={order.status} />
                 </div>
-                <p className="text-base font-semibold text-text-strong">{order.title}</p>
-                <p className="text-sm text-text-strong">{order.client_name}</p>
+                <TruncatedText text={order.title} className="text-base font-semibold text-text-strong" />
+                <TruncatedText text={order.client_name} className="text-sm text-text-strong" side="bottom" />
                 {order.client_address ? (
                   <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
                     <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

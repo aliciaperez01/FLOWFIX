@@ -16,6 +16,7 @@ import {
   type WeekColumn,
 } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 /*
  * Orden de un día. Planificación (#32) añade `continued` en los días de
@@ -311,13 +312,13 @@ function WeekOrderCard({ order }: { order: BoardOrder }) {
               : formatTime(order.scheduled_start)}
         </span>
         {order.technician_name ? (
-          <span className="truncate">{order.technician_name}</span>
+          <TruncatedText text={order.technician_name} />
         ) : (
           <span className="font-semibold text-err-fg">Sin asignar</span>
         )}
       </span>
-      <span className="truncate font-semibold text-text-strong">{order.client_name}</span>
-      <span className="truncate text-text">{order.title}</span>
+      <TruncatedText text={order.client_name} className="font-semibold text-text-strong" side="right" />
+      <TruncatedText text={order.title} className="text-text" side="bottom" />
       <span className="sr-only">
         {`. Prioridad ${PRIORITY_LABEL[order.priority].toLowerCase()}. ${STATUS_LABEL[order.status]}. ${order.code}`}
       </span>

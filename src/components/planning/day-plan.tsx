@@ -13,6 +13,7 @@ import {
 } from "@/lib/planning/slots";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const HOURS = Array.from(
   { length: WORKDAY.endHour - WORKDAY.startHour + 1 },
@@ -127,14 +128,10 @@ function DayRowView({ row, bounds }: { row: DayRow; bounds: Interval }) {
   return (
     <li aria-label={summary} className={cn(GRID, "items-stretch")}>
       <div className={cn(STICKY, "flex flex-col justify-center gap-0.5 pr-3")}>
-        <span
-          className={cn(
-            "truncate text-[0.8125rem] font-bold",
-            row.row.id === null ? "text-err-fg" : "text-text-strong",
-          )}
-        >
-          {name}
-        </span>
+        <TruncatedText
+          text={name}
+          className={cn("text-[0.8125rem] font-bold", row.row.id === null ? "text-err-fg" : "text-text-strong")}
+        />
         <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
           {row.row.inactive ? "Inactivo · " : ""}
           {countLabel(row.orders.length)}

@@ -4,6 +4,7 @@ import { PlanningToolbar } from "@/components/planning/planning-toolbar";
 import type { TechnicianCell, TechnicianPlan } from "@/lib/planning/board";
 import { formatDayLong, formatDayShort, formatWeekRange, startOfWeekKey } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 const STICKY = "sticky left-0 z-10 bg-surface";
@@ -94,14 +95,10 @@ export function TechnicianPlanView({
             {plan.rows.map(({ row, cells }) => (
               <tr key={row.id ?? "unassigned"}>
                 <th scope="row" className={cn(STICKY, "max-w-40 pr-2 align-top")}>
-                  <span
-                    className={cn(
-                      "block truncate pt-1.5 text-[0.8125rem] font-bold",
-                      row.id === null ? "text-err-fg" : "text-text-strong",
-                    )}
-                  >
-                    {row.name}
-                  </span>
+                  <TruncatedText
+                    text={row.name}
+                    className={cn("mt-1.5 text-[0.8125rem] font-bold", row.id === null ? "text-err-fg" : "text-text-strong")}
+                  />
                   <span className="block text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
                     {row.inactive ? "Inactivo · " : ""}
                     {countLabel(cells.reduce((sum, cell) => sum + cell.orders.length, 0))}
