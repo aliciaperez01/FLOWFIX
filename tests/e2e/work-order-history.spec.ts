@@ -51,7 +51,8 @@ test("CA-1/CA-4: el admin abre la orden desde la tabla; editar, asignar y cancel
   const order = await seedOrder(title, null);
 
   await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
-  await page.getByRole("link", { name: title }).click();
+  // exact: el chip «Quitar filtro Texto» (#40) también contiene el título.
+  await page.getByRole("link", { name: title, exact: true }).click();
   // `next dev` compila la ruta en la primera visita; con la batería en paralelo puede pasar de 5 s.
   await expect(page).toHaveURL(new RegExp(`/work-orders/${order.id}$`), { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
