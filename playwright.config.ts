@@ -33,6 +33,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
+  // Al terminar, la BD local vuelve al seed (Issue #39; se omite en CI y con PLAYWRIGHT_BASE_URL).
+  globalTeardown: "./tests/e2e/global-teardown.ts",
   use: {
     baseURL,
     trace: "on-first-retry",
