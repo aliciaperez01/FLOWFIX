@@ -15,6 +15,7 @@ import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 import { WorkOrderAssignDialog } from "./work-order-assign-dialog";
 import { WorkOrderCancelDialog } from "./work-order-cancel-dialog";
 import { WorkOrderFormDialog } from "./work-order-form-dialog";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const EMPTY = <span className="text-muted-foreground">—</span>;
 
@@ -86,13 +87,17 @@ export function WorkOrdersTable({
                   <TableCell className="font-medium text-text-strong">
                     <Link
                       href={`/work-orders/${order.id}`}
-                      className="rounded-sm text-text-strong underline-offset-2 hover:text-struct hover:underline"
+                      className="inline-block max-w-64 rounded-sm align-bottom text-text-strong underline-offset-2 hover:text-struct hover:underline"
                     >
-                      {order.title}
+                      <TruncatedText text={order.title} />
                     </Link>
                   </TableCell>
-                  <TableCell>{order.client_name}</TableCell>
-                  <TableCell>{order.technician_name ?? EMPTY}</TableCell>
+                  <TableCell>
+                    <TruncatedText text={order.client_name} className="max-w-48" />
+                  </TableCell>
+                  <TableCell>
+                    {order.technician_name ? <TruncatedText text={order.technician_name} className="max-w-40" /> : EMPTY}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge status={order.status} />
                   </TableCell>

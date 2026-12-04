@@ -18,6 +18,8 @@ import {
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { BrandMark, Wordmark } from "@/components/flow/brand-mark";
+import { ThemeNavToggle } from "@/components/flow/theme-toggle";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 /*
  * Navegación lateral plegable (§6.4): 224px ↔ 68px. Plegada, cada enlace
@@ -28,6 +30,9 @@ import { BrandMark, Wordmark } from "@/components/flow/brand-mark";
  * Las rutas de las secciones aún no existen: los enlaces se muestran con
  * href="#" y aria-disabled="true", y no navegan. Cuando exista la ruta,
  * se pone `available: true` y se cambiará <a> por <Link>.
+ *
+ * Debajo de la navegación, el interruptor de tema (único en el área privada;
+ * el login tiene el suyo). TooltipProvider común para los textos recortados.
  *
  * La navegación depende del rol (calculado en servidor y pasado como prop).
  * Es solo presentación: la protección real está en los layouts y los guards.
@@ -112,72 +117,78 @@ export function AppShell({
   const state = collapsed === null ? undefined : collapsed ? "collapsed" : "expanded";
 
   return (
-    <div className="grid min-h-screen grid-cols-[auto_minmax(0,1fr)]">
-      <aside
-        id={sideId}
-        aria-label="Menú lateral"
-        data-state={state}
-        className="flow-side sticky top-0 flex h-screen flex-col gap-5 bg-nav-bg px-3 py-5 text-nav-fg"
-      >
-        <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
-          <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] whitespace-nowrap">
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
-              <BrandMark className="size-5.5" />
-            </span>
-            <Wordmark className="flow-side-label text-nav-fg" fixClassName="text-nav-brand-fix" />
+    <TooltipProvider>
+      <div className="grid min-h-screen grid-cols-[auto_minmax(0,1fr)]">
+        <aside
+          id={sideId}
+          aria-label="Menú lateral"
+          data-state={state}
+          className="flow-side sticky top-0 flex h-screen flex-col gap-5 bg-nav-bg px-3 py-5 text-nav-fg"
+        >
+          <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
+            <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] whitespace-nowrap">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
+                <BrandMark className="size-5.5" />
+              </span>
+              <Wordmark className="flow-side-label text-nav-fg" fixClassName="text-nav-brand-fix" />
+            </div>
+            <button
+              type="button"
+              aria-controls={sideId}
+              aria-expanded={collapsed === null ? undefined : !collapsed}
+              aria-label={collapsed ? "Desplegar menú" : "Plegar menú"}
+              title={collapsed ? "Desplegar menú" : "Plegar menú"}
+              onClick={toggle}
+              className="grid size-8 shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
+            >
+              <ChevronLeft aria-hidden="true" className="flow-side-chevron size-4.5 transition-transform" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-controls={sideId}
-            aria-expanded={collapsed === null ? undefined : !collapsed}
-            aria-label={collapsed ? "Desplegar menú" : "Plegar menú"}
-            title={collapsed ? "Desplegar menú" : "Plegar menú"}
-            onClick={toggle}
-            className="grid size-8 shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
-          >
-            <ChevronLeft aria-hidden="true" className="flow-side-chevron size-4.5 transition-transform" />
-          </button>
-        </div>
 
-        <nav aria-label="Navegación principal">
-          <ul className="flex flex-col gap-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isCurrent = current ? item.id === current : item.available && pathname === item.href;
-              const title = item.available ? item.label : `${item.label} (próximamente)`;
-              return (
-                <li key={item.id}>
-                  <a
-                    href={item.available ? item.href : "#"}
-                    aria-disabled={item.available ? undefined : true}
-                    aria-current={isCurrent ? "page" : undefined}
-                    title={title}
-                    onClick={item.available ? undefined : (event) => event.preventDefault()}
-                    className={cn(
-                      "flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent",
-                      isCurrent && "bg-nav-active opacity-100 shadow-[inset_3px_0_0_var(--accent)]",
-                      !item.available && "cursor-not-allowed",
-                    )}
-                  >
-                    <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
-                    <span className="flow-side-label">{item.label}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+          <nav aria-label="Navegación principal">
+            <ul className="flex flex-col gap-0.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isCurrent = current ? item.id === current : item.available && pathname === item.href;
+                const title = item.available ? item.label : `${item.label} (próximamente)`;
+                return (
+                  <li key={item.id}>
+                    <a
+                      href={item.available ? item.href : "#"}
+                      aria-disabled={item.available ? undefined : true}
+                      aria-current={isCurrent ? "page" : undefined}
+                      title={title}
+                      onClick={item.available ? undefined : (event) => event.preventDefault()}
+                      className={cn(
+                        "flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent",
+                        isCurrent && "bg-nav-active opacity-100 shadow-[inset_3px_0_0_var(--accent)]",
+                        !item.available && "cursor-not-allowed",
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
+                      <span className="flow-side-label">{item.label}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        {footer ? <div className="mt-auto">{footer}</div> : null}
-      </aside>
+          <div className="border-t border-nav-control pt-3">
+            <ThemeNavToggle />
+          </div>
 
-      <main
-        id="contenido"
-        tabIndex={-1}
-        className="flex min-w-0 flex-col gap-7 px-4 pt-7 pb-12 outline-none min-[761px]:px-8"
-      >
-        {children}
-      </main>
-    </div>
+          {footer ? <div className="mt-auto">{footer}</div> : null}
+        </aside>
+
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="flex min-w-0 flex-col gap-7 px-4 pt-7 pb-12 outline-none min-[761px]:px-8"
+        >
+          {children}
+        </main>
+      </div>
+    </TooltipProvider>
   );
 }

@@ -441,6 +441,9 @@
   justify-content: center;
   padding-inline: 0;
 }
+.flow-side[data-state="collapsed"] .flow-side-extra {
+  display: none;
+}
 .flow-side[data-state="collapsed"] .flow-side-chevron {
   transform: rotate(180deg);
 }
@@ -462,6 +465,9 @@
   .flow-side:not([data-state]) .flow-side-link {
     justify-content: center;
     padding-inline: 0;
+  }
+  .flow-side:not([data-state]) .flow-side-extra {
+    display: none;
   }
   .flow-side:not([data-state]) .flow-side-chevron {
     transform: rotate(180deg);

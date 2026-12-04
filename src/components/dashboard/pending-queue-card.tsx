@@ -7,6 +7,7 @@ import type { PendingQueue } from "@/lib/dashboard/queries";
 import { formatScheduled } from "@/lib/work-orders/dates";
 import type { WorkOrderOption } from "@/lib/work-orders/queries";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 /*
  * Pendientes de asignar (§6.4): total y las 5 siguientes (urgentes primero,
@@ -40,9 +41,13 @@ export function PendingQueueCard({
             >
               <Link
                 href={`/work-orders/${order.id}`}
-                className="col-span-3 row-start-1 line-clamp-2 rounded-sm font-medium text-text-strong underline-offset-2 hover:text-struct hover:underline min-[561px]:col-span-1 min-[561px]:col-start-2 min-[561px]:line-clamp-1"
+                className="col-span-3 row-start-1 min-w-0 rounded-sm font-medium text-text-strong underline-offset-2 hover:text-struct hover:underline min-[561px]:col-span-1 min-[561px]:col-start-2"
               >
-                {order.client_name} · {order.title}
+                <TruncatedText
+                  multiline
+                  text={`${order.client_name} · ${order.title}`}
+                  className="line-clamp-2 min-[561px]:line-clamp-1"
+                />
               </Link>
               <PriorityChip
                 priority={order.priority}

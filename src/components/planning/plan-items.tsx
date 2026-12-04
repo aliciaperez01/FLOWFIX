@@ -6,6 +6,7 @@ import type { PlanningEntry } from "@/lib/planning/board";
 import type { Slot } from "@/lib/planning/slots";
 import { formatTime } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 /* Piezas compartidas de las vistas Día y Técnico: tarjeta de orden y hueco libre. */
 
@@ -61,7 +62,6 @@ export function PlanOrderCard({
       data-priority={order.priority}
       data-urgent={urgent || undefined}
       data-continued={order.continued || undefined}
-      title={description}
       className={cn(
         "grid min-w-0 content-start gap-0.5 overflow-hidden rounded-sm border-l-4 border-(--p) bg-panel py-1.5 pr-2 pl-2.5 text-xs transition-colors hover:bg-hover-row",
         PRIORITY_VAR[order.priority],
@@ -76,13 +76,9 @@ export function PlanOrderCard({
           {entryTime(order)}
         </span>
       </span>
-      <span aria-hidden="true" className="truncate font-semibold text-text-strong">
-        {order.client_name}
-      </span>
+      <TruncatedText aria-hidden text={order.client_name} className="font-semibold text-text-strong" />
       {compact ? null : (
-        <span aria-hidden="true" className="truncate text-text">
-          {order.title}
-        </span>
+        <TruncatedText aria-hidden text={order.title} className="text-text" side="bottom" />
       )}
       <span className="sr-only">{description}</span>
     </Link>

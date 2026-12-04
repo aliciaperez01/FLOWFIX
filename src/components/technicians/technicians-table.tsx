@@ -12,6 +12,7 @@ import {
 import type { TechnicianRow } from "@/lib/technicians/queries";
 import { TechnicianFormDialog } from "./technician-form-dialog";
 import { TechnicianStatusDialog } from "./technician-status-dialog";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const EMPTY = <span className="text-muted-foreground">—</span>;
 
@@ -41,7 +42,9 @@ export function TechniciansTable({ technicians }: { technicians: TechnicianRow[]
           ) : (
             technicians.map((technician) => (
               <TableRow key={technician.id}>
-                <TableCell className="font-medium text-text-strong">{technician.full_name}</TableCell>
+                <TableCell className="font-medium text-text-strong">
+                  <TruncatedText text={technician.full_name} className="max-w-56" />
+                </TableCell>
                 <TableCell>{technician.specialty ?? EMPTY}</TableCell>
                 <TableCell className="tabular-nums">{technician.phone ?? EMPTY}</TableCell>
                 <TableCell>

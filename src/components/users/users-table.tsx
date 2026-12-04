@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import type { UserRow } from "@/lib/users/queries";
 import { UserStatusDialog } from "./user-status-dialog";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const ROLE_LABEL: Record<UserRow["role"], string> = {
   admin: "Administrador",
@@ -48,8 +49,12 @@ export function UsersTable({ users, currentUserId }: { users: UserRow[]; current
             users.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="font-medium text-text-strong">
-                  {user.full_name}
-                  {user.id === currentUserId ? <span className="text-muted-foreground"> (tú)</span> : null}
+                  <span className="flex min-w-0 items-baseline gap-1">
+                    <TruncatedText text={user.full_name} className="max-w-56" />
+                    {user.id === currentUserId ? (
+                      <span className="shrink-0 whitespace-nowrap text-muted-foreground"> (tú)</span>
+                    ) : null}
+                  </span>
                 </TableCell>
                 <TableCell>{user.email}</TableCell>
                 <TableCell>{ROLE_LABEL[user.role]}</TableCell>

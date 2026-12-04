@@ -1,8 +1,4 @@
-import { Search } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FilterBar, FilterField, FilterSearch, FilterSelect, type ActiveFilter } from "@/components/flow/filters";
 import type { ClientFilters } from "@/lib/validation/clients";
 
 const STATUS_OPTIONS = [
@@ -14,47 +10,30 @@ const STATUS_OPTIONS = [
 /*
  * Búsqueda y filtro de estado (F-CLI-1) como formulario GET: el estado vive en la
  * URL (?q=&status=), se puede compartir y funciona sin JavaScript.
- * `select` nativo (no Radix) para que el valor viaje en el formulario.
+ * Estado por defecto: activos (no cuenta como filtro activo).
  */
 export function ClientsFilters({ filters }: { filters: ClientFilters }) {
+  const active: ActiveFilter[] = [];
+  if (filters.q) active.push({ key: "q", label: "Texto", value: `«${filters.q}»`, param: filters.q });
+  if (filters.status !== "active") {
+    const label = STATUS_OPTIONS.find((option) => option.value === filters.status)?.label ?? filters.status;
+    active.push({ key: "status", label: "Estado", value: label, param: filters.status });
+  }
+
   return (
-    <form
-      method="get"
-      action="/clients"
-      role="search"
-      aria-label="Buscar clientes"
-      className="flex flex-wrap items-end gap-3"
-    >
-      <div className="flex min-w-56 flex-1 flex-col gap-2">
-        <Label htmlFor="clients-q">Buscar</Label>
-        <Input
-          id="clients-q"
-          name="q"
-          type="search"
-          defaultValue={filters.q}
-          placeholder="Nombre, CIF/NIF o email"
-          maxLength={100}
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="clients-status">Estado</Label>
-        <select
-          id="clients-status"
-          name="status"
-          defaultValue={filters.status}
-          className="h-9 rounded-sm border border-input bg-panel px-2.5 text-sm text-text-strong transition-[border-color,box-shadow] outline-none hover:border-struct focus-visible:border-struct focus-visible:ring-3 focus-visible:ring-accent/55"
-        >
+    <FilterBar action="/clients" label="Buscar clientes" submitLabel="Buscar" active={active} className="flex-1">
+      <FilterField id="clients-q" label="Buscar" className="min-w-56 flex-1">
+        <FilterSearch id="clients-q" defaultValue={filters.q} placeholder="Nombre, CIF/NIF o email" />
+      </FilterField>
+      <FilterField id="clients-status" label="Estado">
+        <FilterSelect id="clients-status" name="status" defaultValue={filters.status}>
           {STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
-      </div>
-      <Button type="submit" variant="outline">
-        <Search aria-hidden="true" />
-        Buscar
-      </Button>
-    </form>
+        </FilterSelect>
+      </FilterField>
+    </FilterBar>
   );
 }

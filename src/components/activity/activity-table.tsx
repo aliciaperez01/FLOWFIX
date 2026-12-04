@@ -12,6 +12,7 @@ import type { ActivityAction, ActivityEntityType } from "@/lib/activity/filters"
 import type { ActivityRow } from "@/lib/activity/queries";
 import { ACTION_LABEL, ENTITY_TYPE_LABEL } from "@/lib/activity/summary";
 import { formatScheduled } from "@/lib/work-orders/dates";
+import { TruncatedText } from "@/components/flow/truncated-text";
 
 const EMPTY = <span className="text-muted-foreground">—</span>;
 
@@ -47,19 +48,21 @@ export function ActivityTable({ rows }: { rows: ActivityRow[] }) {
                 <TableCell className="whitespace-nowrap tabular-nums">
                   <time dateTime={row.created_at}>{formatScheduled(row.created_at)}</time>
                 </TableCell>
-                <TableCell className="font-medium text-text-strong">{row.actor_name}</TableCell>
+                <TableCell className="font-medium text-text-strong">
+                  <TruncatedText text={row.actor_name} className="max-w-48" />
+                </TableCell>
                 <TableCell>{ACTION_LABEL[row.action as ActivityAction] ?? row.action}</TableCell>
                 <TableCell>{ENTITY_TYPE_LABEL[row.entity_type as ActivityEntityType] ?? row.entity_type}</TableCell>
                 <TableCell>
                   {row.entity_href ? (
                     <Link
                       href={row.entity_href}
-                      className="rounded-sm text-text-strong underline-offset-2 hover:text-struct hover:underline"
+                      className="inline-block max-w-64 rounded-sm align-bottom text-text-strong underline-offset-2 hover:text-struct hover:underline"
                     >
-                      {row.entity_label ?? "Ver orden"}
+                      <TruncatedText text={row.entity_label ?? "Ver orden"} />
                     </Link>
                   ) : (
-                    (row.entity_label ?? EMPTY)
+                    row.entity_label ? <TruncatedText text={row.entity_label} className="max-w-64" /> : EMPTY
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{row.summary ?? EMPTY}</TableCell>
