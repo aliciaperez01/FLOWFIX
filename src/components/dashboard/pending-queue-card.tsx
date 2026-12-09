@@ -4,7 +4,7 @@ import { BentoCard, BentoStat } from "@/components/flow/bento";
 import { PriorityChip } from "@/components/flow/priority";
 import { WorkOrderAssignDialog } from "@/components/work-orders/work-order-assign-dialog";
 import type { PendingQueue } from "@/lib/dashboard/queries";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import type { WorkOrderOption } from "@/lib/work-orders/queries";
 import { cn } from "@/lib/utils";
 import { TruncatedText } from "@/components/flow/truncated-text";
@@ -54,7 +54,7 @@ export function PendingQueueCard({
                 className="col-start-1 row-start-2 min-[561px]:row-span-2 min-[561px]:row-start-1"
               />
               <p className="col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums">
-                {formatScheduled(order.scheduled_start) ?? "Sin fecha"}
+                {formatDateTime(order.scheduled_start) ?? "Sin fecha"}
               </p>
               <div className="col-start-3 row-start-2 justify-self-end min-[561px]:row-span-2 min-[561px]:row-start-1">
                 <WorkOrderAssignDialog

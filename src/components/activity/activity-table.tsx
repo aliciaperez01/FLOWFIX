@@ -11,7 +11,7 @@ import {
 import type { ActivityAction, ActivityEntityType } from "@/lib/activity/filters";
 import type { ActivityRow } from "@/lib/activity/queries";
 import { ACTION_LABEL, ENTITY_TYPE_LABEL } from "@/lib/activity/summary";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import { TruncatedText } from "@/components/flow/truncated-text";
 
 const EMPTY = <span className="text-muted-foreground">—</span>;
@@ -46,7 +46,7 @@ export function ActivityTable({ rows }: { rows: ActivityRow[] }) {
             rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="whitespace-nowrap tabular-nums">
-                  <time dateTime={row.created_at}>{formatScheduled(row.created_at)}</time>
+                  <time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time>
                 </TableCell>
                 <TableCell className="font-medium text-text-strong">
                   <TruncatedText text={row.actor_name} className="max-w-48" />

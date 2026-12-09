@@ -6,18 +6,6 @@
  */
 export const APP_TIME_ZONE = "Europe/Madrid";
 
-const tableFormat = new Intl.DateTimeFormat("es-ES", {
-  timeZone: APP_TIME_ZONE,
-  dateStyle: "short",
-  timeStyle: "short",
-});
-
-export function formatScheduled(iso: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : tableFormat.format(date);
-}
-
 /* Hora de pared de `timeZone` en ese instante, en sus partes. */
 function zonedParts(utcMs: number, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -98,6 +86,23 @@ export function isoToZonedLocalInput(iso: string | null | undefined, timeZone = 
   if (Number.isNaN(ms)) return "";
   const p = zonedParts(ms, timeZone);
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/*
+ * Formato único de las fechas mostradas (no de los <input> nativos):
+ * `dd/mm/aaaa HH:mm` o `dd/mm/aaaa`, en la zona de la aplicación.
+ * null si no hay fecha válida. En la interfaz van con `tabular-nums`.
+ */
+export function formatDateTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms)) return null;
+  const p = zonedParts(ms, APP_TIME_ZONE);
+  return `${pad(p.day)}/${pad(p.month)}/${p.year} ${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+export function formatDate(iso: string | null | undefined): string | null {
+  return formatDateTime(iso)?.slice(0, 10) ?? null;
 }
 
 /* ------------------------------------------------------------------ */

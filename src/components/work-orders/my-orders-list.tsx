@@ -4,7 +4,7 @@ import { CalendarClock, ChevronRight, MapPin } from "lucide-react";
 import { PriorityDot } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
 import { cn } from "@/lib/utils";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import type { MyWorkOrderRow } from "@/lib/work-orders/queries";
 import { TruncatedText } from "@/components/flow/truncated-text";
 
@@ -28,7 +28,7 @@ export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[
   return (
     <ul className="flex flex-col gap-3" aria-label="Mis órdenes">
       {orders.map((order) => {
-        const scheduled = formatScheduled(order.scheduled_start);
+        const scheduled = formatDateTime(order.scheduled_start);
         return (
           <li key={order.id}>
             <Link

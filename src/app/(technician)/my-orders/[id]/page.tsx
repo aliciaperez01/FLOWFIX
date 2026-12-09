@@ -11,7 +11,7 @@ import { WorkOrderCompleteForm } from "@/components/work-orders/work-order-compl
 import { WorkOrderHistory } from "@/components/work-orders/work-order-history";
 import { WorkOrderStartDialog } from "@/components/work-orders/work-order-start-dialog";
 import { requireRole } from "@/lib/auth/session";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import { getMyWorkOrder, listMyWorkOrderHistory } from "@/lib/work-orders/queries";
 
 type Props = { params: Promise<{ id: string }> };
@@ -52,7 +52,7 @@ export default async function MyOrderDetailPage({ params }: Props) {
   const history = await listMyWorkOrderHistory(order.id);
   if (!history) notFound();
 
-  const date = (iso: string | null) => formatScheduled(iso) ?? EMPTY;
+  const date = (iso: string | null) => formatDateTime(iso) ?? EMPTY;
 
   return (
     <div className="flex flex-col gap-6">

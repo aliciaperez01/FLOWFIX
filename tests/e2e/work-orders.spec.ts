@@ -103,8 +103,9 @@ test.describe("admin", () => {
       await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
       await expect(row(page, title)).toContainText("Asignada");
       await expect(row(page, title)).toContainText("Teresa Técnica");
-      await expect(row(page, title)).toContainText("1/4/30, 9:00");
-      await expect(row(page, title)).toContainText("1/4/30, 11:00");
+      // Issue #37 · criterio 1: formato dd/mm/aaaa HH:mm.
+      await expect(row(page, title)).toContainText("01/04/2030 09:00");
+      await expect(row(page, title)).toContainText("01/04/2030 11:00");
       // Al editar, el campo vuelve con la hora de pared de Madrid, no la del navegador.
       await row(page, title).getByRole("button", { name: /Editar/ }).click();
       const edit = page.getByRole("dialog", { name: /Editar orden/ });
