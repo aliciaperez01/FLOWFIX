@@ -195,6 +195,12 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, prim
   expect(await page.evaluate(() => document.documentElement.scrollWidth), "la página no desborda a 390 px").toBeLessThanOrEqual(390);
   const head = row.getByRole("rowheader");
   const x0 = (await head.boundingBox())!.x;
+  // Issue #37 · criterio 4: primera columna estrecha y al menos un día entero visible a 390 px.
+  const regionBox = (await region.boundingBox())!;
+  const headBox = (await head.boundingBox())!;
+  expect(headBox.width, "primera columna a 390 px").toBeLessThanOrEqual(100);
+  const firstDay = (await region.getByRole("columnheader", { name: new RegExp(formatDayLong(monday)) }).boundingBox())!;
+  expect(firstDay.x + firstDay.width, "el lunes cabe entero en la región").toBeLessThanOrEqual(regionBox.x + regionBox.width);
   // Teclado: la región está en el orden de tabulación y se desplaza con las flechas.
   await expect(region).toHaveAttribute("tabindex", "0");
   await region.focus();
