@@ -75,10 +75,12 @@ export function WeekBoard({
               <ChevronLeft aria-hidden="true" />
             </Link>
           </Button>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">Planificación</p>
-            <h2 id={titleId} className="text-lg font-semibold text-text-strong">
-              {formatWeekRange(monday)}
+            {/* En móvil cabe en una línea: «Semana del» queda solo para el lector de pantalla. */}
+            <h2 id={titleId} className="text-base font-semibold whitespace-nowrap text-text-strong min-[561px]:text-lg">
+              <span className="max-[560px]:sr-only">Semana del </span>
+              {formatWeekRange(monday).replace(/^Semana del /, "")}
             </h2>
           </div>
           <Button asChild variant="neo" size="icon-sm">
