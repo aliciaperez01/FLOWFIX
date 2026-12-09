@@ -89,9 +89,18 @@ test("F-ACT-1: lista paginada con filtros, accesible y sin datos sensibles", asy
   await expect(body).toHaveCount(2);
   await expect(body.last()).toContainText("Cliente e2e 0");
 
-  // Fuera de rango: tabla vacía con su mensaje, sin página de error.
-  await page.goto(`/activity?actor=${actor}&page=999`);
+  // Issue #37 · criterio 6: fuera de rango → última página válida con el total real.
+  await page.goto(`/activity?type=client&actor=${actor}&page=999`);
+  await expect(page.getByText("52 registros")).toBeVisible();
+  await expect(page.getByText(/^\s*0 registros/)).toHaveCount(0);
+  await expect(pager).toContainText("Página 2 de 2");
+  await expect(body).toHaveCount(2);
+  await expect(body.last()).toContainText("Cliente e2e 0");
+  // Sin resultados → página 1.
+  await page.goto(`/activity?type=client&actor=${actor}&from=2099-01-01&page=999`);
   await expect(page.getByText("No hay actividad que coincida con los filtros.")).toBeVisible();
+  await expect(page.getByText(/^\s*0 registros/)).toBeVisible();
+  await expect(pager).toHaveCount(0); // página 1 de 1: sin paginación
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -99,6 +108,16 @@ test("F-ACT-1: lista paginada con filtros, accesible y sin datos sensibles", asy
   await waitForHydration(page);
   expect(await bodyBg(page)).toBe(BG_RGB.dark);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Issue #37 · criterio 2: el fondo del menú lateral cubre toda la altura de la página (no solo la ventana).
+  const side = await page.getByRole("complementary", { name: "Menú lateral" }).evaluate((el) => ({
+    h: el.getBoundingClientRect().height,
+    doc: document.documentElement.scrollHeight,
+    vh: window.innerHeight,
+    bg: getComputedStyle(el).backgroundColor,
+  }));
+  expect(side.doc, "la página es más alta que la ventana").toBeGreaterThan(side.vh);
+  expect(side.h).toBeGreaterThanOrEqual(side.doc - 1);
+  expect(side.bg).not.toBe("rgba(0, 0, 0, 0)");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/actividad-390-oscuro.png` });
 });
 
