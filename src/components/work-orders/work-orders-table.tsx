@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 import { WorkOrderAssignDialog } from "./work-order-assign-dialog";
 import { WorkOrderCancelDialog } from "./work-order-cancel-dialog";
@@ -27,7 +27,7 @@ const URGENT_ROW =
   "[&>td]:border-y-2 [&>td]:border-p-urgent [&>td]:bg-[color-mix(in_srgb,var(--p-urgent)_10%,var(--panel))] hover:[&>td]:bg-[color-mix(in_srgb,var(--p-urgent)_16%,var(--panel))] [&>td:first-child]:border-l-2 [&>td:last-child]:border-r-2";
 
 function Scheduled({ iso }: { iso: string | null }) {
-  const text = formatScheduled(iso);
+  const text = formatDateTime(iso);
   return text && iso ? <time dateTime={iso}>{text}</time> : EMPTY;
 }
 

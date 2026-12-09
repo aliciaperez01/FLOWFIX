@@ -159,6 +159,17 @@ test("Móvil: la semana actual empieza por hoy, los días pasados van plegados a
   const region = page.getByRole("region", { name: new RegExp(formatWeekRange(startOfWeekKey(today)), "i") });
   const days = region.locator(":scope > ol > li");
   await expect(days.first()).toHaveAccessibleName(new RegExp(`^${formatDayLong(today)} \\(hoy\\):`));
+
+  // Issue #37 · criterio 5: título de la Semana en una línea a 390 px, con el mismo nombre accesible.
+  const weekTitle = page.getByRole("heading", { level: 2, name: formatWeekRange(startOfWeekKey(today)), exact: true });
+  await expect(weekTitle).toBeVisible();
+  const lines = await weekTitle.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { lines: el.getBoundingClientRect().height / parseFloat(s.lineHeight), overflow: el.scrollWidth - el.clientWidth };
+  });
+  expect(lines.lines, "una sola línea").toBeLessThan(1.5);
+  expect(lines.overflow, "el texto no se sale del título").toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), "sin desbordar").toBeLessThanOrEqual(390);
   const todayItem = days.first();
   const visibleLinks = todayItem.locator(":scope > ul a");
   await expect(visibleLinks).toHaveCount(3);

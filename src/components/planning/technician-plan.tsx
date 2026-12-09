@@ -64,7 +64,7 @@ export function TechnicianPlanView({
           </caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(STICKY, "w-32 min-[561px]:w-40")}>
+              <th scope="col" className={cn(STICKY, "w-20 min-[561px]:w-40")}>
                 <span className="sr-only">Técnico</span>
               </th>
               {plan.days.map((day) => (
@@ -73,12 +73,12 @@ export function TechnicianPlanView({
                   scope="col"
                   data-today={day.isToday || undefined}
                   className={cn(
-                    "min-w-40 rounded-md px-2.5 py-1.5 align-bottom",
+                    "min-w-36 rounded-md px-2.5 py-1.5 align-bottom min-[561px]:min-w-40",
                     day.isToday && "outline-2 -outline-offset-2 outline-accent",
                   )}
                 >
                   <span className="sr-only">{formatDayLong(day.date)}{day.isToday ? " (hoy)" : ""}</span>
-                  <span aria-hidden="true" className="flex items-baseline justify-between gap-2">
+                  <span aria-hidden="true" className="flex flex-wrap items-baseline justify-between gap-x-2 max-[560px]:w-31">
                     <span className="text-[0.8125rem] font-bold text-text-strong">{formatDayShort(day.date)}</span>
                     <span className="text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
                       {day.isToday ? (
@@ -94,7 +94,7 @@ export function TechnicianPlanView({
           <tbody>
             {plan.rows.map(({ row, cells }) => (
               <tr key={row.id ?? "unassigned"}>
-                <th scope="row" className={cn(STICKY, "max-w-40 pr-2 align-top")}>
+                <th scope="row" className={cn(STICKY, "max-w-20 pr-2 align-top min-[561px]:max-w-40")}>
                   <TruncatedText
                     text={row.name}
                     className={cn("mt-1.5 text-[0.8125rem] font-bold", row.id === null ? "text-err-fg" : "text-text-strong")}
@@ -136,8 +136,9 @@ function CellView({ cell, max }: { cell: TechnicianCell; max: number }) {
   ].sort((a, b) => a.start - b.start);
 
   return (
-    <td className="min-w-40 rounded-md p-2 align-top neo-inset">
-      <div className="flex flex-col gap-1.5">
+    <td className="min-w-36 rounded-md p-2 align-top neo-inset min-[561px]:min-w-40">
+      {/* En móvil el día tiene ancho fijo (las tarjetas recortan con «…») para que quepa al menos uno entero junto a los técnicos. */}
+      <div className="flex flex-col gap-1.5 max-[560px]:w-32">
         <span className="flex items-center gap-2 px-0.5 text-[0.6875rem] text-muted-foreground tabular-nums">
           {countLabel(cell.orders.length)}
           <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-line">

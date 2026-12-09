@@ -74,6 +74,24 @@ async function resolveLabels(
   return { labels, technicianNames };
 }
 
+/* Total de registros con los filtros (sin filas), para acotar una página fuera de rango. */
+async function countActivity(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  filters: ActivityFilters,
+): Promise<number> {
+  let query = supabase.from("activity_logs").select("id", { count: "exact", head: true });
+  if (filters.type !== "all") query = query.eq("entity_type", filters.type);
+  if (filters.actor !== "all") query = query.eq("actor_id", filters.actor);
+  if (filters.from) query = query.gte("created_at", zonedMidnightToIso(filters.from));
+  if (filters.to) query = query.lt("created_at", zonedMidnightToIso(filters.to, 1));
+  const { error, count } = await query;
+  if (error) {
+    logServerError("activity.count", error);
+    throw new Error(LOAD_ERROR);
+  }
+  return count ?? 0;
+}
+
 /*
  * Registro de actividad (F-ACT-1), de más reciente a más antiguo, paginado
  * (50) y filtrado en la BD. Guard aquí además de en la página (RN-05); la RLS
@@ -84,24 +102,34 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
   await requireRole("admin");
   const supabase = await createClient();
 
-  const from = (filters.page - 1) * ACTIVITY_PAGE_SIZE;
-  let query = supabase
-    .from("activity_logs")
-    .select("id, created_at, action, entity_type, entity_id, details, actor:profiles(full_name)", {
-      count: "exact",
-    })
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(from, from + ACTIVITY_PAGE_SIZE - 1);
+  const pageQuery = (page: number) => {
+    const from = (page - 1) * ACTIVITY_PAGE_SIZE;
+    let query = supabase
+      .from("activity_logs")
+      .select("id, created_at, action, entity_type, entity_id, details, actor:profiles(full_name)", {
+        count: "exact",
+      })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + ACTIVITY_PAGE_SIZE - 1);
 
-  if (filters.type !== "all") query = query.eq("entity_type", filters.type);
-  if (filters.actor !== "all") query = query.eq("actor_id", filters.actor);
-  if (filters.from) query = query.gte("created_at", zonedMidnightToIso(filters.from));
-  if (filters.to) query = query.lt("created_at", zonedMidnightToIso(filters.to, 1));
+    if (filters.type !== "all") query = query.eq("entity_type", filters.type);
+    if (filters.actor !== "all") query = query.eq("actor_id", filters.actor);
+    if (filters.from) query = query.gte("created_at", zonedMidnightToIso(filters.from));
+    if (filters.to) query = query.lt("created_at", zonedMidnightToIso(filters.to, 1));
+    return query;
+  };
 
-  const { data, error, count } = await query;
-  // Página más allá del final (p. ej. ?page=999): PostgREST responde 416 (PGRST103). No es un error
-  // de carga: lista vacía y la página muestra cómo volver.
+  let page = filters.page;
+  let { data, error, count } = await pageQuery(page);
+  // Página más allá del final (p. ej. ?page=999): PostgREST responde 416 (PGRST103) sin total.
+  // Se acota a la última página válida (o a la 1 si no hay resultados) y se vuelve a pedir,
+  // para mostrar el total real.
+  if (error?.code === "PGRST103" && page > 1) {
+    const total = await countActivity(supabase, filters);
+    page = Math.max(1, Math.ceil(total / ACTIVITY_PAGE_SIZE));
+    ({ data, error, count } = await pageQuery(page));
+  }
   if (error && error.code !== "PGRST103") {
     logServerError("activity.list", error);
     throw new Error(LOAD_ERROR);
@@ -132,7 +160,7 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
   return {
     rows,
     total,
-    page: filters.page,
+    page,
     pageCount: Math.max(1, Math.ceil(total / ACTIVITY_PAGE_SIZE)),
   };
 }

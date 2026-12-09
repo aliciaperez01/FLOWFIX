@@ -239,8 +239,11 @@ describe("Issue #35 · CA-4/CA-5 listActivity", () => {
 
     const p2 = await list({ page: "2" });
     expect(p2.rows.map((r) => r.entity_label)).toEqual(["Bulk 3", "Bulk 2", "Bulk 1", "Bulk 0"]);
+    // Issue #37 · criterio 6: fuera de rango → última página válida con el total real; sin resultados → página 1.
     const out = await list({ page: "999" });
-    expect(out).toMatchObject({ rows: [], page: 999 });
+    expect(out).toMatchObject({ page: 2, pageCount: 2, total: 54 });
+    expect(out.rows.map((r) => r.entity_label)).toEqual(["Bulk 3", "Bulk 2", "Bulk 1", "Bulk 0"]);
+    expect(await list({ type: "technician", page: "999" })).toMatchObject({ rows: [], page: 1, pageCount: 1, total: 0 });
 
     expect((await list({ type: "profile" })).rows.map((r) => r.entity_label)).toEqual(["Perfil borde"]);
     expect((await list({ type: "technician" })).rows).toEqual([]);

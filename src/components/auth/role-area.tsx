@@ -14,7 +14,13 @@ async function Guarded({ role, children }: { role: Role; children: ReactNode }) 
   await requireRole(role);
   return (
     <AppShell role={role} footer={<SignOutButton />}>
-      {children}
+      {/*
+       * Límite propio para la página: si falla al renderizar en servidor (p. ej.
+       * notFound() con la respuesta ya en streaming), React la vuelve a pintar en
+       * cliente solo a ella, dentro del único <main id="contenido">, y no deja
+       * oculta una segunda copia del menú con su propio <main>.
+       */}
+      <Suspense fallback={<p className="sr-only">Cargando…</p>}>{children}</Suspense>
     </AppShell>
   );
 }

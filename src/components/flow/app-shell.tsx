@@ -123,8 +123,10 @@ export function AppShell({
           id={sideId}
           aria-label="Menú lateral"
           data-state={state}
-          className="flow-side sticky top-0 flex h-screen flex-col gap-5 bg-nav-bg px-3 py-5 text-nav-fg"
+          className="flow-side bg-nav-bg text-nav-fg"
         >
+          {/* El fondo (aside) se estira con toda la página; el contenido queda fijo a la altura visible. */}
+          <div className="sticky top-0 flex h-dvh flex-col gap-5 overflow-y-auto px-3 py-5">
           <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
             <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] whitespace-nowrap">
               <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
@@ -179,6 +181,7 @@ export function AppShell({
           </div>
 
           {footer ? <div className="mt-auto">{footer}</div> : null}
+          </div>
         </aside>
 
         <main

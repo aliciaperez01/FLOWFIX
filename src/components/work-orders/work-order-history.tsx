@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { StatusBadge } from "@/components/flow/status-badge";
-import { formatScheduled } from "@/lib/work-orders/dates";
+import { formatDateTime } from "@/lib/work-orders/dates";
 import type { WorkOrderHistoryEntry } from "@/types/work-order";
 
 function Change({ from, to }: { from: ReactNode; to: ReactNode }) {
@@ -41,7 +41,7 @@ export function WorkOrderHistory({ entries }: { entries: WorkOrderHistoryEntry[]
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <p className="text-xs text-muted-foreground tabular-nums">
-                <time dateTime={entry.created_at}>{formatScheduled(entry.created_at)}</time>
+                <time dateTime={entry.created_at}>{formatDateTime(entry.created_at)}</time>
                 {" · "}
                 <span>
                   por <span className="font-medium text-text-strong">{entry.author}</span>
