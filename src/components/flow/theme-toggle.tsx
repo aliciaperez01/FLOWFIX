@@ -87,7 +87,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     >
       <span
         aria-hidden="true"
-        className="absolute top-1 left-1 h-7 w-8.5 rounded-full bg-surface neo-soft transition-transform dark:translate-x-8.5"
+        className="absolute top-1 left-1 h-7 w-8.5 rounded-full bg-surface neo-soft transition-transform motion-reduce:transition-none dark:translate-x-8.5"
       />
       <Sun
         aria-hidden="true"
@@ -104,7 +104,8 @@ export function ThemeToggle({ className }: { className?: string }) {
 /*
  * Interruptor del menú lateral, con el mismo aspecto que los enlaces: icono
  * del tema actual (luna en oscuro, sol en claro; lo decide el CSS para no
- * parpadear), texto «Modo oscuro» y un mini interruptor. Plegado, solo queda
+ * parpadear), texto «Modo oscuro» y un mini interruptor neo (pista hundida y
+ * mando elevado con las sombras del menú, `flow-side-neo`, #51). Plegado, solo queda
  * el icono; el nombre accesible y el title se mantienen.
  */
 export function ThemeNavToggle() {
@@ -125,9 +126,9 @@ export function ThemeNavToggle() {
       <span className="flow-side-label flex-1 text-left">Modo oscuro</span>
       <span
         aria-hidden="true"
-        className="flow-side-extra relative h-4.5 w-8 shrink-0 rounded-full bg-nav-control transition-colors dark:bg-nav-control-hover"
+        className="flow-side-extra flow-side-neo relative h-5 w-9 shrink-0 rounded-full bg-nav-bg neo-inset"
       >
-        <span className="absolute top-0.75 left-0.75 size-3 rounded-full bg-nav-fg transition-transform dark:translate-x-3.5" />
+        <span className="absolute top-0.75 left-0.75 size-3.5 rounded-full bg-nav-fg neo-soft transition-transform duration-200 ease-out motion-reduce:transition-none dark:translate-x-4" />
       </span>
     </button>
   );
