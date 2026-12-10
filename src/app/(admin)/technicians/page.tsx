@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
 import { TechniciansFilters } from "@/components/technicians/technicians-filters";
-import { TechniciansTable } from "@/components/technicians/technicians-table";
+import { ListPagination } from "@/components/flow/list-pagination";
+import { TechniciansList } from "@/components/technicians/technicians-list";
 import { requireRole } from "@/lib/auth/session";
+import { listHref, paginate, parsePage } from "@/lib/pagination";
 import { listTechnicians } from "@/lib/technicians/queries";
 import { parseTechnicianFilters } from "@/lib/validation/technicians";
 
@@ -19,7 +21,7 @@ export const instant = false;
 /*
  * Gestión de técnicos (F-TEC-1 sin alta, F-TEC-2). Guard en la página (además
  * del layout) para que ningún dato llegue en el RSC payload a otro rol;
- * `listTechnicians` vuelve a comprobarlo antes de leer.
+ * `listTechnicians` vuelve a comprobarlo antes de leer. Lista compacta paginada (#48, ?page=).
  */
 export default async function TechniciansPage({
   searchParams,
@@ -27,11 +29,14 @@ export default async function TechniciansPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireRole("admin");
-  const filters = parseTechnicianFilters(await searchParams);
+  const params = await searchParams;
+  const filters = parseTechnicianFilters(params);
   const technicians = await listTechnicians(filters);
+  const list = paginate(technicians, parsePage(params.page));
+  const query = { q: filters.q, status: filters.status === "active" ? "" : filters.status };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold text-text-strong">Técnicos</h1>
         <p className="text-sm text-muted-foreground">
@@ -40,7 +45,14 @@ export default async function TechniciansPage({
       </header>
       <ActionAnnouncer>
         <TechniciansFilters filters={filters} />
-        <TechniciansTable technicians={technicians} />
+        <TechniciansList technicians={list.items} />
+        <ListPagination
+          label="Paginación de técnicos"
+          page={list.page}
+          pageCount={list.pageCount}
+          prevHref={listHref("/technicians", query, list.page - 1)}
+          nextHref={listHref("/technicians", query, list.page + 1)}
+        />
       </ActionAnnouncer>
     </div>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ActivityFilters } from "@/components/activity/activity-filters";
 import { ActivityPagination } from "@/components/activity/activity-pagination";
-import { ActivityTable } from "@/components/activity/activity-table";
+import { ActivityList } from "@/components/activity/activity-list";
 import { parseActivityFilters } from "@/lib/activity/filters";
 import { listActivity, listActivityActors } from "@/lib/activity/queries";
 import { requireRole } from "@/lib/auth/session";
@@ -19,7 +19,7 @@ export const instant = false;
 /*
  * Registro de actividad (F-ACT-1), solo admin. Guard en la página (además del
  * layout) para que ningún dato llegue en el RSC payload a otro rol; las
- * consultas vuelven a comprobarlo antes de leer.
+ * consultas vuelven a comprobarlo antes de leer. Lista compacta (#48), 10 por página.
  */
 export default async function ActivityPage({
   searchParams,
@@ -31,7 +31,7 @@ export default async function ActivityPage({
   const [activity, actors] = await Promise.all([listActivity(filters), listActivityActors()]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold text-text-strong">Actividad</h1>
         <p className="text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export default async function ActivityPage({
         </p>
       </header>
       <ActivityFilters filters={filters} actors={actors} />
-      <ActivityTable rows={activity.rows} />
+      <ActivityList rows={activity.rows} />
       <ActivityPagination filters={filters} page={activity.page} pageCount={activity.pageCount} />
     </div>
   );

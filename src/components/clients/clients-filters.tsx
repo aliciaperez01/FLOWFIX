@@ -21,7 +21,7 @@ export function ClientsFilters({ filters }: { filters: ClientFilters }) {
   }
 
   return (
-    <FilterBar action="/clients" label="Buscar clientes" submitLabel="Buscar" active={active} className="flex-1">
+    <FilterBar action="/clients" label="Buscar clientes" submitLabel="Buscar" active={active} className="flex-1" fieldsClassName="md:flex-nowrap" collapsible>
       <FilterField id="clients-q" label="Buscar" className="min-w-56 flex-1">
         <FilterSearch id="clients-q" defaultValue={filters.q} placeholder="Nombre, CIF/NIF o email" />
       </FilterField>
