@@ -30,7 +30,7 @@ export function PendingQueueCard({
   const labelId = "pending-queue-label";
 
   return (
-    <BentoCard span={2} aria-labelledby={labelId}>
+    <BentoCard aria-labelledby={labelId}>
       <CalendarDialogProvider days={[]}>
       <BentoStat label="Pendientes de asignar" labelId={labelId} value={pending.total} />
       {pending.next.length === 0 ? (
@@ -41,7 +41,7 @@ export function PendingQueueCard({
             <li
               key={order.id}
               className={cn(
-                /* ≤ 560px: título a todo el ancho y debajo chip · fecha · Asignar.
+                /* ≤ 560px: título a todo el ancho; debajo chip · Asignar y, en su línea, la fecha (#51: sin montarse).
                    ≥ 561px: chip | título y fecha | Asignar. */
                 "group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-sm py-2 pr-2 pl-3 neo-inset outline-2 -outline-offset-2 transition-[transform,box-shadow,outline-color] duration-200 ease-out hover:-translate-y-0.5 hover:neo-soft focus-within:-translate-y-0.5 focus-within:neo-soft",
                 order.priority === "urgent"
@@ -56,7 +56,7 @@ export function PendingQueueCard({
                 priority={order.priority}
                 className="col-start-1 row-start-2 min-[561px]:row-span-2 min-[561px]:row-start-1"
               />
-              <p className="col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums">
+              <p className="col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums max-[560px]:col-span-3 max-[560px]:col-start-1 max-[560px]:row-start-3">
                 {formatDateTime(order.scheduled_start) ?? "Sin fecha"}
               </p>
               <div className="relative z-10 col-start-3 row-start-2 justify-self-end min-[561px]:row-span-2 min-[561px]:row-start-1">

@@ -263,24 +263,8 @@ export function zonedTodayKey(timeZone = APP_TIME_ZONE): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Mes (panel, #41)                                                    */
+/* Mes (gráfico del panel)                                             */
 /* ------------------------------------------------------------------ */
-
-const MONTH_KEY = /^(\d{4})-(\d{2})$/;
-
-/*
- * Parámetro `?month=YYYY-MM` → ese mes. Si falta o no es válido (años
- * 2000–2100), el mes de `today`.
- */
-export function parseMonthParam(value: string | string[] | undefined, today: string): string {
-  const raw = Array.isArray(value) ? value[0] : value;
-  const match = raw ? MONTH_KEY.exec(raw) : null;
-  if (match) {
-    const [year, month] = match.slice(1).map(Number);
-    if (year >= 2000 && year <= 2100 && month >= 1 && month <= 12) return raw as string;
-  }
-  return today.slice(0, 7);
-}
 
 /* `YYYY-MM` de un día `YYYY-MM-DD`. */
 export function monthOfKey(date: string): string {
@@ -294,35 +278,11 @@ export function addMonthsToKey(month: string, offset: number): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/* Días `YYYY-MM-DD` del mes `YYYY-MM`. */
-export function monthDayKeys(month: string): string[] {
-  const [year, m] = month.split("-").map(Number);
-  const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-  return Array.from({ length: count }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
-}
-
 const monthFormat = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
 
 /* «Diciembre de 2026». */
 export function formatMonth(month: string): string {
   return capitalize(monthFormat.format(keyToNoon(`${month}-01`)));
-}
-
-/* Reparte `items` por día del mes (zona de la aplicación), conservando su orden. */
-export function groupByMonthDay<T>(
-  month: string,
-  today: string,
-  items: readonly T[],
-  getIso: (item: T) => string | null,
-): WeekColumn<T>[] {
-  const columns = monthDayKeys(month).map((date) => ({ date, isToday: date === today, items: [] as T[] }));
-  const byDate = new Map(columns.map((column) => [column.date, column]));
-  for (const item of items) {
-    const iso = getIso(item);
-    const key = iso ? zonedDateKey(iso) : null;
-    if (key) byDate.get(key)?.items.push(item);
-  }
-  return columns;
 }
 
 /* «7 dic» (ejes de gráficos, #41). */
