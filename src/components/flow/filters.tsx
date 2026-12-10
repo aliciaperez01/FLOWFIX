@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 
+import { FiltersDisclosure } from "@/components/flow/filters-disclosure";
 import { TruncatedText } from "@/components/flow/truncated-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,7 @@ export function FilterBar({
   fieldsClassName,
   submitClassName,
   className,
+  collapsible = false,
   children,
 }: {
   action: string;
@@ -57,8 +59,21 @@ export function FilterBar({
   fieldsClassName?: string;
   submitClassName?: string;
   className?: string;
+  /* Listas compactas (#48): en móvil los campos se pliegan tras un botón «Filtros». */
+  collapsible?: boolean;
   children: ReactNode;
 }) {
+  const fieldsClass = cn("flex flex-wrap items-end gap-3", fieldsClassName);
+  const fields = (
+    <>
+      {children}
+      <Button type="submit" variant="outline" className={cn("self-end", submitClassName)}>
+        <Search aria-hidden="true" />
+        {submitLabel}
+      </Button>
+    </>
+  );
+
   return (
     <form
       method="get"
@@ -67,13 +82,13 @@ export function FilterBar({
       aria-label={label}
       className={cn("flex min-w-0 flex-col gap-3 rounded-md bg-surface p-3 neo-soft", className)}
     >
-      <div className={cn("flex flex-wrap items-end gap-3", fieldsClassName)}>
-        {children}
-        <Button type="submit" variant="outline" className={cn("self-end", submitClassName)}>
-          <Search aria-hidden="true" />
-          {submitLabel}
-        </Button>
-      </div>
+      {collapsible ? (
+        <FiltersDisclosure activeCount={active.length} className={fieldsClass}>
+          {fields}
+        </FiltersDisclosure>
+      ) : (
+        <div className={fieldsClass}>{fields}</div>
+      )}
       <ActiveFilters action={action} active={active} />
     </form>
   );
