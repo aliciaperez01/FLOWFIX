@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Issue #31 · Panel del admin (ARCHITECTURE §6.4, §4). Consultas reales de
+// Issue #31 · Panel del admin; #51 · Técnicos hoy (ARCHITECTURE §6.4, §4). Consultas reales de
 // `getDashboardData` sobre Supabase local; solo se sustituyen las piezas de Next.
 // Este archivo corre solo, después del resto (vitest.config.ts, groupOrder), porque
 // compara recuentos globales; aun así usa datos propios (semana lejana, técnico propio).
@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { getDashboardData, getDashboardSummary, getMonthBoard, getCompletionChart } = await import("@/lib/dashboard/queries");
+const { getDashboardData, getDashboardSummary, getTechniciansToday, getCompletionChart } = await import("@/lib/dashboard/queries");
 const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
 const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
   "@/lib/work-orders/dates"
@@ -298,29 +298,83 @@ describe("Issue #31 · getDashboardData", () => {
     expect(day.periods[0].scheduled).toBeGreaterThanOrEqual(1); // la del lunes 00:00 Madrid
   });
 
-  it("Mes (#41): todos los días del mes, órdenes no canceladas en su día Madrid (bordes incluidos)", async () => {
-    const month = `2092-0${2 + Math.floor(Math.random() * 7)}`;
-    const [y, m] = month.split("-").map(Number);
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const firstDay = `${month}-01`;
-    const lastDay = `${month}-${String(last).padStart(2, "0")}`;
-    const ids = {
-      first: await order({ scheduled_start: zonedMidnightToIso(firstDay) }), // 00:00 Madrid del día 1
-      last: await order({ scheduled_start: new Date(Date.parse(zonedMidnightToIso(lastDay, 1)) - 60_000).toISOString() }),
-      cancelled: await order({ scheduled_start: zonedMidnightToIso(firstDay, 2) }),
-      nextMonth: await order({ scheduled_start: zonedMidnightToIso(lastDay, 1) }),
-    };
-    await cancel(ids.cancelled);
-    const data = await getMonthBoard(month, zonedTodayKey());
-    expect(data.month).toBe(month);
-    expect(data.days).toHaveLength(last);
-    expect(data.days[0].date).toBe(firstDay);
-    expect(data.days.at(-1)!.date).toBe(lastDay);
-    const all = data.days.flatMap((d) => d.items.map((o) => o.id));
-    expect(data.days[0].items.map((o) => o.id)).toContain(ids.first);
-    expect(data.days.at(-1)!.items.map((o) => o.id)).toContain(ids.last);
-    expect(all).not.toContain(ids.cancelled);
-    expect(all).not.toContain(ids.nextMonth);
+  it("Técnicos hoy (#51): estado En curso / Asignada / Libre y órdenes por solape con el día Madrid", async () => {
+    const day = addDaysToKey(`2094-0${1 + Math.floor(Math.random() * 8)}-1${Math.floor(Math.random() * 9)}`, 0);
+    const at = (hours: number) => new Date(Date.parse(zonedMidnightToIso(day)) + hours * 3_600_000).toISOString();
+    const tag = randomUUID().slice(0, 8);
+    const [a, b, c, d] = await Promise.all([
+      createTechnician(`Dash A ${tag}`),
+      createTechnician(`Dash B ${tag}`),
+      createTechnician(`Dash C ${tag}`),
+      createTechnician(`Dash D ${tag}`),
+    ]);
+    // A: una en curso hoy y otra asignada → «En curso», 2 órdenes.
+    const aRun = await order({ status: "assigned", technician_id: a.id, scheduled_start: at(9), scheduled_end: at(10) });
+    const aNext = await order({ status: "assigned", technician_id: a.id, scheduled_start: at(12), scheduled_end: at(13) });
+    const r = await a.client.from("work_orders").update({ status: "in_progress" }).eq("id", aRun);
+    if (r.error) throw new Error(r.error.message);
+    // D: una de varios días (ayer → mañana) ya iniciada que abarca hoy → «En curso».
+    const dSpan = await order({ status: "assigned", technician_id: d.id, scheduled_start: at(-16), scheduled_end: at(40) });
+    const rd = await d.client.from("work_orders").update({ status: "in_progress" }).eq("id", dSpan);
+    if (rd.error) throw new Error(rd.error.message);
+    // B: una que viene de ayer y acaba hoy (solape), sin iniciar → «Asignada»; fuera: termina justo a las 00:00, cancelada, mañana.
+    const bSpan = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(-14), scheduled_end: at(10) });
+    const bEdge = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(-3), scheduled_end: at(0) });
+    const bCancelled = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(11), scheduled_end: at(12) });
+    await cancel(bCancelled);
+    const bTomorrow = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(24), scheduled_end: at(25) });
+    // C: solo una de otro día → «Libre».
+    await order({ status: "assigned", technician_id: c.id, scheduled_start: at(48), scheduled_end: at(49) });
+
+    const rows = await getTechniciansToday(day);
+    const row = (id: string) => rows.find((t) => t.id === id)!;
+    /* «Asignada»: ni en curso ni libre (la etiqueta visible se comprueba en E2E). */
+    const isAssigned = (state: string) => state !== "in_progress" && state !== "free";
+    expect(row(a.id)).toMatchObject({ name: `Dash A ${tag}`, state: "in_progress" });
+    expect(row(a.id).orders.map((o) => o.id).sort()).toEqual([aRun, aNext].sort());
+    expect(isAssigned(row(b.id).state), "B: Asignada").toBe(true);
+    expect(row(b.id).orders.map((o) => o.id)).toEqual([bSpan]);
+    expect(row(b.id).orders.map((o) => o.id)).not.toContain(bEdge);
+    expect(row(b.id).orders.map((o) => o.id)).not.toContain(bTomorrow);
+    expect(row(d.id)).toMatchObject({ state: "in_progress" });
+    expect(row(d.id).orders.map((o) => o.id)).toEqual([dSpan]);
+    expect(row(c.id)).toMatchObject({ state: "free", orders: [] });
+
+    // Una fila por técnico activo; un técnico desactivado desaparece.
+    const active = await admin.from("technicians").select("id, profile:profiles!inner(is_active)").eq("is_active", true);
+    if (active.error) throw new Error(active.error.message);
+    const activeIds = active.data.filter((t) => (t.profile as unknown as { is_active: boolean }).is_active).map((t) => t.id);
+    expect(rows.map((t) => t.id).sort()).toEqual(activeIds.sort());
+    const off = await admin.rpc("set_technician_active", { p_id: c.id, p_active: false });
+    if (off.error) throw new Error(off.error.message);
+    expect((await getTechniciansToday(day)).map((t) => t.id)).not.toContain(c.id);
+  });
+
+  it("Técnicos hoy (#51): cuadra con el seed para hoy (Madrid)", async () => {
+    const today = zonedTodayKey();
+    const rows = await getTechniciansToday(today);
+    const from = zonedMidnightToIso(today);
+    const to = zonedMidnightToIso(today, 1);
+    // Referencia independiente: órdenes no canceladas con inicio y fin explícitos que se solapan con hoy.
+    const { data, error } = await admin
+      .from("work_orders")
+      .select("id, status, technician_id, scheduled_start, scheduled_end")
+      .neq("status", "cancelled")
+      .not("technician_id", "is", null)
+      .not("scheduled_end", "is", null)
+      .lt("scheduled_start", to)
+      .gt("scheduled_end", from);
+    if (error) throw new Error(error.message);
+    for (const row of rows) {
+      const expected = data.filter((o) => o.technician_id === row.id);
+      const got = row.orders.map((o) => o.id);
+      for (const o of expected) expect(got, `${row.name}: ${o.id}`).toContain(o.id);
+      if (row.orders.some((o) => o.status === "in_progress")) expect(row.state, row.name).toBe("in_progress");
+      else if (row.orders.length === 0) expect(row.state, row.name).toBe("free");
+      else expect(["in_progress", "free"], row.name).not.toContain(row.state);
+    }
+    // El seed trae 6 técnicos (activos salvo bajas lógicas).
+    expect(rows.length).toBeGreaterThanOrEqual(5);
   });
 
   it("Modal (#41): el admin carga el detalle completo con historial; inexistente → not_found", async () => {
@@ -341,7 +395,7 @@ describe("Issue #31 · getDashboardData", () => {
     session.client = await signIn("tecnico1@flow.local");
     try {
       await expect(getDashboardData("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
-      await expect(getMonthBoard("2026-12", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getTechniciansToday("2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getCompletionChart("week", "2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getDashboardSummary("2026-12-03")).rejects.toThrow(/REDIRECT/);
       // Aun siendo una orden suya: el detalle del modal es solo para admin.
