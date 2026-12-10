@@ -46,3 +46,39 @@ export function StatusBadge({
     </span>
   );
 }
+
+/*
+ * Punto de color del estado (tarjetas compactas del calendario, #41), con su
+ * nombre accesible. Pendiente: anillo hueco (como su icono discontinuo).
+ */
+const STATUS_DOT: Record<WorkOrderStatus, string> = {
+  pending: "border-2 border-muted-foreground bg-transparent",
+  assigned: "bg-accent",
+  in_progress: "bg-struct",
+  completed: "bg-ok-fg",
+  cancelled: "bg-line-strong",
+};
+
+export function StatusDot({ status, className }: { status: WorkOrderStatus; className?: string }) {
+  return (
+    <span data-status={status} title={STATUS_LABEL[status]} className={cn("inline-flex shrink-0 items-center", className)}>
+      <span aria-hidden="true" className={cn("block size-2.5 rounded-full", STATUS_DOT[status])} />
+      <span className="sr-only">{STATUS_LABEL[status]}</span>
+    </span>
+  );
+}
+
+/* Leyenda de los puntos de estado del calendario (sin «Cancelada»: no aparece en él). */
+export function StatusLegend({ className }: { className?: string }) {
+  const shown: WorkOrderStatus[] = ["pending", "assigned", "in_progress", "completed"];
+  return (
+    <ul aria-label="Leyenda de estados" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", className)}>
+      {shown.map((status) => (
+        <li key={status} className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className={cn("block size-2.5 rounded-full", STATUS_DOT[status])} />
+          {STATUS_LABEL[status]}
+        </li>
+      ))}
+    </ul>
+  );
+}

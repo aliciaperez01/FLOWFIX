@@ -32,3 +32,22 @@ export function ActionAnnouncer({ children }: { children: ReactNode }) {
     </AnnounceContext>
   );
 }
+
+/*
+ * Reenvía los avisos al ActionAnnouncer superior y además avisa a `onAnnounce`
+ * (el modal del panel, #41, recarga el detalle tras una acción con éxito).
+ */
+export function AnnounceRelay({
+  onAnnounce,
+  children,
+}: {
+  onAnnounce: (message: string) => void;
+  children: ReactNode;
+}) {
+  const announce = useAnnounce();
+  const relay = (message: string) => {
+    announce(message);
+    onAnnounce(message);
+  };
+  return <AnnounceContext value={relay}>{children}</AnnounceContext>;
+}
