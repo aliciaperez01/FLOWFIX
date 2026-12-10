@@ -2,7 +2,18 @@ import { requireRole } from "@/lib/auth/session";
 import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import {
+  addDaysToKey,
+  addMonthsToKey,
+  formatDayLong,
+  formatDayMonth,
+  formatDayShort,
+  formatMonth,
+  formatMonthShort,
+  formatWeekRange,
+  groupByMonthDay,
   groupByWeekDay,
+  monthDayKeys,
+  monthOfKey,
   startOfWeekKey,
   weekDayKeys,
   zonedDateKey,
@@ -13,27 +24,38 @@ import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 
 /*
  * Panel del admin (§6.4). Todas las lecturas van con la sesión y la RLS, y
- * filtradas por rango en la BD: 6 consultas en paralelo por carga.
+ * filtradas por rango en la BD: resumen (6 consultas en paralelo) y calendario.
  */
 
 export type DashboardOrder = Pick<
   WorkOrderRow,
   "id" | "code" | "title" | "priority" | "status" | "client_name" | "technician_name"
-> & { scheduled_start: string | null };
+> & { scheduled_start: string | null; scheduled_end: string | null };
 
 export type WeekBoardData = {
   /* Lunes de la semana mostrada (`YYYY-MM-DD`). */
   monday: string;
   today: string;
-  /* Lunes a viernes siempre; sábado y domingo solo con órdenes. */
+  /* Los 7 días (lunes → domingo). */
+  days: WeekColumn<DashboardOrder>[];
+};
+
+export type MonthBoardData = {
+  /* Mes mostrado (`YYYY-MM`). */
+  month: string;
+  today: string;
+  /* Todos los días del mes, con sus órdenes por hora. */
   days: WeekColumn<DashboardOrder>[];
 };
 
 export type PendingQueue = {
   total: number;
   /* Las 5 siguientes: urgentes primero, luego por fecha (sin fecha al final). */
-  next: DashboardOrder[];
+  next: (DashboardOrder & { description: string | null })[];
 };
+
+/* Órdenes en curso ahora (`in_progress`), por hora de inicio (#41). */
+export type InProgressList = { total: number; orders: DashboardOrder[] };
 
 export type TechnicianLoad = { id: string; name: string; completed: number; total: number };
 
@@ -43,10 +65,13 @@ export type CompletedWeek = {
   days: { date: string; count: number; isToday: boolean }[];
 };
 
+export type DashboardSummary = Omit<DashboardData, "week" | "today" | "completed">;
+
 export type DashboardData = {
   week: WeekBoardData;
   pending: PendingQueue;
   today: TechnicianLoad[];
+  inProgress: InProgressList;
   completed: CompletedWeek;
   /* Técnicos asignables (activos) para el diálogo «Asignar». */
   technicians: WorkOrderOption[];
@@ -54,16 +79,19 @@ export type DashboardData = {
 
 const PENDING_LIMIT = 5;
 const ORDER_COLUMNS =
-  "id, code, title, priority, status, scheduled_start, client:clients!inner(name), technician:technicians(profile:profiles!inner(full_name))";
+  "id, code, title, priority, status, scheduled_start, scheduled_end, client:clients!inner(name), technician:technicians(profile:profiles!inner(full_name))";
 
 type OrderRecord = Omit<DashboardOrder, "client_name" | "technician_name"> & {
   client: { name: string };
   technician: { profile: { full_name: string } } | null;
 };
 
-function toOrder({ client, technician, ...order }: OrderRecord): DashboardOrder {
+function toOrder<T extends OrderRecord>({ client, technician, ...order }: T) {
   return { ...order, client_name: client.name, technician_name: technician?.profile.full_name ?? null };
 }
+
+/* El panel muestra 6 y despliega el resto (#41). */
+const IN_PROGRESS_LIMIT = 100;
 
 function fail(operation: string, error: unknown): never {
   logServerError(operation, error);
@@ -72,78 +100,68 @@ function fail(operation: string, error: unknown): never {
 
 /*
  * Datos del panel. `monday` = semana mostrada en «Semana»; `today` (día en
- * Europe/Madrid) fija «En curso hoy» y «Completadas de la semana» (siempre la
- * semana actual). Guard aquí además de en la página (RN-05).
+ * Europe/Madrid) fija la carga de hoy y las completadas de la semana actual
+ * (compatibilidad: el panel ya no las muestra). Guard aquí además de en la página (RN-05).
  */
 export async function getDashboardData(monday: string, today: string): Promise<DashboardData> {
+  const [summary, week, loads, completed] = await Promise.all([
+    getDashboardSummary(today),
+    getWeekBoard(monday, today),
+    getTodayLoads(today),
+    getCompletedWeek(today),
+  ]);
+  return { ...summary, week, today: loads, completed };
+}
+
+/*
+ * Completadas por día de la semana actual (según `completed_at`). El panel ya
+ * no la muestra (#41: «Programadas · semana»); se conserva en `getDashboardData`.
+ */
+async function getCompletedWeek(today: string): Promise<CompletedWeek> {
   await requireRole("admin");
   const supabase = await createClient();
   const currentMonday = startOfWeekKey(today);
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select("completed_at")
+    .eq("status", "completed")
+    .gte("completed_at", zonedMidnightToIso(currentMonday))
+    .lt("completed_at", zonedMidnightToIso(currentMonday, 7))
+    .limit(5000);
+  if (error) fail("dashboard.completed", error);
 
-  const pendingBase = () =>
-    supabase
-      .from("work_orders")
-      .select(ORDER_COLUMNS, { count: "exact" })
-      .eq("status", "pending")
-      .order("scheduled_start", { ascending: true, nullsFirst: false })
-      .order("code", { ascending: true })
-      .limit(PENDING_LIMIT);
+  const counts = new Map(weekDayKeys(currentMonday).map((date) => [date, 0]));
+  for (const { completed_at } of data) {
+    const key = completed_at ? zonedDateKey(completed_at) : null;
+    if (key && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return {
+    total: data.length,
+    days: [...counts].map(([date, count]) => ({ date, count, isToday: date === today })),
+  };
+}
 
-  const [week, pendingUrgent, pendingRest, todayOrders, completed, technicians] =
-    await Promise.all([
-      supabase
-        .from("work_orders")
-        .select(ORDER_COLUMNS)
-        .neq("status", "cancelled")
-        .gte("scheduled_start", zonedMidnightToIso(monday))
-        .lt("scheduled_start", zonedMidnightToIso(monday, 7))
-        .order("scheduled_start", { ascending: true })
-        .order("code", { ascending: true })
-        .limit(1000),
-      pendingBase().eq("priority", "urgent"),
-      pendingBase().neq("priority", "urgent"),
-      supabase
-        .from("work_orders")
-        .select(
-          "status, technician:technicians!inner(id, is_active, profile:profiles!inner(full_name, is_active))",
-        )
-        .neq("status", "cancelled")
-        .eq("technician.is_active", true)
-        .gte("scheduled_start", zonedMidnightToIso(today))
-        .lt("scheduled_start", zonedMidnightToIso(today, 1))
-        .limit(1000),
-      supabase
-        .from("work_orders")
-        .select("completed_at")
-        .eq("status", "completed")
-        .gte("completed_at", zonedMidnightToIso(currentMonday))
-        .lt("completed_at", zonedMidnightToIso(currentMonday, 7))
-        .limit(5000),
-      supabase
-        .from("technicians")
-        .select("id, profile:profiles!inner(full_name, is_active)")
-        .eq("is_active", true)
-        .limit(1000),
-    ]);
+/*
+ * Carga de hoy por técnico activo (ficha y acceso). El panel ya no la muestra
+ * (#41: «En curso ahora»); se conserva solo en `getDashboardData`.
+ */
+async function getTodayLoads(today: string): Promise<TechnicianLoad[]> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select(
+      "status, technician:technicians!inner(id, is_active, profile:profiles!inner(full_name, is_active))",
+    )
+    .neq("status", "cancelled")
+    .eq("technician.is_active", true)
+    .gte("scheduled_start", zonedMidnightToIso(today))
+    .lt("scheduled_start", zonedMidnightToIso(today, 1))
+    .limit(1000);
+  if (error) fail("dashboard.today", error);
 
-  if (week.error) fail("dashboard.week", week.error);
-  if (pendingUrgent.error) fail("dashboard.pending", pendingUrgent.error);
-  if (pendingRest.error) fail("dashboard.pending", pendingRest.error);
-  if (todayOrders.error) fail("dashboard.today", todayOrders.error);
-  if (completed.error) fail("dashboard.completed", completed.error);
-  if (technicians.error) fail("dashboard.technicians", technicians.error);
-
-  /* Semana: por día y hora, en la zona de la aplicación. */
-  const weekOrders = week.data.map(toOrder);
-
-  /* Pendientes: urgentes primero; ambos grupos ya vienen por fecha. */
-  const pendingNext = [...pendingUrgent.data, ...pendingRest.data]
-    .slice(0, PENDING_LIMIT)
-    .map(toOrder);
-
-  /* En curso hoy: técnicos activos (ficha y acceso) con órdenes hoy. */
   const loads = new Map<string, TechnicianLoad>();
-  for (const { status, technician } of todayOrders.data) {
+  for (const { status, technician } of data) {
     if (!technician.profile.is_active) continue;
     const load = loads.get(technician.id) ?? {
       id: technician.id,
@@ -155,29 +173,105 @@ export async function getDashboardData(monday: string, today: string): Promise<D
     if (status === "completed") load.completed += 1;
     loads.set(technician.id, load);
   }
+  return [...loads.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
 
-  /* Completadas por día de la semana actual (según `completed_at`). */
-  const counts = new Map(weekDayKeys(currentMonday).map((date) => [date, 0]));
-  for (const { completed_at } of completed.data) {
-    const key = completed_at ? zonedDateKey(completed_at) : null;
-    if (key && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+/* Órdenes no canceladas con inicio en [from, to) (zona de la aplicación), por hora. */
+async function listCalendarOrders(from: string, to: string, operation: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select(ORDER_COLUMNS)
+    .neq("status", "cancelled")
+    .gte("scheduled_start", from)
+    .lt("scheduled_start", to)
+    .order("scheduled_start", { ascending: true })
+    .order("code", { ascending: true })
+    .limit(2000);
+  if (error) fail(operation, error);
+  return data.map(toOrder);
+}
+
+/* Semana del panel (#41): los 7 días de la semana de `monday`. */
+export async function getWeekBoard(monday: string, today: string): Promise<WeekBoardData> {
+  await requireRole("admin");
+  const orders = await listCalendarOrders(
+    zonedMidnightToIso(monday),
+    zonedMidnightToIso(monday, 7),
+    "dashboard.week",
+  );
+  return {
+    monday,
+    today,
+    days: groupByWeekDay(monday, today, orders, (order) => order.scheduled_start, true),
+  };
+}
+
+/* Mes del panel (#41): todos los días de `month` (`YYYY-MM`). */
+export async function getMonthBoard(month: string, today: string): Promise<MonthBoardData> {
+  await requireRole("admin");
+  const keys = monthDayKeys(month);
+  const orders = await listCalendarOrders(
+    zonedMidnightToIso(keys[0]),
+    zonedMidnightToIso(keys[keys.length - 1], 1),
+    "dashboard.month",
+  );
+  return {
+    month,
+    today,
+    days: groupByMonthDay(month, today, orders, (order) => order.scheduled_start),
+  };
+}
+
+/* Indicadores, pendientes y técnicos asignables (todo salvo el calendario). */
+/* `today` ya no se usa (#41); se mantiene la firma para quienes la llaman. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function getDashboardSummary(today?: string): Promise<DashboardSummary> {
+  await requireRole("admin");
+  const supabase = await createClient();
+
+  const pendingBase = () =>
+    supabase
+      .from("work_orders")
+      .select(`${ORDER_COLUMNS}, description`, { count: "exact" })
+      .eq("status", "pending")
+      .order("scheduled_start", { ascending: true, nullsFirst: false })
+      .order("code", { ascending: true })
+      .limit(PENDING_LIMIT);
+
+  const [pendingUrgent, pendingRest, technicians, inProgress] = await Promise.all([
+    pendingBase().eq("priority", "urgent"),
+    pendingBase().neq("priority", "urgent"),
+    supabase
+      .from("technicians")
+      .select("id, profile:profiles!inner(full_name, is_active)")
+      .eq("is_active", true)
+      .limit(1000),
+    supabase
+      .from("work_orders")
+      .select(ORDER_COLUMNS, { count: "exact" })
+      .eq("status", "in_progress")
+      .order("scheduled_start", { ascending: true, nullsFirst: false })
+      .order("code", { ascending: true })
+      .limit(IN_PROGRESS_LIMIT),
+  ]);
+
+  if (pendingUrgent.error) fail("dashboard.pending", pendingUrgent.error);
+  if (pendingRest.error) fail("dashboard.pending", pendingRest.error);
+  if (technicians.error) fail("dashboard.technicians", technicians.error);
+  if (inProgress.error) fail("dashboard.in_progress", inProgress.error);
+
+  /* Pendientes: urgentes primero; ambos grupos ya vienen por fecha. */
+  const pendingNext = [...pendingUrgent.data, ...pendingRest.data]
+    .slice(0, PENDING_LIMIT)
+    .map(toOrder);
 
   return {
-    week: {
-      monday,
-      today,
-      days: groupByWeekDay(monday, today, weekOrders, (order) => order.scheduled_start),
-    },
     pending: {
       total: (pendingUrgent.count ?? 0) + (pendingRest.count ?? 0),
       next: pendingNext,
     },
-    today: [...loads.values()].sort((a, b) => a.name.localeCompare(b.name, "es")),
-    completed: {
-      total: completed.data.length,
-      days: [...counts].map(([date, count]) => ({ date, count, isToday: date === today })),
-    },
+    inProgress: { total: inProgress.count ?? inProgress.data.length, orders: inProgress.data.map(toOrder) },
     technicians: technicians.data
       .filter(({ profile }) => profile.is_active)
       .map(({ id, profile }) => ({ id, name: profile.full_name, is_active: true }))
@@ -185,3 +279,128 @@ export async function getDashboardData(monday: string, today: string): Promise<D
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Gráfico programadas / completadas (#41)                             */
+/* ------------------------------------------------------------------ */
+
+export type ChartRange = "day" | "week" | "month";
+const CHART_RANGES: readonly ChartRange[] = ["day", "week", "month"];
+
+/* `?chart=day|week|month`; por defecto, Día. */
+export function parseChartParam(value: string | string[] | undefined): ChartRange {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return CHART_RANGES.includes(raw as ChartRange) ? (raw as ChartRange) : "day";
+}
+
+export type ChartPeriod = {
+  key: string;
+  /* Etiqueta corta del eje y la larga para lectores de pantalla. */
+  label: string;
+  longLabel: string;
+  scheduled: number;
+  completed: number;
+  isCurrent: boolean;
+};
+
+export type CompletionChart = { range: ChartRange; periods: ChartPeriod[] };
+
+type Bucket = Omit<ChartPeriod, "scheduled" | "completed"> & { start: string; end: string };
+
+function chartBuckets(range: ChartRange, today: string): Bucket[] {
+  const monday = startOfWeekKey(today);
+  if (range === "day") {
+    return weekDayKeys(monday)
+      .slice(0, 5)
+      .map((date) => ({
+        key: date,
+        start: date,
+        end: addDaysToKey(date, 1),
+        label: formatDayShort(date),
+        longLabel: formatDayLong(date),
+        isCurrent: date === today,
+      }));
+  }
+  if (range === "week") {
+    return Array.from({ length: 8 }, (_, index) => {
+      const start = addDaysToKey(monday, (index - 7) * 7);
+      return {
+        key: start,
+        start,
+        end: addDaysToKey(start, 7),
+        label: formatDayMonth(start),
+        longLabel: formatWeekRange(start),
+        isCurrent: start === monday,
+      };
+    });
+  }
+  const current = monthOfKey(today);
+  return Array.from({ length: 6 }, (_, index) => {
+    const month = addMonthsToKey(current, index - 5);
+    return {
+      key: month,
+      start: `${month}-01`,
+      end: `${addMonthsToKey(month, 1)}-01`,
+      label: formatMonthShort(month),
+      longLabel: formatMonth(month),
+      isCurrent: month === current,
+    };
+  });
+}
+
+/*
+ * Programadas frente a completadas (#41), en Europe/Madrid: Día = lunes a
+ * viernes de esta semana; Semana = últimas 8; Mes = últimos 6. Programadas por
+ * `scheduled_start` (sin canceladas); completadas por `completed_at`.
+ */
+export async function getCompletionChart(range: ChartRange, today: string): Promise<CompletionChart> {
+  await requireRole("admin");
+  const buckets = chartBuckets(range, today);
+  const from = zonedMidnightToIso(buckets[0].start);
+  const to = zonedMidnightToIso(buckets[buckets.length - 1].end);
+  const supabase = await createClient();
+
+  const [scheduled, completed] = await Promise.all([
+    supabase
+      .from("work_orders")
+      .select("scheduled_start")
+      .neq("status", "cancelled")
+      .gte("scheduled_start", from)
+      .lt("scheduled_start", to)
+      .limit(10000),
+    supabase
+      .from("work_orders")
+      .select("completed_at")
+      .eq("status", "completed")
+      .gte("completed_at", from)
+      .lt("completed_at", to)
+      .limit(10000),
+  ]);
+  if (scheduled.error) fail("dashboard.chart_scheduled", scheduled.error);
+  if (completed.error) fail("dashboard.chart_completed", completed.error);
+
+  const periods = buckets.map(({ start, end, ...period }) => ({ ...period, start, end, scheduled: 0, completed: 0 }));
+  const find = (iso: string | null) => {
+    const key = iso ? zonedDateKey(iso) : null;
+    return key ? periods.find((period) => key >= period.start && key < period.end) : undefined;
+  };
+  for (const { scheduled_start } of scheduled.data) {
+    const period = find(scheduled_start);
+    if (period) period.scheduled += 1;
+  }
+  for (const { completed_at } of completed.data) {
+    const period = find(completed_at);
+    if (period) period.completed += 1;
+  }
+
+  return {
+    range,
+    periods: periods.map((period) => ({
+      key: period.key,
+      label: period.label,
+      longLabel: period.longLabel,
+      scheduled: period.scheduled,
+      completed: period.completed,
+      isCurrent: period.isCurrent,
+    })),
+  };
+}

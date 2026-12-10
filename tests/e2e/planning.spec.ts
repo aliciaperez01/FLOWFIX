@@ -217,7 +217,7 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, prim
   await expect(page.getByRole("heading", { level: 2, name: formatWeekRange(startOfWeekKey(zonedTodayKey())) })).toBeVisible();
 });
 
-test("Semana por defecto con selector y enlace al detalle; un técnico no entra en /planning", async ({ page, browser }) => {
+test("Semana por defecto con selector y tarjeta compacta que abre el detalle en un modal (#41); un técnico no entra en /planning", async ({ page, browser }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
   const tag = `E2E PlanS ${uid()}`;
@@ -234,12 +234,22 @@ test("Semana por defecto con selector y enlace al detalle; un técnico no entra 
   await expect(page.getByRole("region", { name: new RegExp(formatWeekRange(startOfWeekKey(zonedTodayKey())), "i") }).first()).toBeVisible();
 
   await page.goto(`/planning?view=week&week=${monday}`);
-  const card = page.getByRole("link", { name: new RegExp(tag) }).first();
+  await waitForHydration(page);
+  // #41: tarjeta compacta compartida = botón (no enlace) sin técnico ni «Sin asignar».
+  const card = page.locator(`main button[data-order-id="${id}"]:visible`);
+  await expect(card).toHaveCount(1);
   await expect(card).toContainText("16:30");
-  await expect(card).toContainText("Sin asignar");
-  await expect(card).toHaveAttribute("href", `/work-orders/${id}`);
+  await expect(card).not.toContainText("Sin asignar");
+  await expect(page.locator(`main a[href="/work-orders/${id}"]`)).toHaveCount(0);
+  await card.click();
+  const dialog = page.getByRole("dialog", { name: tag });
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/planning\\?view=week&week=${monday}$`));
+  await expect(dialog.getByText("Técnico", { exact: true })).toBeVisible(); // el técnico va en el modal
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   // Varios días (criterio 7): miércoles y jueves; «En proceso» solo el jueves.
-  const multiCards = page.locator(`main a[href="/work-orders/${multi}"]:visible`);
+  const multiCards = page.locator(`main button[data-order-id="${multi}"]:visible`);
   await expect(multiCards).toHaveCount(2);
   await expect(multiCards.nth(0)).toContainText("17:00");
   await expect(multiCards.nth(0)).not.toContainText("En proceso");

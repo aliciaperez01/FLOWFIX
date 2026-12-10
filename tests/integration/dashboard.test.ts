@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { createClientRow, createOrder, SEED, serviceClient, signIn } from "./helpers";
+import { anonClient, createClientRow, createOrder, SEED, serviceClient, signIn } from "./helpers";
 
 const session: { client?: SupabaseClient } = {};
 
@@ -20,8 +20,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { getDashboardData } = await import("@/lib/dashboard/queries");
-const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey } = await import(
+const { getDashboardData, getDashboardSummary, getMonthBoard, getCompletionChart } = await import("@/lib/dashboard/queries");
+const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
+const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
   "@/lib/work-orders/dates"
 );
 
@@ -67,7 +68,7 @@ const order = (fields: Record<string, unknown>) =>
   createOrder(admin, { client_id: clientId, title: `Dash ${randomUUID()}`, ...fields });
 
 describe("Issue #31 · getDashboardData", () => {
-  it("Semana: órdenes no canceladas por día Madrid, lun–vie siempre y sáb/dom solo con órdenes", async () => {
+  it("Semana (#41): órdenes no canceladas por día Madrid, siempre los 7 días lun→dom", async () => {
     // Semana lejana y aleatoria de 2091 para no chocar con otros tests.
     const monday = startOfWeekKey(`2091-0${1 + Math.floor(Math.random() * 9)}-1${Math.floor(Math.random() * 9)}`);
     const at = (dayOffset: number, isoTime: string) => {
@@ -87,7 +88,8 @@ describe("Issue #31 · getDashboardData", () => {
     await cancel(ids.cancelled);
     const data = await getDashboardData(monday, zonedTodayKey());
     const days = data.week.days;
-    expect(days.map((d) => d.date)).toEqual([0, 1, 2, 3, 4, 5].map((n) => at(n, "").slice(0, 10)));
+    expect(days.map((d) => d.date)).toEqual([0, 1, 2, 3, 4, 5, 6].map((n) => at(n, "").slice(0, 10)));
+    expect(days[6].items).toEqual([]); // domingo vacío también se incluye
     const idsOf = (i: number) => days[i].items.map((o) => o.id);
     expect(idsOf(0)).toContain(ids.monEarly);
     expect(idsOf(2)).toContain(ids.wed);
@@ -97,10 +99,11 @@ describe("Issue #31 · getDashboardData", () => {
     expect(all).not.toContain(ids.nextMon);
     expect(days[2].items.find((o) => o.id === ids.wed)).toMatchObject({ priority: "urgent", technician_name: null });
 
-    // Sin el sábado, la semana vuelve a ser lun–vie.
+    // Sin órdenes el fin de semana, siguen los 7 días (#41).
     await cancel(ids.sat);
     const after = await getDashboardData(monday, zonedTodayKey());
-    expect(after.week.days).toHaveLength(5);
+    expect(after.week.days).toHaveLength(7);
+    expect(after.week.days[5].items.map((o) => o.id)).not.toContain(ids.sat);
   });
 
   it("Pendientes: total = pendientes reales, 5 siguientes con urgentes primero y por fecha (sin fecha al final)", async () => {
@@ -211,9 +214,142 @@ describe("Issue #31 · getDashboardData", () => {
     expect(data.completed.days.find((d) => d.date === today)!.count).toBeGreaterThanOrEqual(1);
   });
 
-  it("Guard: un técnico no obtiene datos del panel", async () => {
+  it("En curso ahora (#41): total real de órdenes en curso, todas (la tarjeta muestra 6 y despliega el resto, F1) con técnico y cliente", async () => {
+    const tech = await createTechnician(`Zz Curso ${randomUUID().slice(0, 6)}`);
+    const mine: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const id = await order({ status: "assigned", technician_id: tech.id, scheduled_start: `2094-01-0${1 + i}T09:00:00Z` });
+      const { error } = await tech.client.from("work_orders").update({ status: "in_progress" }).eq("id", id);
+      if (error) throw new Error(error.message);
+      mine.push(id);
+    }
+    onTestFinished(async () => {
+      for (const id of mine) await cancel(id);
+    });
+    const count = async () =>
+      (await admin.from("work_orders").select("id", { count: "exact", head: true }).eq("status", "in_progress")).count;
+    const before = await count();
+    const data = await getDashboardData(startOfWeekKey(zonedTodayKey()), zonedTodayKey());
+    expect(await count()).toBe(before);
+    expect(data.inProgress.total).toBe(before);
+    expect(data.inProgress.total).toBeGreaterThanOrEqual(7);
+    expect(data.inProgress.orders).toHaveLength(Math.min(before ?? 0, 100)); // F1: llegan todas para desplegarlas
+    for (const id of mine) expect(data.inProgress.orders.map((o) => o.id)).toContain(id);
+    for (const o of data.inProgress.orders) {
+      expect(o.status).toBe("in_progress");
+      expect(o.client_name).toBeTruthy();
+    }
+    const own = data.inProgress.orders.filter((o) => mine.includes(o.id));
+    for (const o of own) expect(o.technician_name).toMatch(/^Zz Curso/);
+  });
+
+  it("E4 (#41): getDashboardSummary ya no trae «today»", async () => {
+    const summary = await getDashboardSummary(zonedTodayKey());
+    expect(summary).not.toHaveProperty("today");
+    expect(Object.keys(summary).sort()).toEqual(["inProgress", "pending", "technicians"]); // F2: «Completadas · semana» ya no está en el panel
+  });
+
+  it("E3 (#41): gráfico programadas (scheduled_start, sin canceladas) y completadas (completed_at) por Día/Semana/Mes en Madrid = BD", async () => {
+    const today = zonedTodayKey();
+    const monday = startOfWeekKey(today);
+    // Propias: lunes 00:00 Madrid (domingo en UTC) cuenta el lunes; una cancelada no cuenta; una completada ahora.
+    await order({ scheduled_start: zonedMidnightToIso(monday) });
+    await cancel(await order({ scheduled_start: zonedMidnightToIso(monday, 1) }));
+    await complete(await signIn("tecnico1@flow.local"), await order({ status: "assigned", technician_id: SEED.tech1 }));
+
+    const add = (m: string, n: number) => {
+      const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    };
+    const thisMonth = today.slice(0, 7);
+    const ranges = {
+      day: [0, 1, 2, 3, 4].map((i) => [addDaysToKey(monday, i), addDaysToKey(monday, i + 1)]),
+      week: [-7, -6, -5, -4, -3, -2, -1, 0].map((w) => [addDaysToKey(monday, w * 7), addDaysToKey(monday, w * 7 + 7)]),
+      month: [-5, -4, -3, -2, -1, 0].map((k) => [`${add(thisMonth, k)}-01`, `${add(thisMonth, k + 1)}-01`]),
+    } as const;
+    for (const range of ["day", "week", "month"] as const) {
+      const buckets = ranges[range];
+      const direct = async () => {
+        const from = zonedMidnightToIso(buckets[0][0]);
+        const to = zonedMidnightToIso(buckets[buckets.length - 1][1]);
+        const [sch, com] = await Promise.all([
+          admin.from("work_orders").select("scheduled_start").neq("status", "cancelled").gte("scheduled_start", from).lt("scheduled_start", to).limit(10000),
+          admin.from("work_orders").select("completed_at").eq("status", "completed").gte("completed_at", from).lt("completed_at", to).limit(10000),
+        ]);
+        const count = (rows: { [k: string]: unknown }[] | null, col: string) =>
+          buckets.map(([a, b]) => (rows ?? []).filter((r) => { const k = zonedDateKey(r[col] as string)!; return k >= a && k < b; }).length);
+        return { scheduled: count(sch.data, "scheduled_start"), completed: count(com.data, "completed_at") };
+      };
+      let before = await direct();
+      let chart = await getCompletionChart(range, today);
+      let after = await direct();
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        before = await direct();
+        chart = await getCompletionChart(range, today);
+        after = await direct();
+      }
+      expect(chart.range).toBe(range);
+      expect(chart.periods, range).toHaveLength(buckets.length);
+      expect(chart.periods.map((p) => p.scheduled), `${range} programadas`).toEqual(after.scheduled);
+      expect(chart.periods.map((p) => p.completed), `${range} completadas`).toEqual(after.completed);
+      if (range !== "day") expect(chart.periods.at(-1)!.isCurrent, "el último periodo es el actual").toBe(true);
+    }
+    const day = await getCompletionChart("day", today);
+    expect(day.periods[0].scheduled).toBeGreaterThanOrEqual(1); // la del lunes 00:00 Madrid
+  });
+
+  it("Mes (#41): todos los días del mes, órdenes no canceladas en su día Madrid (bordes incluidos)", async () => {
+    const month = `2092-0${2 + Math.floor(Math.random() * 7)}`;
+    const [y, m] = month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const firstDay = `${month}-01`;
+    const lastDay = `${month}-${String(last).padStart(2, "0")}`;
+    const ids = {
+      first: await order({ scheduled_start: zonedMidnightToIso(firstDay) }), // 00:00 Madrid del día 1
+      last: await order({ scheduled_start: new Date(Date.parse(zonedMidnightToIso(lastDay, 1)) - 60_000).toISOString() }),
+      cancelled: await order({ scheduled_start: zonedMidnightToIso(firstDay, 2) }),
+      nextMonth: await order({ scheduled_start: zonedMidnightToIso(lastDay, 1) }),
+    };
+    await cancel(ids.cancelled);
+    const data = await getMonthBoard(month, zonedTodayKey());
+    expect(data.month).toBe(month);
+    expect(data.days).toHaveLength(last);
+    expect(data.days[0].date).toBe(firstDay);
+    expect(data.days.at(-1)!.date).toBe(lastDay);
+    const all = data.days.flatMap((d) => d.items.map((o) => o.id));
+    expect(data.days[0].items.map((o) => o.id)).toContain(ids.first);
+    expect(data.days.at(-1)!.items.map((o) => o.id)).toContain(ids.last);
+    expect(all).not.toContain(ids.cancelled);
+    expect(all).not.toContain(ids.nextMonth);
+  });
+
+  it("Modal (#41): el admin carga el detalle completo con historial; inexistente → not_found", async () => {
+    const id = await order({ scheduled_start: "2093-03-03T10:00:00Z", description: "Desc modal" });
+    const res = await loadWorkOrderDetailAction(id);
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.order).toMatchObject({ id, description: "Desc modal", status: "pending" });
+    expect(res.order.code).toBeTruthy();
+    expect(res.order.client_name).toBeTruthy();
+    expect(Array.isArray(res.history)).toBe(true);
+    expect(res.history.length).toBeGreaterThanOrEqual(1);
+    expect((await loadWorkOrderDetailAction(randomUUID())).status).toBe("not_found");
+  });
+
+  it("Guard: un técnico no obtiene datos del panel ni del detalle del modal (Server Action)", async () => {
+    const id = await order({ scheduled_start: "2093-03-04T10:00:00Z", status: "assigned", technician_id: SEED.tech1 });
     session.client = await signIn("tecnico1@flow.local");
-    await expect(getDashboardData("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
-    session.client = admin;
+    try {
+      await expect(getDashboardData("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getMonthBoard("2026-12", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getCompletionChart("week", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getDashboardSummary("2026-12-03")).rejects.toThrow(/REDIRECT/);
+      // Aun siendo una orden suya: el detalle del modal es solo para admin.
+      await expect(loadWorkOrderDetailAction(id)).rejects.toThrow(/REDIRECT/);
+      session.client = anonClient();
+      await expect(loadWorkOrderDetailAction(id)).rejects.toThrow(/REDIRECT/);
+    } finally {
+      session.client = admin;
+    }
   });
 });
