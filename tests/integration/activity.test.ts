@@ -204,7 +204,7 @@ select 'RESULT', (select count(*) from public.clients where name = '${ghost}'),
 });
 
 describe("Issue #35 · CA-4/CA-5 listActivity", () => {
-  it("orden, 50 por página, filtros (tipo, persona, fechas Madrid con `to` incluido), enlaces y página fuera de rango", async () => {
+  it("orden, 10 por página (#48), filtros (tipo, persona, fechas Madrid con `to` incluido), enlaces y página fuera de rango", async () => {
     const actorName = `Act actor ${uid()}`;
     const actor = await createActor(actorName);
     const base = Date.UTC(2031, 0, 20, 12); // invierno: Madrid = UTC+1
@@ -229,8 +229,8 @@ describe("Issue #35 · CA-4/CA-5 listActivity", () => {
 
     const p1 = await list({});
     expect(p1.total).toBe(54);
-    expect(p1.pageCount).toBe(2);
-    expect(p1.rows).toHaveLength(50);
+    expect(p1.pageCount).toBe(6);
+    expect(p1.rows).toHaveLength(10);
     const times = p1.rows.map((r) => Date.parse(r.created_at));
     expect([...times].sort((a, b) => b - a)).toEqual(times);
     expect(p1.rows[0]).toMatchObject({ action: "create", entity_type: "profile", actor_name: actorName, entity_label: "Perfil borde", summary: "Rol: Técnico" });
@@ -238,10 +238,12 @@ describe("Issue #35 · CA-4/CA-5 listActivity", () => {
     expect(p1.rows.filter((r) => r.entity_type === "client").every((r) => r.entity_href === null)).toBe(true);
 
     const p2 = await list({ page: "2" });
-    expect(p2.rows.map((r) => r.entity_label)).toEqual(["Bulk 3", "Bulk 2", "Bulk 1", "Bulk 0"]);
+    expect(p2.rows.map((r) => r.entity_label)).toEqual(Array.from({ length: 10 }, (_, i) => `Bulk ${43 - i}`));
+    const last = await list({ page: "6" });
+    expect(last.rows.map((r) => r.entity_label)).toEqual(["Bulk 3", "Bulk 2", "Bulk 1", "Bulk 0"]);
     // Issue #37 · criterio 6: fuera de rango → última página válida con el total real; sin resultados → página 1.
     const out = await list({ page: "999" });
-    expect(out).toMatchObject({ page: 2, pageCount: 2, total: 54 });
+    expect(out).toMatchObject({ page: 6, pageCount: 6, total: 54 });
     expect(out.rows.map((r) => r.entity_label)).toEqual(["Bulk 3", "Bulk 2", "Bulk 1", "Bulk 0"]);
     expect(await list({ type: "technician", page: "999" })).toMatchObject({ rows: [], page: 1, pageCount: 1, total: 0 });
 

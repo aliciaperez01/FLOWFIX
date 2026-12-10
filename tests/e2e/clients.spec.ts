@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { listRow, openRow } from "./helpers";
+
 /* Issue #15 — Clientes (SPEC F-CLI-1, F-CLI-2, RN-05). Usuarios de supabase/seed.sql (solo local). */
 
 const PASSWORD = "flow-dev-123";
@@ -29,7 +31,10 @@ async function search(page: Page, q: string, status: "Activos" | "Inactivos" | "
   await expect(page).toHaveURL(/[?&]q=/);
 }
 
-const row = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
+const row = (page: Page, name: string) => listRow(page, "Clientes", name);
+/* #48: las acciones están en el modal de detalle que abre la fila. */
+const action = async (page: Page, name: string, label: RegExp) =>
+  (await openRow(page, "Clientes", name)).getByRole("button", { name: label }).click();
 
 test.describe("admin", () => {
   test.beforeEach(async ({ page }) => {
@@ -44,7 +49,10 @@ test.describe("admin", () => {
   });
 
   test("CA-1: lista de la BD con búsqueda y filtro de estado", async ({ page }) => {
+    // #48: lista paginada (10 por página); el cliente del seed se localiza con la búsqueda.
     await page.goto("/clients");
+    await expect(page.getByRole("list", { name: "Clientes", exact: true }).getByRole("listitem")).not.toHaveCount(0);
+    await search(page, "Talleres Guadalquivir");
     await expect(row(page, "Talleres Guadalquivir S.L.")).toBeVisible();
     await search(page, "B00000002");
     await expect(row(page, "Clínica Triana")).toBeVisible();
@@ -59,6 +67,7 @@ test.describe("admin", () => {
     const dialog = await createClient(page, `E2E Alta ${id}`, `E2E${id}`);
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("status")).toContainText(`E2E Alta ${id}`);
+    await search(page, `E2E Alta ${id}`); // #48: puede caer en otra página
     await expect(row(page, `E2E Alta ${id}`)).toBeVisible();
 
     const dup = await createClient(page, `E2E Dup ${id}`, `E2E${id}`);
@@ -70,7 +79,8 @@ test.describe("admin", () => {
     const id = uid();
     await page.goto("/clients");
     await expect(await createClient(page, `E2E Edit ${id}`)).toBeHidden();
-    await row(page, `E2E Edit ${id}`).getByRole("button", { name: /Editar/ }).click();
+    await search(page, `E2E Edit ${id}`);
+    await action(page, `E2E Edit ${id}`, /Editar/);
     const dialog = page.getByRole("dialog", { name: "Editar cliente" });
     await dialog.getByLabel("Persona de contacto").fill(`Contacto ${id}`);
     await dialog.getByRole("button", { name: "Guardar cambios" }).click();
@@ -84,14 +94,15 @@ test.describe("admin", () => {
     const name = `E2E Baja ${id}`;
     await page.goto("/clients");
     await expect(await createClient(page, name)).toBeHidden();
+    await search(page, name);
 
-    await row(page, name).getByRole("button", { name: /Desactivar/ }).click();
+    await action(page, name, /Desactivar/);
     await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
     await expect(row(page, name)).toHaveCount(0);
 
     await search(page, name, "Inactivos");
     await expect(row(page, name)).toContainText("Inactivo");
-    await row(page, name).getByRole("button", { name: /Reactivar/ }).click();
+    await action(page, name, /Reactivar/);
     await page.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
     await search(page, name, "Activos");
     await expect(row(page, name)).toContainText("Activo");

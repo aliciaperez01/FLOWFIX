@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { signIn } from "../integration/helpers";
-import { BG_RGB } from "./helpers";
+import { BG_RGB, listRow, openRow } from "./helpers";
 
 /*
  * Issue #21 — Órdenes de trabajo del admin (F-OT-1..3, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -36,7 +36,9 @@ async function seedOrder(title: string, priority: "low" | "medium" | "high" | "u
   return data[0] as { id: string; code: string };
 }
 
-const row = (page: Page, text: string) => page.getByRole("row").filter({ hasText: text });
+const row = (page: Page, text: string) => listRow(page, "Órdenes de trabajo", text);
+/* #48: el detalle (con fin planificado) y las acciones de estado están en el modal que abre la fila. */
+const detail = (page: Page, title: string) => openRow(page, "Órdenes de trabajo", title);
 
 test.describe("admin", () => {
   test.beforeEach(async ({ page }) => {
@@ -52,28 +54,31 @@ test.describe("admin", () => {
     await page.getByRole("link", { name: "Órdenes de trabajo" }).click();
     await expect(page).toHaveURL(/\/work-orders$/);
     await expect(page.getByRole("link", { name: "Órdenes de trabajo" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("columnheader").first()).toHaveText("Prioridad");
-    await expect(row(page, "Revisión de caldera")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Órdenes de trabajo", exact: true }).getByRole("listitem")).not.toHaveCount(0);
 
     await page.getByRole("searchbox", { name: "Buscar" }).fill(id);
     await page.getByRole("button", { name: "Filtrar" }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]q=${id}`));
-    const rows = page.getByRole("row").filter({ hasText: id });
+    const rows = row(page, id);
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText(`E2E Lista urgente ${id}`);
-    await expect(rows.first().getByRole("cell").first()).toContainText("Urgente");
+    // Prioridad en la primera columna (a la izquierda del título) y con texto.
+    const chip = rows.first().getByText("Urgente", { exact: true });
+    const chipBox = (await chip.boundingBox())!;
+    const titleBox = (await rows.first().getByRole("button", { name: `E2E Lista urgente ${id}` }).boundingBox())!;
+    expect(chipBox.x).toBeLessThan(titleBox.x);
 
-    // Urgente destacada con borde rojo (2px, --p-urgent) sobre el panel oscuro.
-    const look = await rows.first().getByRole("cell").first().evaluate((td) => {
-      const cs = getComputedStyle(td);
+    // Urgente destacada con borde rojo (2px, --p-urgent) alrededor de toda la fila, sobre el panel oscuro.
+    const look = await rows.first().evaluate((li) => {
+      const cs = getComputedStyle(li);
       const probe = document.createElement("div");
       probe.style.color = "var(--p-urgent)";
       document.body.append(probe);
       const urgent = getComputedStyle(probe).color;
       probe.remove();
-      return { width: cs.borderTopWidth, color: cs.borderTopColor, urgent, bg: getComputedStyle(document.body).backgroundColor };
+      return { width: cs.outlineWidth, style: cs.outlineStyle, color: cs.outlineColor, urgent, bg: getComputedStyle(document.body).backgroundColor };
     });
-    expect(look).toMatchObject({ width: "2px", color: look.urgent, bg: BG_RGB.dark });
+    expect(look).toMatchObject({ width: "2px", style: "solid", color: look.urgent, bg: BG_RGB.dark });
     await page.screenshot({ path: test.info().outputPath("work-orders-dark.png") });
 
     await page.getByLabel("Prioridad").selectOption("low");
@@ -105,9 +110,10 @@ test.describe("admin", () => {
       await expect(row(page, title)).toContainText("Teresa Técnica");
       // Issue #37 · criterio 1: formato dd/mm/aaaa HH:mm.
       await expect(row(page, title)).toContainText("01/04/2030 09:00");
-      await expect(row(page, title)).toContainText("01/04/2030 11:00");
+      const detailDialog = await detail(page, title);
+      await expect(detailDialog).toContainText("01/04/2030 11:00");
       // Al editar, el campo vuelve con la hora de pared de Madrid, no la del navegador.
-      await row(page, title).getByRole("button", { name: /Editar/ }).click();
+      await detailDialog.getByRole("button", { name: /Editar/ }).click();
       const edit = page.getByRole("dialog", { name: /Editar orden/ });
       await expect(edit.getByLabel("Inicio planificado")).toHaveValue("2030-04-01T09:00");
       await expect(edit.getByLabel("Fin planificado")).toHaveValue("2030-04-01T11:00");
@@ -132,10 +138,15 @@ test.describe("admin", () => {
     const title = `E2E Cancela ${uid()}`;
     await seedOrder(title, "high");
     await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
-    await row(page, title).getByRole("button", { name: /Cancelar/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Cancelar orden" }).click();
+    const dialog = await detail(page, title);
+    await dialog.getByRole("button", { name: /Cancelar/ }).click();
+    await page.getByRole("dialog", { name: /Cancelar/ }).getByRole("button", { name: "Cancelar orden" }).click();
+    // Sin acciones: ni en el modal ni como control hermano en la fila (solo queda el botón que abre el detalle).
+    await expect(dialog).toContainText("Cancelada");
+    await expect(dialog.getByRole("button", { name: /Editar|Cancelar|Asignar|Reasignar/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(row(page, title)).toContainText("Cancelada");
-    await expect(row(page, title).getByRole("button")).toHaveCount(0);
+    await expect(row(page, title).getByRole("button")).toHaveCount(1);
     await page.reload();
     await expect(row(page, title)).toContainText("Cancelada");
   });

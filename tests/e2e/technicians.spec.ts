@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 import { serviceClient } from "../integration/helpers";
+import { listRow, openRow } from "./helpers";
 
 /*
  * Issue #17 — Técnicos (SPEC F-TEC-1 sin alta, F-TEC-2, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -39,7 +40,11 @@ async function search(page: Page, q: string, status: "Activos" | "Inactivos" | "
   await expect(page).toHaveURL(/[?&]q=/);
 }
 
-const row = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
+const row = (page: Page, name: string) => listRow(page, "Técnicos", name);
+/* #48: las acciones y el detalle completo están en el modal que abre la fila. */
+const detail = (page: Page, name: string) => openRow(page, "Técnicos", name);
+const action = async (page: Page, name: string, label: RegExp) =>
+  (await detail(page, name)).getByRole("button", { name: label }).click();
 
 test.describe("admin", () => {
   test.beforeEach(async ({ page }) => {
@@ -54,7 +59,8 @@ test.describe("admin", () => {
   });
 
   test("CA-1: lista de la BD con nombre, búsqueda y filtro de estado", async ({ page }) => {
-    await page.goto("/technicians");
+    // #48: lista paginada; los técnicos del seed se localizan con la búsqueda.
+    await page.goto(`/technicians?q=${encodeURIComponent("Técnic")}`);
     await expect(row(page, "Tomás Técnico")).toContainText("Climatización");
     await expect(row(page, "Teresa Técnica")).toContainText("600000002");
     await search(page, "electricidad");
@@ -68,7 +74,7 @@ test.describe("admin", () => {
     const id = uid();
     await seedTechnician(`E2E Tec ${id}`);
     await page.goto(`/technicians?q=${id}`);
-    await row(page, `E2E Tec ${id}`).getByRole("button", { name: /Editar/ }).click();
+    await action(page, `E2E Tec ${id}`, /Editar/);
     const dialog = page.getByRole("dialog", { name: "Editar técnico" });
     await dialog.getByLabel("Nombre").fill(`E2E Editado ${id}`);
     await dialog.getByLabel("Teléfono").fill("622000111");
@@ -86,13 +92,13 @@ test.describe("admin", () => {
     await seedTechnician(name);
     await page.goto(`/technicians?q=${encodeURIComponent(name)}`);
 
-    await row(page, name).getByRole("button", { name: /Desactivar/ }).click();
+    await action(page, name, /Desactivar/);
     await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
     await expect(row(page, name)).toHaveCount(0);
 
     await search(page, name, "Inactivos");
     await expect(row(page, name)).toContainText("Inactivo");
-    await row(page, name).getByRole("button", { name: /Reactivar/ }).click();
+    await action(page, name, /Reactivar/);
     await page.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
     await search(page, name, "Activos");
     await expect(row(page, name)).toContainText("Activo");

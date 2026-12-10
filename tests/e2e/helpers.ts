@@ -89,3 +89,16 @@ export async function measureContrast(page: Page, selector: string) {
     };
   });
 }
+
+/* Listas compactas (#48): fila = <li> de la lista con nombre; el texto principal es el botón que abre el modal. */
+export function listRow(page: Page, list: string, text: string) {
+  return page.getByRole("list", { name: list, exact: true }).getByRole("listitem").filter({ hasText: text });
+}
+
+/* Abre el modal de detalle de la fila (botón principal) y lo devuelve. */
+export async function openRow(page: Page, list: string, text: string, title: string | RegExp = text) {
+  await listRow(page, list, text).getByRole("button", { name: text }).first().click();
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}

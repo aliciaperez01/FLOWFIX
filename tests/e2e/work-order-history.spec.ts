@@ -39,7 +39,8 @@ async function seedOrder(title: string, technician: string | null) {
 }
 
 const orderHeader = (page: Page) => page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
-const entries = (page: Page) => page.locator("[data-history-entry]");
+/* #48: la ruta anterior (lista con el modal) queda oculta en el DOM; se cuentan solo las entradas de la página. */
+const entries = (page: Page) => page.getByRole("main").locator("[data-history-entry]");
 
 test("CA-1/CA-4: el admin abre la orden desde la tabla; editar, asignar y cancelar actualizan el detalle sin recargar; id inválido → 404", async ({ page }) => {
   // Flujo largo (3 Server Actions); en `next dev` cada ruta/acción se compila la primera vez.
@@ -51,8 +52,9 @@ test("CA-1/CA-4: el admin abre la orden desde la tabla; editar, asignar y cancel
   const order = await seedOrder(title, null);
 
   await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
-  // exact: el chip «Quitar filtro Texto» (#40) también contiene el título.
-  await page.getByRole("link", { name: title, exact: true }).click();
+  // #48: la fila abre el modal de detalle, que enlaza la página de la orden.
+  await page.getByRole("list", { name: "Órdenes de trabajo", exact: true }).getByRole("button", { name: title, exact: true }).click();
+  await page.getByRole("dialog", { name: title }).getByRole("link", { name: "Abrir la página de la orden" }).click();
   // `next dev` compila la ruta en la primera visita; con la batería en paralelo puede pasar de 5 s.
   await expect(page).toHaveURL(new RegExp(`/work-orders/${order.id}$`), { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
