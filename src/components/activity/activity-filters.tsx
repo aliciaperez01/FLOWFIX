@@ -34,6 +34,7 @@ export function ActivityFilters({
       active={active}
       fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
       submitClassName="justify-self-end sm:col-span-2 lg:col-span-1"
+      collapsible
     >
       <FilterField id="activity-type" label="Tipo de elemento">
         <FilterSelect id="activity-type" name="type" defaultValue={filters.type}>

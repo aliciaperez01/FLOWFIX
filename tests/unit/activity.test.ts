@@ -8,7 +8,7 @@ const ACTOR = "00000000-0000-4000-a000-000000000001";
 
 describe("Issue #35 · filtros de /activity", () => {
   it("valores válidos se conservan; los no válidos vuelven al defecto; arrays toman el primero", () => {
-    expect(ACTIVITY_PAGE_SIZE).toBe(50);
+    expect(ACTIVITY_PAGE_SIZE).toBe(10); // #48: listas compactas de 10 filas
     expect(parseActivityFilters({ type: "work_order", actor: ACTOR, from: "2031-03-10", to: "2031-03-11", page: "3" })).toEqual({
       type: "work_order", actor: ACTOR, from: "2031-03-10", to: "2031-03-11", page: 3,
     });

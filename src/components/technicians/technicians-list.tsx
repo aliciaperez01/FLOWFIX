@@ -1,0 +1,73 @@
+"use client";
+
+import {
+  ActiveBadge,
+  CompactList,
+  CompactRow,
+  DetailField,
+  DetailList,
+  RowDialog,
+  RowMeta,
+  RowTrigger,
+  useRowDialog,
+} from "@/components/flow/compact-list";
+import type { TechnicianRow } from "@/lib/technicians/queries";
+import { TechnicianFormDialog } from "./technician-form-dialog";
+import { TechnicianStatusDialog } from "./technician-status-dialog";
+
+/*
+ * Lista compacta de técnicos (#48): nombre y especialidad, teléfono (desde md)
+ * y estado. La fila abre el detalle con Editar y Desactivar/Reactivar.
+ */
+export function TechniciansList({ technicians }: { technicians: TechnicianRow[] }) {
+  const dialog = useRowDialog(technicians);
+  const technician = dialog.selected;
+
+  return (
+    <>
+      <CompactList
+        label="Técnicos"
+        empty={technicians.length === 0 ? "No hay técnicos que coincidan con la búsqueda." : null}
+      >
+        {technicians.map((item) => (
+          <CompactRow
+            key={item.id}
+            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_minmax(0,9rem)_6rem]"
+          >
+            <div className="min-w-0">
+              <RowTrigger text={item.full_name} onOpen={(trigger) => dialog.open(item.id, trigger)} />
+              <RowMeta>{item.specialty ?? "Sin especialidad"}</RowMeta>
+            </div>
+            <span className="hidden truncate text-sm tabular-nums md:block">{item.phone ?? "—"}</span>
+            <span className="justify-self-end">
+              <ActiveBadge active={item.is_active} />
+            </span>
+          </CompactRow>
+        ))}
+      </CompactList>
+
+      <RowDialog
+        open={technician !== null}
+        onClose={dialog.close}
+        returnFocusRef={dialog.returnFocusRef}
+        title={technician?.full_name ?? "Técnico"}
+        eyebrow={<p className="text-xs font-medium text-muted-foreground">Técnico</p>}
+        description={technician ? `Detalle del técnico ${technician.full_name}.` : "Detalle del técnico."}
+        badges={technician ? <ActiveBadge active={technician.is_active} /> : null}
+      >
+        {technician ? (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <TechnicianFormDialog technician={technician} />
+              <TechnicianStatusDialog technician={technician} />
+            </div>
+            <DetailList>
+              <DetailField label="Especialidad">{technician.specialty}</DetailField>
+              <DetailField label="Teléfono">{technician.phone}</DetailField>
+            </DetailList>
+          </>
+        ) : null}
+      </RowDialog>
+    </>
+  );
+}

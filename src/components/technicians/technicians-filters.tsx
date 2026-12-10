@@ -20,7 +20,7 @@ export function TechniciansFilters({ filters }: { filters: TechnicianFilters }) 
   }
 
   return (
-    <FilterBar action="/technicians" label="Buscar técnicos" submitLabel="Buscar" active={active} className="flex-1">
+    <FilterBar action="/technicians" label="Buscar técnicos" submitLabel="Buscar" active={active} className="flex-1" fieldsClassName="md:flex-nowrap" collapsible>
       <FilterField id="technicians-q" label="Buscar" className="min-w-56 flex-1">
         <FilterSearch id="technicians-q" defaultValue={filters.q} placeholder="Nombre o especialidad" />
       </FilterField>

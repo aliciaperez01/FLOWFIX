@@ -50,10 +50,12 @@ export function WorkOrdersFilters({
       label="Filtrar órdenes"
       submitLabel="Filtrar"
       active={active}
-      fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-4"
-      submitClassName="justify-self-end sm:col-span-2 lg:col-span-4"
+      /* Escritorio (xl, 1280): una sola fila, sin cascada (#48). */
+      fieldsClassName="grid gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_repeat(2,8.75rem)_auto]"
+      submitClassName="justify-self-end sm:col-span-2 md:col-span-4 xl:col-span-1"
+      collapsible
     >
-      <FilterField id="work-orders-q" label="Buscar" className="sm:col-span-2">
+      <FilterField id="work-orders-q" label="Buscar" className="sm:col-span-2 xl:col-span-1">
         <FilterSearch id="work-orders-q" defaultValue={filters.q} placeholder="Código o título" />
       </FilterField>
       <FilterField id="work-orders-status" label="Estado">

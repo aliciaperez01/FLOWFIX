@@ -15,7 +15,7 @@ export const ACTIVITY_ACTIONS = [
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
-export const ACTIVITY_PAGE_SIZE = 50;
+export const ACTIVITY_PAGE_SIZE = 10;
 
 const optionalDate = z.union([z.literal(""), z.iso.date()]).catch("");
 

@@ -15,21 +15,33 @@ export function useAnnounce() {
   return useContext(AnnounceContext);
 }
 
-export function ActionAnnouncer({ children }: { children: ReactNode }) {
+/*
+ * `before`: contenido que va antes del mensaje pero dentro del contexto (p. ej.
+ * la cabecera de la página con el botón de alta, #48).
+ */
+export function ActionAnnouncer({ before, children }: { before?: ReactNode; children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
     <AnnounceContext value={setMessage}>
-      <p role="status" className="min-h-0 empty:hidden">
-        {message ? (
-          <span className="flex items-center gap-2 rounded-sm border border-ok-fg/40 bg-panel px-3 py-2 text-sm text-ok-fg">
-            <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-            {message}
-          </span>
-        ) : null}
-      </p>
+      {before}
+      <StatusMessage message={message} />
       {children}
     </AnnounceContext>
+  );
+}
+
+/* Región role="status" del aviso (también dentro de los modales de fila, #48). */
+export function StatusMessage({ message }: { message: string | null }) {
+  return (
+    <p role="status" className="min-h-0 empty:hidden">
+      {message ? (
+        <span className="flex items-center gap-2 rounded-sm border border-ok-fg/40 bg-panel px-3 py-2 text-sm text-ok-fg">
+          <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+          {message}
+        </span>
+      ) : null}
+    </p>
   );
 }
 

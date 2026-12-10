@@ -72,8 +72,9 @@ test("F-ACT-1: lista paginada con filtros, accesible y sin datos sensibles", asy
   await expect(page).toHaveURL(new RegExp(`type=client&actor=${actor}`));
   await waitForHydration(page);
   await expect(page.getByText("52 registros")).toBeVisible();
-  const body = page.locator("table tbody tr");
-  await expect(body).toHaveCount(50);
+  // #48: lista compacta de 10 filas por página.
+  const body = page.getByRole("list", { name: "Registro de actividad" }).getByRole("listitem");
+  await expect(body).toHaveCount(10);
   await expect(body.first()).toContainText("Cliente e2e 51");
   await expect(page.locator("main")).not.toContainText("oculto@cliente.test");
   await expect(page.locator("main")).not.toContainText(actor);
@@ -83,17 +84,17 @@ test("F-ACT-1: lista paginada con filtros, accesible y sin datos sensibles", asy
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/actividad-1280-claro.png`, fullPage: true });
 
   const pager = page.getByRole("navigation", { name: "Paginación del registro" });
-  await expect(pager).toContainText("Página 1 de 2");
+  await expect(pager).toContainText("Página 1 de 6");
   await pager.getByRole("link", { name: "Siguiente" }).click();
-  await expect(page).toHaveURL(/page=2/);
-  await expect(body).toHaveCount(2);
-  await expect(body.last()).toContainText("Cliente e2e 0");
+  await expect(page).toHaveURL(new RegExp(`type=client&actor=${actor}&page=2`));
+  await expect(body).toHaveCount(10);
+  await expect(body.first()).toContainText("Cliente e2e 41");
 
   // Issue #37 · criterio 6: fuera de rango → última página válida con el total real.
   await page.goto(`/activity?type=client&actor=${actor}&page=999`);
   await expect(page.getByText("52 registros")).toBeVisible();
   await expect(page.getByText(/^\s*0 registros/)).toHaveCount(0);
-  await expect(pager).toContainText("Página 2 de 2");
+  await expect(pager).toContainText("Página 6 de 6");
   await expect(body).toHaveCount(2);
   await expect(body.last()).toContainText("Cliente e2e 0");
   // Sin resultados → página 1.

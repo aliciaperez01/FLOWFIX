@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { BG_RGB, bodyBg, waitForHydration } from "./helpers";
+import { BG_RGB, bodyBg, listRow, waitForHydration } from "./helpers";
 
 /* Issue #40 — controles comunes: filtros, tema en el menú lateral y nombres recortados con tooltip. */
 
@@ -112,7 +112,8 @@ test("CA-3/CA-4: nombres largos recortados con tooltip (ratón y foco), sin desb
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page);
 
-  const longName = `Cliente de nombre extraordinariamente largo para probar el recorte ${Date.now().toString(36)} S.L.`;
+  // #48: la columna del nombre es más ancha que la de la tabla anterior; el nombre sigue sin caber (≤ 200).
+  const longName = `Cliente de nombre extraordinariamente largo para probar el recorte ${Date.now().toString(36)} de la lista compacta con muchas más palabras de las que caben S.L.`;
   await page.goto("/clients");
   await waitForHydration(page);
   await page.getByRole("button", { name: "Nuevo cliente" }).click();
@@ -123,7 +124,7 @@ test("CA-3/CA-4: nombres largos recortados con tooltip (ratón y foco), sin desb
 
   await page.goto(`/clients?q=${encodeURIComponent(longName.slice(0, 60))}`);
   await waitForHydration(page);
-  const name = page.getByRole("row").filter({ hasText: longName }).locator('[data-slot="tooltip-trigger"]').first();
+  const name = listRow(page, "Clientes", longName).locator('[data-slot="tooltip-trigger"]').first();
   await expect(name).toBeVisible();
   expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth), "el nombre se recorta").toBe(true);
   expect(await name.evaluate((el) => getComputedStyle(el).textOverflow)).toBe("ellipsis");
@@ -135,18 +136,19 @@ test("CA-3/CA-4: nombres largos recortados con tooltip (ratón y foco), sin desb
   await page.mouse.move(0, 0, { steps: 5 });
   await expect(tooltip).toHaveCount(0);
 
-  // Teclado: el texto recortado sin enlace es enfocable y abre el tooltip
+  // Teclado (#48: el nombre está dentro del botón de la fila): el foco de teclado en el botón abre el tooltip,
+  // y el texto no añade una segunda parada de tabulación.
+  await expect(name).not.toHaveAttribute("tabindex", "0");
   await page.getByRole("button", { name: "Buscar" }).focus();
-  await name.evaluate((el) => (el as HTMLElement).blur());
-  await expect(name).toHaveAttribute("tabindex", "0");
-  await name.focus();
+  await page.keyboard.press("Shift");
+  await name.locator("xpath=ancestor::button[1]").focus();
   await expect(tooltip).toContainText(longName);
   await page.keyboard.press("Escape");
 
   // Un nombre corto no se recorta ni muestra tooltip
   await page.goto("/clients");
   await waitForHydration(page);
-  const shortName = page.getByRole("row").nth(1).locator('[data-slot="tooltip-trigger"]').first();
+  const shortName = page.getByRole("list", { name: "Clientes", exact: true }).getByRole("listitem").first().locator('[data-slot="tooltip-trigger"]').first();
   expect(await shortName.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
   await expect(shortName).not.toHaveAttribute("tabindex", "0");
   await shortName.hover();

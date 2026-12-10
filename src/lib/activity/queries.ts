@@ -94,8 +94,9 @@ async function countActivity(
 
 /*
  * Registro de actividad (F-ACT-1), de más reciente a más antiguo, paginado
- * (50) y filtrado en la BD. Guard aquí además de en la página (RN-05); la RLS
- * (solo lectura del admin) es la segunda barrera. Fechas: días en Europe/Madrid,
+ * (10, lista compacta #48) y filtrado en la BD. Guard aquí además de en la
+ * página (RN-05); la RLS (solo lectura del admin) es la segunda barrera.
+ * Fechas: días en Europe/Madrid,
  * `to` incluido. `details` nunca se envía al cliente: solo su resumen.
  */
 export async function listActivity(filters: ActivityFilters): Promise<ActivityPage> {

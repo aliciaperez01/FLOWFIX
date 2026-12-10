@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { listRow, openRow } from "./helpers";
+
 /*
  * Issue #19 — Usuarios (SPEC §3.7 F-USR, RN-05). Solo flujos que requieren navegador;
  * permisos, validación, atomicidad y RPC se cubren en tests/integration/users.test.ts.
@@ -52,9 +54,9 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Usuarios" })).toBeVisible();
 
     const tech = await createViaUi(page, "Técnico");
-    await expect(page.getByRole("row").filter({ hasText: tech.email })).toContainText("Activo");
+    await expect(listRow(page, "Usuarios", tech.email)).toContainText("Activo");
     await page.goto(`/technicians?q=${encodeURIComponent(tech.name)}`);
-    await expect(page.getByRole("row").filter({ hasText: tech.name })).toBeVisible();
+    await expect(listRow(page, "Técnicos", tech.name)).toBeVisible();
     const admin = await createViaUi(page, "Administrador");
 
     const techPage = await freshPage(browser);
@@ -67,9 +69,15 @@ test.describe("admin", () => {
 
   test("CA-4/CA-5: bloquear expulsa la sesión abierta y rechaza el login; desbloquear lo devuelve; el admin no tiene botón para bloquearse", async ({ page, browser }) => {
     await page.goto("/users?q=admin%40flow.local");
-    const self = page.getByRole("row").filter({ hasText: "admin@flow.local" });
+    const self = listRow(page, "Usuarios", "admin@flow.local");
     await expect(self).toContainText("(tú)");
+    // #48 CA-3: ni la fila ni el modal propio ofrecen Bloquear.
     await expect(self.getByRole("button", { name: /Bloquear/ })).toHaveCount(0);
+    const selfName = (await self.getByRole("button").first().innerText()).trim();
+    const selfDialog = await openRow(page, "Usuarios", selfName, /\(tú\)/);
+    await expect(selfDialog).toContainText("admin@flow.local");
+    await expect(selfDialog.getByRole("button", { name: /Bloquear/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     const user = await createViaUi(page, "Técnico");
     const victim = await freshPage(browser);
@@ -77,7 +85,7 @@ test.describe("admin", () => {
     await expect(victim).toHaveURL(/\/my-orders$/);
 
     await page.goto(`/users?q=${encodeURIComponent(user.email)}`);
-    await page.getByRole("row").filter({ hasText: user.email }).getByRole("button", { name: /Bloquear/ }).click();
+    await (await openRow(page, "Usuarios", user.name)).getByRole("button", { name: /Bloquear/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Bloquear" }).click();
     await expect(page.getByRole("status")).toContainText("bloqueado");
 
@@ -87,9 +95,9 @@ test.describe("admin", () => {
     await expect(victim).toHaveURL(/\/login/);
 
     await page.goto(`/users?q=${encodeURIComponent(user.email)}&status=inactive`);
-    const row = page.getByRole("row").filter({ hasText: user.email });
+    const row = listRow(page, "Usuarios", user.email);
     await expect(row).toContainText("Bloqueado");
-    await row.getByRole("button", { name: /Desbloquear/ }).click();
+    await (await openRow(page, "Usuarios", user.name)).getByRole("button", { name: /Desbloquear/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Desbloquear" }).click();
     await expect(page.getByRole("status")).toContainText("desbloqueado");
 
