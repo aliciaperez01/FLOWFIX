@@ -95,6 +95,9 @@
   --nav-active: rgb(244 250 255 / .08); /* 4.89:1 con --nav-fg (§6.4) */
   --nav-control: rgb(244 250 255 / .1);
   --nav-control-hover: rgb(244 250 255 / .2);
+  /* Neo sobre el menú pizarra (interruptor de tema, #51): sombra y luz ajustadas al fondo del menú */
+  --nav-neo-dark: rgb(0 0 0 / .3);
+  --nav-neo-light: rgb(255 255 255 / .14);
   /* §6.6 logo: degradado y loseta comunes a ambos temas */
   --brand-from: #4C5FD5;
   --brand-to: #9B7BF0;
@@ -189,6 +192,8 @@
     --on-struct: #F4FAFF;
     --neo-dark: rgb(0 0 0 / .5);
     --neo-light: rgb(255 255 255 / .045);
+    --nav-neo-dark: rgb(0 0 0 / .6);
+    --nav-neo-light: rgb(255 255 255 / .07);
     --glass-bg: rgb(34 43 47 / .7);
     --glass-border: rgb(255 255 255 / .09);
     --glass-shadow: rgb(0 0 0 / .4);
@@ -229,6 +234,8 @@
   --on-struct: #F4FAFF;
   --neo-dark: rgb(0 0 0 / .5);
   --neo-light: rgb(255 255 255 / .045);
+  --nav-neo-dark: rgb(0 0 0 / .6);
+  --nav-neo-light: rgb(255 255 255 / .07);
   --glass-bg: rgb(34 43 47 / .7);
   --glass-border: rgb(255 255 255 / .09);
   --glass-shadow: rgb(0 0 0 / .4);
@@ -419,6 +426,12 @@
 /* ------------------------------------------------------------------ */
 /* Navegación lateral plegable (AppShell)                              */
 /* ------------------------------------------------------------------ */
+
+/* Neo dentro del menú: las utilidades neo-* usan las sombras del fondo pizarra. */
+.flow-side-neo {
+  --neo-dark: var(--nav-neo-dark);
+  --neo-light: var(--nav-neo-light);
+}
 
 /* Sin capa: debe ganar a las utilidades de padding de los componentes. */
 .flow-side {

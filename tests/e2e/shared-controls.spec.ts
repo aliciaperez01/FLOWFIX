@@ -91,6 +91,22 @@ test("CA-2: el tema se cambia bajo «Actividad», funciona plegado y persiste al
   });
   expect(after, "el interruptor va bajo «Actividad»").toBe(true);
 
+  // #51 (interruptor neomórfico): con Tab recibe foco visible y conserva aria-pressed.
+  const themeToggle = sidebar.getByRole("button", { name: "Modo oscuro" });
+  const look = () => themeToggle.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { visible: el.matches(":focus-visible"), outline: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 ? `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}` : "none", shadow: s.boxShadow };
+  });
+  const idle = await look();
+  await sidebar.getByRole("link", { name: "Actividad" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(themeToggle).toBeFocused();
+  const ring = await look();
+  expect(ring.visible, ":focus-visible con teclado").toBe(true);
+  expect(ring.outline !== "none" || ring.shadow !== idle.shadow, `anillo de foco visible ${JSON.stringify({ idle, ring })}`).toBe(true);
+  await expect(themeToggle).toHaveAttribute("aria-pressed", "false");
+  await page.mouse.click(5, 5); // quitar el foco antes de seguir
+
   // Plegado
   await sidebar.getByRole("button", { name: "Plegar menú" }).click();
   await expect(sidebar.getByRole("button", { name: "Desplegar menú" })).toBeVisible();

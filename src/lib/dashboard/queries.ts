@@ -1,5 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { logServerError } from "@/lib/errors/log";
+import { entriesForDay, type PlanningEntry } from "@/lib/planning/board";
+import { getPlanningSource } from "@/lib/planning/queries";
 import { createClient } from "@/lib/supabase/server";
 import {
   addDaysToKey,
@@ -10,9 +12,7 @@ import {
   formatMonth,
   formatMonthShort,
   formatWeekRange,
-  groupByMonthDay,
   groupByWeekDay,
-  monthDayKeys,
   monthOfKey,
   startOfWeekKey,
   weekDayKeys,
@@ -37,14 +37,6 @@ export type WeekBoardData = {
   monday: string;
   today: string;
   /* Los 7 días (lunes → domingo). */
-  days: WeekColumn<DashboardOrder>[];
-};
-
-export type MonthBoardData = {
-  /* Mes mostrado (`YYYY-MM`). */
-  month: string;
-  today: string;
-  /* Todos los días del mes, con sus órdenes por hora. */
   days: WeekColumn<DashboardOrder>[];
 };
 
@@ -207,20 +199,38 @@ export async function getWeekBoard(monday: string, today: string): Promise<WeekB
   };
 }
 
-/* Mes del panel (#41): todos los días de `month` (`YYYY-MM`). */
-export async function getMonthBoard(month: string, today: string): Promise<MonthBoardData> {
+/*
+ * Técnicos en jornada hoy (§6.4, #51): una fila por técnico activo con sus
+ * órdenes de `today` (Europe/Madrid, por solape con el día, como
+ * Planificación: reutiliza su lectura y su reparto). Estado: «En curso» si
+ * tiene en curso una orden de hoy (o de varios días que abarca hoy);
+ * «Asignada» si tiene órdenes hoy y aún no ha iniciado ninguna; «Libre» si
+ * no tiene. Guard en `getPlanningSource` (RN-05).
+ */
+export type TechnicianDayState = "in_progress" | "assigned" | "free";
+
+export type TechnicianDay = {
+  id: string;
+  name: string;
+  state: TechnicianDayState;
+  orders: PlanningEntry[];
+};
+
+export async function getTechniciansToday(today: string): Promise<TechnicianDay[]> {
   await requireRole("admin");
-  const keys = monthDayKeys(month);
-  const orders = await listCalendarOrders(
-    zonedMidnightToIso(keys[0]),
-    zonedMidnightToIso(keys[keys.length - 1], 1),
-    "dashboard.month",
-  );
-  return {
-    month,
-    today,
-    days: groupByMonthDay(month, today, orders, (order) => order.scheduled_start),
-  };
+  const { orders, technicians } = await getPlanningSource(today, 1);
+  const entries = entriesForDay(today, orders);
+  return technicians
+    .map(({ id, name }) => {
+      const own = entries.filter((order) => order.technician_id === id);
+      const state: TechnicianDayState = own.some((order) => order.status === "in_progress")
+        ? "in_progress"
+        : own.length > 0
+          ? "assigned"
+          : "free";
+      return { id, name, state, orders: own };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
 /* Indicadores, pendientes y técnicos asignables (todo salvo el calendario). */

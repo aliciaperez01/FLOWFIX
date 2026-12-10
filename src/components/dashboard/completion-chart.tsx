@@ -47,13 +47,14 @@ export function CompletionLineChart({
   const current = active === null ? null : periods[active];
 
   return (
-    <figure className="flex flex-col gap-2">
+    <figure className="flex min-h-0 flex-1 flex-col gap-2">
       <figcaption className="sr-only">{title}</figcaption>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5">
+      {/* Crece con la tarjeta (#51); mínimo 9rem para que se lea en móvil. */}
+      <div className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(9rem,1fr)_auto] gap-x-1.5">
         {/* Eje Y */}
         <div
           aria-hidden="true"
-          className="relative h-36 w-6 text-right text-[0.625rem] text-muted-foreground tabular-nums"
+          className="relative h-full w-6 text-right text-[0.625rem] text-muted-foreground tabular-nums"
         >
           {ticks.map((tick) => (
             <span
@@ -67,7 +68,7 @@ export function CompletionLineChart({
         </div>
 
         {/* Área de dibujo */}
-        <div className="relative h-36" onMouseLeave={() => setActive(null)}>
+        <div className="relative h-full" onMouseLeave={() => setActive(null)}>
           <svg
             aria-hidden="true"
             viewBox="0 0 100 100"
