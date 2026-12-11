@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { WorkOrderBillingSection } from "@/components/billing/work-order-billing";
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
 import { PriorityChip } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
 import { WorkOrderActions, WorkOrderDetailSections } from "@/components/work-orders/work-order-detail";
 import { requireRole } from "@/lib/auth/session";
+import { getWorkOrderBilling, listServices } from "@/lib/billing/queries";
 import { getWorkOrder, listWorkOrderHistory, listWorkOrderOptions } from "@/lib/work-orders/queries";
 
 type Props = { params: Promise<{ id: string }> };
@@ -25,16 +27,19 @@ export const instant = false;
 
 /*
  * Detalle de una orden para el admin (F-OT-6): datos, acciones según el estado
- * (las mismas de la lista, SPEC §4) e historial de solo lectura. La
+ * (las mismas de la lista, SPEC §4), servicios e importe (F-OT-7, solo aquí:
+ * el modal del panel no los carga) e historial de solo lectura. La
  * presentación se comparte con el modal del panel (#41).
  */
 export default async function WorkOrderDetailPage({ params }: Props) {
   await requireRole("admin");
   const order = await getWorkOrder((await params).id);
   if (!order) notFound();
-  const [history, options] = await Promise.all([
+  const [history, options, billing, services] = await Promise.all([
     listWorkOrderHistory(order.id),
     listWorkOrderOptions(),
+    getWorkOrderBilling(order.id),
+    listServices("all"),
   ]);
 
   return (
@@ -58,7 +63,11 @@ export default async function WorkOrderDetailPage({ params }: Props) {
 
       <ActionAnnouncer>
         <WorkOrderActions order={order} technicians={options.technicians} />
-        <WorkOrderDetailSections order={order} history={history} />
+        <WorkOrderDetailSections
+          order={order}
+          history={history}
+          billing={<WorkOrderBillingSection order={order} billing={billing} services={services} />}
+        />
       </ActionAnnouncer>
     </div>
   );

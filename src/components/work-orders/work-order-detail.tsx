@@ -51,17 +51,21 @@ export function WorkOrderActions({
 /*
  * Cliente, trabajo e historial. `layout="page"`: dos columnas en escritorio;
  * `"dialog"`: una columna. `idPrefix` evita ids repetidos en la misma página.
+ * `billing`: sección «Servicios e importe» (F-OT-7), solo en la página del
+ * admin; el modal del panel no la recibe.
  */
 export function WorkOrderDetailSections({
   order,
   history,
   layout = "page",
   idPrefix = "work-order",
+  billing,
 }: {
   order: WorkOrderDetail;
   history: WorkOrderHistoryEntry[];
   layout?: "page" | "dialog";
   idPrefix?: string;
+  billing?: ReactNode;
 }) {
   const date = (iso: string | null) => formatDateTime(iso) ?? EMPTY;
   const ids = {
@@ -115,6 +119,7 @@ export function WorkOrderDetailSections({
             </div>
           ) : null}
         </section>
+        {billing}
       </div>
 
       <section aria-labelledby={ids.history} className={cn(SECTION_CLASS, page && "self-start")}>

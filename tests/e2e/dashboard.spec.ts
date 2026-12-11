@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { signIn } from "../integration/helpers";
+import { createOrder, SEED, signIn } from "../integration/helpers";
 import {
   startOfWeekKey,
   zonedMidnightToIso,
@@ -297,8 +297,17 @@ test("Técnicos en jornada hoy (#51): fila por técnico con estado y n.º; modal
   await admin.rpc("cancel_work_order", { p_id: assignedId });
 });
 
-test("Gráfico (E3): selector Día/Semana/Mes en ?chart= (#51: sin view/month), valores con ratón y teclado, sin desbordar a 1280 y 390", async ({ page }) => {
+test("Gráfico (E3, #49 F-PAN-1 «Ganancias vs completadas»): selector Día/Semana/Mes en ?chart= (#51: sin view/month), valores con ratón y teclado, sin desbordar a 1280 y 390", async ({ page }) => {
   test.slow();
+  // Una orden con líneas completada ahora: el gráfico no cae en el estado vacío.
+  const admin = await signIn("admin@flow.local");
+  const { data: svc } = await admin.rpc("create_service", { p_name: `E2E chart ${Date.now()}`, p_description: null, p_unit_price_cents: 4000, p_vat_rate: 21 });
+  const done = await createOrder(admin, { status: "assigned", technician_id: SEED.tech1 });
+  expect((await admin.rpc("set_work_order_lines", { p_id: done, p_lines: [{ service_id: svc, quantity: 1 }] })).error).toBeNull();
+  const tech = await signIn("tecnico1@flow.local");
+  for (const status of ["in_progress", "completed"]) {
+    expect((await tech.from("work_orders").update({ status, ...(status === "completed" ? { resolution_notes: "Hecho" } : {}) }).eq("id", done)).error).toBeNull();
+  }
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
   await page.goto("/dashboard");
@@ -306,7 +315,8 @@ test("Gráfico (E3): selector Día/Semana/Mes en ?chart= (#51: sin view/month), 
   const nav = page.getByRole("navigation", { name: "Periodo del gráfico" });
   await expect(nav.getByRole("link", { name: "Día" })).toHaveAttribute("aria-current", "page");
   // #53: el donut también es una figura; se acota a la tarjeta del gráfico de líneas.
-  const figure = page.locator('main [aria-labelledby="completion-chart-title"]').getByRole("figure", { name: /Programadas y completadas|esta semana/i });
+  const figure = page.locator('main [aria-labelledby="completion-chart-title"]').getByRole("figure", { name: /^Ganancias sin IVA y órdenes completadas, / });
+  await expect(page.locator("#completion-chart-title")).toHaveText("Ganancias vs completadas");
   await expect(figure.getByRole("img")).toHaveCount(5); // lun–vie
   for (const [label, range, count] of [["Semana", "week", 8], ["Mes", "month", 6]] as const) {
     await nav.getByRole("link", { name: label }).click();
@@ -318,11 +328,11 @@ test("Gráfico (E3): selector Día/Semana/Mes en ?chart= (#51: sin view/month), 
   // Valores: ratón y teclado.
   const periods = figure.getByRole("img");
   await periods.first().hover();
-  await expect(figure.getByText(/^\d+ programadas$/)).toBeVisible();
+  await expect(figure.getByText(/\s€ sin IVA$/)).toBeVisible();
   await page.mouse.move(5, 890);
   await periods.last().focus();
-  await expect(figure.getByText(/^\d+ completadas$/)).toBeVisible();
-  await expect(periods.last()).toHaveAccessibleName(/: \d+ programadas, \d+ completadas$/);
+  await expect(figure.getByText(/^\d+ completadas?$/)).toBeVisible();
+  await expect(periods.last()).toHaveAccessibleName(/: [\d.,\s]+€ de ganancias, \d+ completadas?$/);
   await expect(figure.getByRole("table")).toHaveCount(1);
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);

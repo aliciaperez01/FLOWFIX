@@ -1,3 +1,4 @@
+import { formatMoney, formatVat } from "@/lib/billing/money";
 import type { ActivityAction, ActivityEntityType } from "./filters";
 
 /*
@@ -15,6 +16,9 @@ export const ACTION_LABEL: Record<ActivityAction, string> = {
   assign: "Asignar",
   status_change: "Cambio de estado",
   cancel: "Cancelar",
+  send: "Enviar",
+  accept: "Aceptar",
+  reject: "Rechazar",
 };
 
 export const ENTITY_TYPE_LABEL: Record<ActivityEntityType, string> = {
@@ -22,6 +26,8 @@ export const ENTITY_TYPE_LABEL: Record<ActivityEntityType, string> = {
   technician: "Técnico",
   work_order: "Orden",
   profile: "Usuario",
+  service: "Servicio",
+  quote: "Presupuesto",
 };
 
 const STATUS_TEXT: Record<string, string> = {
@@ -42,6 +48,20 @@ const WORK_ORDER_FIELD_TEXT: Record<string, string> = {
   type: "tipo",
   scheduled_start: "inicio",
   scheduled_end: "fin",
+};
+
+/* Campos de un servicio que update_service guarda solo si cambian (`name` va siempre: no se lista). */
+const SERVICE_FIELD_TEXT: Record<string, string> = {
+  description: "descripción",
+  unit_price_cents: "precio",
+  vat_rate: "IVA",
+};
+
+const QUOTE_STATUS_TEXT: Record<string, string> = {
+  draft: "Borrador",
+  sent: "Enviado",
+  accepted: "Aceptado",
+  rejected: "Rechazado",
 };
 
 type Details = Record<string, unknown>;
@@ -90,7 +110,10 @@ export function summarizeActivity(
         const fields = Object.keys(WORK_ORDER_FIELD_TEXT)
           .filter((key) => key in d)
           .map((key) => WORK_ORDER_FIELD_TEXT[key]);
-        return fields.length ? `Cambios: ${fields.join(", ")}` : null;
+        if (fields.length) return `Cambios: ${fields.join(", ")}`;
+        /* set_work_order_lines (#49): details.lines = [{service_id, description, quantity}]. */
+        if (Array.isArray(d.lines)) return `Líneas de servicio: ${linesText(d.lines.length)}`;
+        return null;
       }
       case "assign": {
         const from = tech(d.from_technician_id);
@@ -111,6 +134,9 @@ export function summarizeActivity(
     return null;
   }
 
+  if (entityType === "service") return summarizeService(action, d);
+  if (entityType === "quote") return summarizeQuote(action, d);
+
   if (entityType === "profile" && action === "create") {
     const role = ROLE_TEXT[text(d.role) ?? ""];
     return role ? `Rol: ${role}` : null;
@@ -119,5 +145,47 @@ export function summarizeActivity(
   /* Registros antiguos (antes de `activate`): reactivación guardada como update + is_active. */
   if (action === "update" && d.is_active === true) return "Reactivación";
 
+  return null;
+}
+
+const num = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+const linesText = (n: number) => (n === 1 ? "1 línea" : `${n} líneas`);
+
+/* Servicios (#49): details de create_service y update_service (DATABASE §4). */
+function summarizeService(action: string, d: Details): string | null {
+  if (action === "create") {
+    const price = num(d.unit_price_cents);
+    const vat = num(d.vat_rate);
+    if (price === null) return null;
+    return vat === null ? formatMoney(price) : `${formatMoney(price)} · IVA ${formatVat(vat)}`;
+  }
+  if (action === "update") {
+    const fields = Object.keys(SERVICE_FIELD_TEXT)
+      .filter((key) => key in d)
+      .map((key) => SERVICE_FIELD_TEXT[key]);
+    return fields.length ? `Cambios: ${fields.join(", ")}` : null;
+  }
+  return null;
+}
+
+/* Presupuestos (#49): save_quote {code, client_id, lines}, reject_quote {code, from_status}, accept_quote {code, work_order_id, work_order_code}. */
+function summarizeQuote(action: string, d: Details): string | null {
+  switch (action) {
+    case "create":
+    case "update": {
+      const lines = num(d.lines);
+      return lines === null ? null : linesText(lines);
+    }
+    case "reject": {
+      const from = QUOTE_STATUS_TEXT[text(d.from_status) ?? ""];
+      return from ? `Estado anterior: ${from}` : null;
+    }
+    case "accept": {
+      const order = text(d.work_order_code);
+      return order ? `Orden ${order} creada` : null;
+    }
+  }
   return null;
 }

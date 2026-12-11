@@ -54,6 +54,8 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Usuarios" })).toBeVisible();
 
     const tech = await createViaUi(page, "Técnico");
+    // La lista va paginada de 10 y ordenada por nombre: se filtra por email para encontrar la fila.
+    await page.goto(`/users?q=${encodeURIComponent(tech.email)}`);
     await expect(listRow(page, "Usuarios", tech.email)).toContainText("Activo");
     await page.goto(`/technicians?q=${encodeURIComponent(tech.name)}`);
     await expect(listRow(page, "Técnicos", tech.name)).toBeVisible();
