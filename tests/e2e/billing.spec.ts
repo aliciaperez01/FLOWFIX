@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-import { createClientRow, signIn } from "../integration/helpers";
+import { createClientRow, createOrder, SEED, signIn } from "../integration/helpers";
 import { waitForHydration } from "./helpers";
 
 /*
@@ -74,8 +74,48 @@ test("admin: servicio → presupuesto → enviar → aceptar crea la orden; Acti
   await expect(detail.getByText("Aceptado").first()).toBeVisible();
 });
 
+/* Orden asignada al técnico 1 con una línea de 40 € + 21 % (ronda 2, F-OT-7). */
+async function orderWithLine() {
+  const admin = await signIn("admin@flow.local");
+  const { data: svc, error } = await admin.rpc("create_service", { p_name: `E2E línea ${randomUUID().slice(0, 8)}`, p_description: null, p_unit_price_cents: 4000, p_vat_rate: 21 });
+  expect(error).toBeNull();
+  const id = await createOrder(admin, { status: "assigned", technician_id: SEED.tech1, title: `E2E servicios ${randomUUID().slice(0, 6)}` });
+  expect((await admin.rpc("set_work_order_lines", { p_id: id, p_lines: [{ service_id: svc, quantity: 1 }] })).error).toBeNull();
+  return id;
+}
+
+test("admin (F-OT-7): «Servicios e importe» en el detalle; error en la línea concreta y guardar", async ({ page }) => {
+  test.setTimeout(90_000);
+  const id = await orderWithLine();
+  await login(page, "admin@flow.local", /\/dashboard$/);
+  await page.goto(`/work-orders/${id}`);
+  await waitForHydration(page);
+  const section = page.getByRole("region", { name: "Servicios e importe" });
+  await expect(section.getByText("48,40 €").first()).toBeVisible(); // 40 € + 21 %
+  await section.getByRole("button", { name: /^Editar servicios/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Servicios de la orden OT-/ });
+  await dialog.getByRole("button", { name: "Añadir línea" }).click();
+  await dialog.getByLabel("Cantidad de la línea 1").fill("0");
+  await dialog.getByRole("button", { name: "Guardar servicios" }).click();
+  await expect(dialog.getByLabel("Cantidad de la línea 1")).toHaveAccessibleDescription("Cantidad mayor que 0");
+  await expect(dialog.getByLabel("Servicio de la línea 2")).toHaveAccessibleDescription("Elige un servicio");
+  await expect(dialog.getByLabel("Cantidad de la línea 1")).toBeFocused(); // primera con error
+  await expect(dialog.getByLabel("Cantidad de la línea 2")).not.toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Quitar línea 2" }).click();
+  await dialog.getByLabel("Cantidad de la línea 1").fill("2");
+  await dialog.getByRole("button", { name: "Guardar servicios" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(section.getByText("96,80 €").first()).toBeVisible(); // precio guardado × 2
+});
+
 test("técnico: no accede a Servicios ni a Presupuestos ni ve precios (RN-07)", async ({ page }) => {
+  const own = await orderWithLine();
   await login(page, "tecnico1@flow.local", /\/my-orders$/);
+  // Su propia orden con líneas: sin importes (ronda 2).
+  await page.goto(`/my-orders/${own}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("main").getByText("€")).toHaveCount(0);
+  await expect(page.getByText("Servicios e importe")).toHaveCount(0);
   for (const path of ["/activity/services", "/activity/quotes"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/my-orders$/);

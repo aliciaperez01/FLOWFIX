@@ -20,7 +20,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { getDashboardData, getDashboardSummary, getTechniciansToday, getCompletionChart, getOrdersByType } = await import("@/lib/dashboard/queries");
+const { getDashboardData, getDashboardSummary, getTechniciansToday, getEarningsChart, getOrdersByType } = await import("@/lib/dashboard/queries");
+const { lineAmounts } = await import("@/lib/billing/money");
 const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
 const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
   "@/lib/work-orders/dates"
@@ -249,13 +250,20 @@ describe("Issue #31 · getDashboardData", () => {
     expect(Object.keys(summary).sort()).toEqual(["inProgress", "pending", "technicians"]); // F2: «Completadas · semana» ya no está en el panel
   });
 
-  it("E3 (#41): gráfico programadas (scheduled_start, sin canceladas) y completadas (completed_at) por Día/Semana/Mes en Madrid = BD", async () => {
+  it("E3 (#49 F-PAN-1): ganancias (base sin IVA de completadas por completed_at) y completadas por Día/Semana/Mes en Madrid = earnings_series = BD", async () => {
     const today = zonedTodayKey();
     const monday = startOfWeekKey(today);
-    // Propias: lunes 00:00 Madrid (domingo en UTC) cuenta el lunes; una cancelada no cuenta; una completada ahora.
-    await order({ scheduled_start: zonedMidnightToIso(monday) });
-    await cancel(await order({ scheduled_start: zonedMidnightToIso(monday, 1) }));
-    await complete(await signIn("tecnico1@flow.local"), await order({ status: "assigned", technician_id: SEED.tech1 }));
+    // Propia: orden con líneas (2 × 33,33 € al 21 %, base 66,66 €) completada ahora; otra con líneas cancelada no cuenta.
+    const { data: svc, error: svcErr } = await admin.rpc("create_service", { p_name: `Dash svc ${randomUUID().slice(0, 8)}`, p_description: null, p_unit_price_cents: 3333, p_vat_rate: 21 });
+    if (svcErr) throw new Error(svcErr.message);
+    const withLines = async (fields: Record<string, unknown>) => {
+      const id = await order(fields);
+      const { error } = await admin.rpc("set_work_order_lines", { p_id: id, p_lines: [{ service_id: svc, quantity: 2 }] });
+      if (error) throw new Error(error.message);
+      return id;
+    };
+    await complete(await signIn("tecnico1@flow.local"), await withLines({ status: "assigned", technician_id: SEED.tech1 }));
+    await cancel(await withLines({}));
 
     const add = (m: string, n: number) => {
       const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
@@ -269,33 +277,49 @@ describe("Issue #31 · getDashboardData", () => {
     } as const;
     for (const range of ["day", "week", "month"] as const) {
       const buckets = ranges[range];
+      const from = zonedMidnightToIso(buckets[0][0]);
+      const to = zonedMidnightToIso(buckets[buckets.length - 1][1]);
+      // Cálculo independiente desde las tablas (fórmula DATABASE §3, base sin IVA) y la RPC de referencia.
       const direct = async () => {
-        const from = zonedMidnightToIso(buckets[0][0]);
-        const to = zonedMidnightToIso(buckets[buckets.length - 1][1]);
-        const [sch, com] = await Promise.all([
-          admin.from("work_orders").select("scheduled_start").neq("status", "cancelled").gte("scheduled_start", from).lt("scheduled_start", to).limit(10000),
-          admin.from("work_orders").select("completed_at").eq("status", "completed").gte("completed_at", from).lt("completed_at", to).limit(10000),
-        ]);
-        const count = (rows: { [k: string]: unknown }[] | null, col: string) =>
-          buckets.map(([a, b]) => (rows ?? []).filter((r) => { const k = zonedDateKey(r[col] as string)!; return k >= a && k < b; }).length);
-        return { scheduled: count(sch.data, "scheduled_start"), completed: count(com.data, "completed_at") };
+        const { data: done } = await admin.from("work_orders").select("id, completed_at").eq("status", "completed").gte("completed_at", from).lt("completed_at", to).limit(10000);
+        const ids = (done ?? []).map((o) => o.id);
+        const lines: { work_order_id: string; quantity: number; unit_price_cents: number; vat_rate: number }[] = [];
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data } = await admin.from("work_order_lines").select("work_order_id, quantity, unit_price_cents, vat_rate").in("work_order_id", ids.slice(i, i + 200));
+          lines.push(...(data ?? []));
+        }
+        const baseOf = new Map<string, number>();
+        for (const l of lines) baseOf.set(l.work_order_id, (baseOf.get(l.work_order_id) ?? 0) + lineAmounts({ quantity: Number(l.quantity), unit_price_cents: l.unit_price_cents, vat_rate: Number(l.vat_rate) }).base_cents);
+        const inBucket = (o: { completed_at: string | null }, [a, b]: readonly string[]) => { const k = zonedDateKey(o.completed_at as string)!; return k >= a && k < b; };
+        const { data: rpc, error } = await admin.rpc("earnings_series", { p_from: from, p_to: to, p_bucket: range });
+        if (error) throw new Error(error.message);
+        return {
+          earnings: buckets.map((bk) => (done ?? []).filter((o) => inBucket(o, bk)).reduce((acc, o) => acc + (baseOf.get(o.id) ?? 0), 0)),
+          completed: buckets.map((bk) => (done ?? []).filter((o) => inBucket(o, bk)).length),
+          rpc: (rpc as { bucket_start: string; earnings_cents: number; completed_count: number }[]).map((r) => [zonedDateKey(r.bucket_start), Number(r.earnings_cents), Number(r.completed_count)]),
+        };
       };
       let before = await direct();
-      let chart = await getCompletionChart(range, today);
+      let chart = await getEarningsChart(range, today);
       let after = await direct();
       if (JSON.stringify(before) !== JSON.stringify(after)) {
         before = await direct();
-        chart = await getCompletionChart(range, today);
+        chart = await getEarningsChart(range, today);
         after = await direct();
       }
       expect(chart.range).toBe(range);
       expect(chart.periods, range).toHaveLength(buckets.length);
-      expect(chart.periods.map((p) => p.scheduled), `${range} programadas`).toEqual(after.scheduled);
-      expect(chart.periods.map((p) => p.completed), `${range} completadas`).toEqual(after.completed);
+      // earnings_series devuelve todos los tramos (también vacíos) con inicio en Madrid.
+      expect(after.rpc.map((r) => r[0]), `${range} tramos`).toEqual(buckets.map((bk) => bk[0]));
+      expect(chart.periods.map((p) => p.earningsCents), `${range} = earnings_series`).toEqual(after.rpc.map((r) => r[1]));
+      expect(chart.periods.map((p) => p.completed), `${range} completadas = earnings_series`).toEqual(after.rpc.map((r) => r[2]));
+      expect(chart.periods.map((p) => p.earningsCents), `${range} ganancias = BD (sin IVA)`).toEqual(after.earnings);
+      expect(chart.periods.map((p) => p.completed), `${range} completadas = BD`).toEqual(after.completed);
       if (range !== "day") expect(chart.periods.at(-1)!.isCurrent, "el último periodo es el actual").toBe(true);
+      // La propia (base 6666 c, no 8066 con IVA) entra en el periodo actual.
+      const current = chart.periods.find((p) => p.isCurrent);
+      if (current) expect(current.earningsCents).toBeGreaterThanOrEqual(6666);
     }
-    const day = await getCompletionChart("day", today);
-    expect(day.periods[0].scheduled).toBeGreaterThanOrEqual(1); // la del lunes 00:00 Madrid
   });
 
   it("#53 CA-3: órdenes por tipo = no canceladas del rango de ?chart (mismo que el gráfico de líneas) y cuadran con la BD", async () => {
@@ -325,20 +349,16 @@ describe("Issue #31 · getDashboardData", () => {
       };
       let before = await direct();
       let byType = await getOrdersByType(range, today);
-      let chart = await getCompletionChart(range, today);
       let after = await direct();
       if (JSON.stringify(before) !== JSON.stringify(after)) {
         before = await direct();
         byType = await getOrdersByType(range, today);
-        chart = await getCompletionChart(range, today);
         after = await direct();
       }
       expect(byType.range).toBe(range);
       const got = Object.fromEntries(byType.slices.filter((s) => s.count > 0).map((s) => [s.type, s.count]));
       expect(got, range).toEqual(after);
       expect(byType.total).toBe(byType.slices.reduce((a, s) => a + s.count, 0));
-      // Mismo rango que «Programadas» del gráfico de líneas.
-      expect(byType.total, range + " = suma programadas").toBe(chart.periods.reduce((a, p) => a + p.scheduled, 0));
       expect(byType.slices.find((s) => s.type === "locksmith")!.count).toBeGreaterThanOrEqual(1);
     }
     // Sin sesión de admin: redirige.
@@ -448,7 +468,7 @@ describe("Issue #31 · getDashboardData", () => {
     try {
       await expect(getDashboardData("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getTechniciansToday("2026-12-03")).rejects.toThrow(/REDIRECT/);
-      await expect(getCompletionChart("week", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getEarningsChart("week", "2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getDashboardSummary("2026-12-03")).rejects.toThrow(/REDIRECT/);
       // Aun siendo una orden suya: el detalle del modal es solo para admin.
       await expect(loadWorkOrderDetailAction(id)).rejects.toThrow(/REDIRECT/);

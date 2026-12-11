@@ -15,7 +15,8 @@ const { CalendarDialogContext } = await import("@/components/dashboard/calendar-
 const { DayHeader, WeekendNotice } = await import("@/components/dashboard/day-parts");
 const { InProgressCard } = await import("@/components/dashboard/in-progress-card");
 const { StatusLegend } = await import("@/components/flow/status-badge");
-const { CompletionLineChart } = await import("@/components/dashboard/completion-chart");
+const { EarningsChart } = await import("@/components/dashboard/earnings-chart");
+const { EarningsChartCard } = await import("@/components/dashboard/earnings-chart-card");
 const { ScheduledWeekCard } = await import("@/components/dashboard/scheduled-week-card");
 
 beforeAll(() => {
@@ -131,31 +132,45 @@ describe("Issue #41 · calendario del panel", () => {
     expect(toggle.textContent).toBe("Ver 3 más");
   });
 
-  it("E3: gráfico accesible: título, valores por periodo con teclado/ratón y tabla oculta", () => {
+  it("E3 (#49 F-PAN-1): «Ganancias vs completadas» accesible: valores por periodo con teclado/ratón, tabla oculta y estado vacío", () => {
     const periods = [
-      { key: "a", label: "lun 7", longLabel: "Lunes 7 de diciembre", scheduled: 4, completed: 2, isCurrent: false },
-      { key: "b", label: "mar 8", longLabel: "Martes 8 de diciembre", scheduled: 3, completed: 3, isCurrent: true },
+      { key: "a", label: "lun 7", longLabel: "Lunes 7 de diciembre", earningsCents: 12050, completed: 2, isCurrent: false },
+      { key: "b", label: "mar 8", longLabel: "Martes 8 de diciembre", earningsCents: 0, completed: 0, isCurrent: true },
     ];
-    render(<CompletionLineChart periods={periods} title="Programadas y completadas: esta semana" />);
+    render(<EarningsChart periods={periods} title="Ganancias sin IVA y órdenes completadas, esta semana, por día" />);
     // Nombre accesible de <figure> por <figcaption> (jsdom no lo calcula; en navegador lo cubre el E2E).
     const figure = document.querySelector("figure") as HTMLElement;
-    expect(figure.querySelector("figcaption")?.textContent).toBe("Programadas y completadas: esta semana");
-    const points = within(figure).getAllByRole("img", { name: /programadas/ });
-    expect(points.map((p) => p.getAttribute("aria-label"))).toEqual([
-      "Lunes 7 de diciembre: 4 programadas, 2 completadas",
-      "Martes 8 de diciembre: 3 programadas, 3 completadas",
+    expect(figure.querySelector("figcaption")?.textContent).toBe("Ganancias sin IVA y órdenes completadas, esta semana, por día");
+    const points = within(figure).getAllByRole("img", { name: /ganancias/ });
+    // formatMoney separa cifra y € con espacio de no separación.
+    expect(points.map((p) => p.getAttribute("aria-label")?.replace(/\s/g, " "))).toEqual([
+      "Lunes 7 de diciembre: 120,50 € de ganancias, 2 completadas",
+      "Martes 8 de diciembre: 0,00 € de ganancias, 0 completadas",
     ]);
     for (const p of points) expect(p.tabIndex).toBe(0);
     fireEvent.focus(points[0]);
-    expect(within(figure).getByText("4 programadas")).toBeTruthy();
+    expect(within(figure).getByText(/120,50\s€ sin IVA/)).toBeTruthy();
     fireEvent.blur(points[0]);
-    expect(within(figure).queryByText("4 programadas")).toBeNull();
+    expect(within(figure).queryByText(/120,50\s€ sin IVA/)).toBeNull();
     fireEvent.mouseEnter(points[1]);
-    expect(within(figure).getByText("3 completadas")).toBeTruthy();
-    const table = within(figure).getByRole("table", { name: "Programadas y completadas: esta semana" });
+    expect(within(figure).getByText("0 completadas")).toBeTruthy();
+    const table = within(figure).getByRole("table", { name: "Ganancias sin IVA y órdenes completadas, esta semana, por día" });
     expect(table.closest(".sr-only")).not.toBeNull();
-    const cells = within(table).getAllByRole("row").slice(1).map((r) => r.textContent);
-    expect(cells).toEqual(["Lunes 7 de diciembre42", "Martes 8 de diciembre33"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Periodo", "Ganancias sin IVA", "Completadas"]);
+    const cells = within(table).getAllByRole("row").slice(1).map((r) => r.textContent?.replace(/\s/g, " "));
+    expect(cells).toEqual(["Lunes 7 de diciembre120,50 €2", "Martes 8 de diciembre0,00 €0"]);
+    cleanup();
+
+    // Tarjeta: título y estado vacío sin gráfico cuando no hay completadas ni ganancias.
+    const empty = periods.map((p) => ({ ...p, earningsCents: 0, completed: 0 }));
+    render(<EarningsChartCard chart={{ range: "day", periods: empty }} tools={null} />);
+    expect(screen.getByRole("heading", { name: "Ganancias vs completadas" })).toBeTruthy();
+    expect(screen.getByText("Sin órdenes completadas en este periodo.")).toBeTruthy();
+    expect(document.querySelector("figure")).toBeNull();
+    cleanup();
+    render(<EarningsChartCard chart={{ range: "week", periods }} tools={null} />);
+    expect(document.querySelector("figure")).not.toBeNull();
+    expect(screen.queryByText("Sin órdenes completadas en este periodo.")).toBeNull();
   });
 
   it("F2: «Programadas · semana»: total lun–vie (sin sáb/dom), número visible por día y hoy resaltado", () => {

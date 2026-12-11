@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createClientRow, signIn } from "./helpers";
+import { createClientRow, createOrder, SEED, signIn } from "./helpers";
 
 const session: { client?: SupabaseClient } = {};
 
@@ -56,6 +56,11 @@ async function newQuote(lines: { service_id: string; quantity: string }[]): Prom
   const code = /PRE-\d+/.exec(res.message ?? "")![0];
   const { data } = await admin.from("quotes").select("id").eq("code", code).single();
   return { id: data!.id, code };
+}
+
+async function setLines(id: string, lines: Record<string, string>[]) {
+  as(admin);
+  return actions.setWorkOrderLinesAction(idle, form({ id, lines: JSON.stringify(lines) }));
 }
 
 const status = (id: string, intent: "send" | "reject") =>
@@ -175,10 +180,82 @@ describe("Registro · seed de #49 (criterio 6)", () => {
   });
 });
 
+describe("F-OT-7 / RN-08 · líneas de la orden (ronda 2)", () => {
+  it("las existentes conservan nombre, precio e IVA aunque cambie el catálogo o se desactive; las nuevas toman el precio actual; las omitidas se borran", async () => {
+    const a = await newService("10", "21");
+    const b = await newService("20", "10");
+    const c = await newService("5", "21");
+    const id = await createOrder(admin, { client_id: clientId });
+    let res = await setLines(id, [{ service_id: a.id, quantity: "2" }, { service_id: b.id, quantity: "1" }]);
+    expect(res.status, res.message ?? "").toBe("success");
+    const first = await queries.getWorkOrderBilling(id);
+    expect(first.lines.map((l) => [l.description, l.unit_price_cents, Number(l.vat_rate), Number(l.quantity)])).toEqual([[a.name, 1000, 21, 2], [b.name, 2000, 10, 1]]);
+    expect(first.amounts).toEqual(totalAmounts(first.lines.map((l) => ({ ...l, quantity: Number(l.quantity), vat_rate: Number(l.vat_rate) }))));
+    expect(first.quote).toBeNull();
+    const lineA = first.lines[0];
+
+    // Cambia el catálogo: A sube de precio, IVA y nombre, y se desactiva.
+    const upd = await admin.rpc("update_service", { p_id: a.id, p_name: `${a.name} nuevo`, p_description: null, p_unit_price_cents: 9900, p_vat_rate: 4 });
+    expect(upd.error).toBeNull();
+    expect((await actions.setServiceActiveAction(idleStatus, form({ id: a.id, active: "false", name: a.name }))).status).toBe("success");
+
+    // Conserva A (con su id, otra cantidad), omite B, añade C.
+    res = await setLines(id, [{ id: lineA.id, service_id: a.id, quantity: "3" }, { service_id: c.id, quantity: "1" }]);
+    expect(res.status, res.message ?? "").toBe("success");
+    const second = await queries.getWorkOrderBilling(id);
+    expect(second.lines.map((l) => [l.id === lineA.id, l.description, l.unit_price_cents, Number(l.vat_rate), Number(l.quantity)])).toEqual([
+      [true, a.name, 1000, 21, 3],
+      [false, c.name, 500, 21, 1],
+    ]);
+    expect(second.amounts.base_cents).toBe(3500);
+
+    // Intentos de saltárselo: A desactivado como línea nueva (sin id, o con el id de una línea de OTRA orden) → SERVICE_INACTIVE y nada cambia.
+    const other = await createOrder(admin, { client_id: clientId });
+    for (const bad of [
+      [{ service_id: a.id, quantity: "1" }],
+      [{ id: lineA.id, service_id: a.id, quantity: "1" }],
+    ]) {
+      const target = "id" in bad[0] ? other : id;
+      const r = await setLines(target, bad);
+      expect(r.status).toBe("error");
+      expect(r.message).toBe(BILLING_ERRORS.serviceInactive);
+    }
+    // Mismo id con otro servicio: es línea nueva con el precio de C.
+    res = await setLines(id, [{ id: lineA.id, service_id: c.id, quantity: "1" }]);
+    expect(res.status).toBe("success");
+    const third = await queries.getWorkOrderBilling(id);
+    expect(third.lines.map((l) => [l.description, l.unit_price_cents])).toEqual([[c.name, 500]]);
+  });
+
+  it("orden desde presupuesto enlaza su código; completada: solo lectura con mensaje en español", async () => {
+    const svc = await newService("12");
+    const q = await newQuote([{ service_id: svc.id, quantity: "1" }]);
+    expect((await status(q.id, "send")).status).toBe("success");
+    const acc = await actions.acceptQuoteAction({ ...idle }, form({ id: q.id, title: "Desde PRE", description: "", priority: "low", type: "other", scheduled_start: "", scheduled_end: "" }));
+    expect(acc.status, acc.message ?? "").toBe("success");
+    const billing = await queries.getWorkOrderBilling(acc.workOrder!.id);
+    expect(billing.quote?.code).toBe(q.code);
+    expect(billing.lines).toHaveLength(1);
+
+    const id = await createOrder(admin, { client_id: clientId, status: "assigned", technician_id: SEED.tech1 });
+    expect((await setLines(id, [{ service_id: svc.id, quantity: "1" }])).status).toBe("success");
+    for (const st of ["in_progress", "completed"]) {
+      const { error } = await tech.from("work_orders").update({ status: st, ...(st === "completed" ? { resolution_notes: "Hecho" } : {}) }).eq("id", id);
+      expect(error).toBeNull();
+    }
+    const r = await setLines(id, []);
+    expect(r.status).toBe("error");
+    expect(r.message).toBe(BILLING_ERRORS.orderLinesLocked);
+    expect((await queries.getWorkOrderBilling(id)).lines).toHaveLength(1);
+  });
+});
+
 describe("RN-07 · el técnico no ve ni gestiona precios", () => {
   it("las acciones y consultas lo redirigen y la RLS no le devuelve filas", async () => {
     const svc = await newService("7");
     const q = await newQuote([{ service_id: svc.id, quantity: "1" }]);
+    const ownOrder = await createOrder(admin, { client_id: clientId, status: "assigned", technician_id: SEED.tech1 });
+    await setLines(ownOrder, [{ service_id: svc.id, quantity: "1" }]);
     as(tech);
     const calls: (() => Promise<unknown>)[] = [
       () => actions.saveServiceAction(idle, form({ name: "Hack", description: "", price: "1", vat_rate: "21" })),
@@ -188,6 +265,9 @@ describe("RN-07 · el técnico no ve ni gestiona precios", () => {
       () => actions.acceptQuoteAction({ ...idle }, form({ id: q.id, title: "x", description: "", priority: "low", type: "other", scheduled_start: "", scheduled_end: "" })),
       () => queries.listServices("all"),
       () => queries.listQuotes({ status: "all", client: "all" }),
+      // Ronda 2 (F-OT-7): importe y líneas de una orden, aunque sea suya.
+      () => queries.getWorkOrderBilling(ownOrder),
+      () => actions.setWorkOrderLinesAction(idle, form({ id: ownOrder, lines: JSON.stringify([{ service_id: svc.id, quantity: "1" }]) })),
     ];
     for (const call of calls) await expect(call()).rejects.toThrow("REDIRECT:/my-orders");
 
@@ -200,5 +280,6 @@ describe("RN-07 · el técnico no ve ni gestiona precios", () => {
     // Nada cambió.
     expect((await admin.from("quotes").select("status").eq("id", q.id).single()).data!.status).toBe("draft");
     expect((await admin.from("services").select("is_active").eq("id", svc.id).single()).data!.is_active).toBe(true);
+    expect((await admin.from("work_order_lines").select("id").eq("work_order_id", ownOrder)).data).toHaveLength(1);
   });
 });
