@@ -266,7 +266,9 @@ export function SegmentedLinks({
               aria-current={item.current ? "page" : undefined}
               className={cn(
                 "flex items-center justify-center rounded-sm text-sm text-muted-foreground transition-[color,background-color,box-shadow,transform] duration-150 ease-out hover:text-text-strong active:scale-[0.97]",
-                size === "lg" ? "min-h-11 px-4" : "min-h-9 px-3.5",
+                size === "lg" ? "min-h-11" : "min-h-9",
+                /* A todo el ancho los segmentos se reparten el espacio: menos padding en móvil para que quepan. */
+                fullWidth ? "px-2 sm:px-3.5" : size === "lg" ? "px-4" : "px-3.5",
                 item.current && "bg-surface font-medium text-text-strong neo-soft",
               )}
             >
