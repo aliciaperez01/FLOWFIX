@@ -291,7 +291,7 @@ export async function getDashboardSummary(today?: string): Promise<DashboardSumm
 }
 
 /* ------------------------------------------------------------------ */
-/* Gráfico programadas / completadas (#41)                             */
+/* Gráfico ganancias / completadas (#41, #49)                         */
 /* ------------------------------------------------------------------ */
 
 export type ChartRange = "day" | "week" | "month";
@@ -303,19 +303,20 @@ export function parseChartParam(value: string | string[] | undefined): ChartRang
   return CHART_RANGES.includes(raw as ChartRange) ? (raw as ChartRange) : "day";
 }
 
-export type ChartPeriod = {
+export type EarningsPeriod = {
   key: string;
   /* Etiqueta corta del eje y la larga para lectores de pantalla. */
   label: string;
   longLabel: string;
-  scheduled: number;
+  /* Base sin IVA de las órdenes completadas en el periodo (céntimos). */
+  earningsCents: number;
   completed: number;
   isCurrent: boolean;
 };
 
-export type CompletionChart = { range: ChartRange; periods: ChartPeriod[] };
+export type EarningsChart = { range: ChartRange; periods: EarningsPeriod[] };
 
-type Bucket = Omit<ChartPeriod, "scheduled" | "completed"> & { start: string; end: string };
+type Bucket = Omit<EarningsPeriod, "earningsCents" | "completed"> & { start: string; end: string };
 
 function chartBuckets(range: ChartRange, today: string): Bucket[] {
   const monday = startOfWeekKey(today);
@@ -358,11 +359,6 @@ function chartBuckets(range: ChartRange, today: string): Bucket[] {
   });
 }
 
-/*
- * Programadas frente a completadas (#41), en Europe/Madrid: Día = lunes a
- * viernes de esta semana; Semana = últimas 8; Mes = últimos 6. Programadas por
- * `scheduled_start` (sin canceladas); completadas por `completed_at`.
- */
 /* Rango completo del gráfico en ISO UTC: del inicio del primer periodo al fin del último. */
 function chartBounds(buckets: Bucket[]): { from: string; to: string } {
   return {
@@ -371,55 +367,37 @@ function chartBounds(buckets: Bucket[]): { from: string; to: string } {
   };
 }
 
-export async function getCompletionChart(range: ChartRange, today: string): Promise<CompletionChart> {
+/*
+ * Ganancias frente a completadas (F-PAN-1, #49), en Europe/Madrid: Día = lunes
+ * a viernes de esta semana; Semana = últimas 8; Mes = últimos 6. Una sola
+ * llamada a earnings_series (base sin IVA de las órdenes completed por
+ * completed_at; devuelve también los tramos vacíos). Solo admin (RN-07): guard
+ * aquí y is_admin() en la RPC.
+ */
+export async function getEarningsChart(range: ChartRange, today: string): Promise<EarningsChart> {
   await requireRole("admin");
   const buckets = chartBuckets(range, today);
   const { from, to } = chartBounds(buckets);
   const supabase = await createClient();
 
-  const [scheduled, completed] = await Promise.all([
-    supabase
-      .from("work_orders")
-      .select("scheduled_start")
-      .neq("status", "cancelled")
-      .gte("scheduled_start", from)
-      .lt("scheduled_start", to)
-      .limit(10000),
-    supabase
-      .from("work_orders")
-      .select("completed_at")
-      .eq("status", "completed")
-      .gte("completed_at", from)
-      .lt("completed_at", to)
-      .limit(10000),
-  ]);
-  if (scheduled.error) fail("dashboard.chart_scheduled", scheduled.error);
-  if (completed.error) fail("dashboard.chart_completed", completed.error);
+  const { data, error } = await supabase.rpc("earnings_series", { p_from: from, p_to: to, p_bucket: range });
+  if (error) fail("dashboard.chart_earnings", error);
 
-  const periods = buckets.map(({ start, end, ...period }) => ({ ...period, start, end, scheduled: 0, completed: 0 }));
-  const find = (iso: string | null) => {
-    const key = iso ? zonedDateKey(iso) : null;
-    return key ? periods.find((period) => key >= period.start && key < period.end) : undefined;
-  };
-  for (const { scheduled_start } of scheduled.data) {
-    const period = find(scheduled_start);
-    if (period) period.scheduled += 1;
-  }
-  for (const { completed_at } of completed.data) {
-    const period = find(completed_at);
-    if (period) period.completed += 1;
-  }
-
+  /* bucket_start es el inicio del tramo en Madrid: su fecha local coincide con la del periodo. */
+  const byStart = new Map(data.map((row) => [zonedDateKey(row.bucket_start), row]));
   return {
     range,
-    periods: periods.map((period) => ({
-      key: period.key,
-      label: period.label,
-      longLabel: period.longLabel,
-      scheduled: period.scheduled,
-      completed: period.completed,
-      isCurrent: period.isCurrent,
-    })),
+    periods: buckets.map(({ key, label, longLabel, isCurrent, start }) => {
+      const row = byStart.get(start);
+      return {
+        key,
+        label,
+        longLabel,
+        isCurrent,
+        earningsCents: Number(row?.earnings_cents ?? 0),
+        completed: Number(row?.completed_count ?? 0),
+      };
+    }),
   };
 }
 /* ------------------------------------------------------------------ */
@@ -431,8 +409,8 @@ export type OrdersByType = { range: ChartRange; total: number; slices: TypeSlice
 
 /*
  * Reparto por tipo de las órdenes no canceladas del periodo de `?chart`, con
- * el mismo rango y criterio que «Programadas» en getCompletionChart
- * (`scheduled_start` en Europe/Madrid). Todos los tipos, en el orden del enum.
+ * el mismo rango que getEarningsChart, contadas por `scheduled_start`
+ * (Europe/Madrid). Todos los tipos, en el orden del enum.
  */
 export async function getOrdersByType(range: ChartRange, today: string): Promise<OrdersByType> {
   await requireRole("admin");
