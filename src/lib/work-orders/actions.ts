@@ -82,6 +82,7 @@ export async function createWorkOrderAction(
     p_title: input.title,
     p_description: input.description as string,
     p_priority: input.priority,
+    p_type: input.type,
     p_scheduled_start: input.scheduled_start as string,
     p_scheduled_end: input.scheduled_end as string,
     p_technician_id: input.technician_id as string,
@@ -139,6 +140,7 @@ export async function updateWorkOrderAction(
     p_title: input.title,
     p_description: input.description as string,
     p_priority: input.priority,
+    p_type: input.type,
     p_scheduled_start: input.scheduled_start as string,
     p_scheduled_end: input.scheduled_end as string,
   });

@@ -8,7 +8,7 @@ import { WorkOrderHistory } from "@/components/work-orders/work-order-history";
 import { formatDateTime } from "@/lib/work-orders/dates";
 import type { WorkOrderDetail, WorkOrderOption } from "@/lib/work-orders/queries";
 import { cn } from "@/lib/utils";
-import type { WorkOrderHistoryEntry } from "@/types/work-order";
+import { WORK_ORDER_TYPE_LABEL, type WorkOrderHistoryEntry } from "@/types/work-order";
 
 /*
  * Detalle de una orden para el admin (F-OT-6), compartido por la página
@@ -101,6 +101,7 @@ export function WorkOrderDetailSections({
             {order.description ?? <span className="text-muted-foreground">Sin descripción.</span>}
           </p>
           <dl className="grid gap-3 sm:grid-cols-2">
+            <Field label="Tipo">{WORK_ORDER_TYPE_LABEL[order.type]}</Field>
             <Field label="Técnico">{order.technician_name ?? EMPTY}</Field>
             <Field label="Inicio planificado">{date(order.scheduled_start)}</Field>
             <Field label="Fin planificado">{date(order.scheduled_end)}</Field>

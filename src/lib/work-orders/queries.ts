@@ -14,6 +14,7 @@ import type {
   WorkOrderHistoryEntry,
   WorkOrderPriority,
   WorkOrderStatus,
+  WorkOrderType,
 } from "@/types/work-order";
 import { zonedMidnightToIso } from "./dates";
 
@@ -23,6 +24,7 @@ export type WorkOrderRow = {
   title: string;
   description: string | null;
   priority: WorkOrderPriority;
+  type: WorkOrderType;
   status: WorkOrderStatus;
   scheduled_start: string | null;
   scheduled_end: string | null;
@@ -36,7 +38,7 @@ export type WorkOrderOption = { id: string; name: string; is_active: boolean };
 export type WorkOrderOptions = { clients: WorkOrderOption[]; technicians: WorkOrderOption[] };
 
 const WORK_ORDER_COLUMNS =
-  "id, code, title, description, priority, status, scheduled_start, scheduled_end, client_id, technician_id, client:clients!inner(name), technician:technicians(profile:profiles!inner(full_name))";
+  "id, code, title, description, priority, type, status, scheduled_start, scheduled_end, client_id, technician_id, client:clients!inner(name), technician:technicians(profile:profiles!inner(full_name))";
 
 /*
  * Lista de órdenes para el admin (F-OT-3). Guard aquí además de en la página
@@ -248,7 +250,7 @@ export const getWorkOrder = cache(async (id: string): Promise<WorkOrderDetail | 
   const { data, error } = await supabase
     .from("work_orders")
     .select(
-      "id, code, title, description, priority, status, scheduled_start, scheduled_end, started_at, completed_at, resolution_notes, client_id, technician_id, client:clients!inner(name, address, phone), technician:technicians(profile:profiles!inner(full_name))",
+      "id, code, title, description, priority, type, status, scheduled_start, scheduled_end, started_at, completed_at, resolution_notes, client_id, technician_id, client:clients!inner(name, address, phone), technician:technicians(profile:profiles!inner(full_name))",
     )
     .eq("id", parsed.data)
     .maybeSingle();

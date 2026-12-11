@@ -25,7 +25,7 @@ import {
 import { isoToZonedLocalInput } from "@/lib/work-orders/dates";
 import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 import type { WorkOrderField } from "@/lib/validation/work-orders";
-import { WORK_ORDER_PRIORITIES } from "@/types/work-order";
+import { WORK_ORDER_PRIORITIES, WORK_ORDER_TYPES, WORK_ORDER_TYPE_LABEL } from "@/types/work-order";
 import { SELECT_CLASS, TEXTAREA_CLASS } from "./field-styles";
 
 const initialState: WorkOrderFormState = { status: "idle", message: null, fieldErrors: {}, values: {} };
@@ -199,6 +199,25 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
           />
         </FormField>
 
+        <FormField id={idOf("type")} label="Tipo" required error={errors.type}>
+          <select
+            key={`type-${value("type")}`}
+            {...a11y("type")}
+            required
+            defaultValue={value("type")}
+            className={SELECT_CLASS}
+          >
+            <option value="" disabled>
+              Elige un tipo
+            </option>
+            {WORK_ORDER_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {WORK_ORDER_TYPE_LABEL[type]}
+              </option>
+            ))}
+          </select>
+        </FormField>
+
         <FormField id={idOf("priority")} label="Prioridad" required error={errors.priority}>
           <select
             key={`priority-${value("priority", "medium")}`}
@@ -216,7 +235,7 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
         </FormField>
 
         {order ? null : (
-          <FormField id={idOf("technician_id")} label="Técnico" error={errors.technician_id}>
+          <FormField id={idOf("technician_id")} label="Técnico" wide error={errors.technician_id}>
             <select
               key={`technician-${value("technician_id")}`}
               {...a11y("technician_id")}

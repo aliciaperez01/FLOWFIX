@@ -4,6 +4,7 @@ import { zonedLocalToIso } from "@/lib/work-orders/dates";
 import {
   WORK_ORDER_PRIORITIES,
   WORK_ORDER_STATUSES,
+  WORK_ORDER_TYPES,
   type WorkOrderPriority,
 } from "@/types/work-order";
 
@@ -55,6 +56,8 @@ const workOrderFields = {
     .max(200, "El título no puede superar los 200 caracteres."),
   description: optionalText(2000, "La descripción no puede superar los 2000 caracteres."),
   priority: z.enum(WORK_ORDER_PRIORITIES, { error: "Elige una prioridad." }),
+  /* Obligatorio (#53): la BD no tiene default. */
+  type: z.enum(WORK_ORDER_TYPES, { error: "Elige un tipo de orden." }),
   scheduled_start: optionalDateTime,
   scheduled_end: optionalDateTime,
 };
@@ -84,6 +87,7 @@ export const WORK_ORDER_UPDATE_FIELDS = [
   "title",
   "description",
   "priority",
+  "type",
   "scheduled_start",
   "scheduled_end",
 ] as const satisfies readonly WorkOrderField[];

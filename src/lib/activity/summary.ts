@@ -39,6 +39,7 @@ const WORK_ORDER_FIELD_TEXT: Record<string, string> = {
   title: "título",
   description: "descripción",
   priority: "prioridad",
+  type: "tipo",
   scheduled_start: "inicio",
   scheduled_end: "fin",
 };

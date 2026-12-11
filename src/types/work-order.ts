@@ -1,11 +1,33 @@
 /*
  * Enums de órdenes de trabajo (docs/DATABASE.md §2).
- * Deben coincidir con `work_order_priority` y `work_order_status` de la BD.
+ * Deben coincidir con `work_order_priority`, `work_order_type` y `work_order_status` de la BD.
  * Cuando existan los tipos generados de Supabase, se derivarán de ellos.
  */
 
 export const WORK_ORDER_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export type WorkOrderPriority = (typeof WORK_ORDER_PRIORITIES)[number];
+
+/* Tipo de orden (#53, `work_order_type`) y su etiqueta: único sitio de ambos. */
+export const WORK_ORDER_TYPES = [
+  "plumbing",
+  "electrical",
+  "hvac",
+  "telecom",
+  "locksmith",
+  "maintenance",
+  "other",
+] as const;
+export type WorkOrderType = (typeof WORK_ORDER_TYPES)[number];
+
+export const WORK_ORDER_TYPE_LABEL: Record<WorkOrderType, string> = {
+  plumbing: "Fontanería",
+  electrical: "Electricidad",
+  hvac: "Climatización",
+  telecom: "Telecomunicaciones",
+  locksmith: "Cerrajería",
+  maintenance: "Mantenimiento general",
+  other: "Otros",
+};
 
 export const WORK_ORDER_STATUSES = [
   "pending",
