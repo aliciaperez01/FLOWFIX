@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CompletionChartCard } from "@/components/dashboard/completion-chart-card";
 import { InProgressCard } from "@/components/dashboard/in-progress-card";
+import { OrdersByTypeCard } from "@/components/dashboard/orders-by-type-card";
 import { PendingQueueCard } from "@/components/dashboard/pending-queue-card";
 import { ScheduledWeekCard } from "@/components/dashboard/scheduled-week-card";
 import { TechniciansTodayCard } from "@/components/dashboard/technicians-today-card";
@@ -11,6 +12,7 @@ import { requireRole } from "@/lib/auth/session";
 import {
   getCompletionChart,
   getDashboardSummary,
+  getOrdersByType,
   getTechniciansToday,
   getWeekBoard,
   parseChartParam,
@@ -31,9 +33,9 @@ export const instant = false;
  * layout: Next renderiza la página en paralelo al layout, así que sin él su
  * contenido llegaría en el RSC payload antes de la redirección (RN-05).
  * Bento sin calendario (vive en /planning): Pendientes + En curso | Programadas ·
- * semana + gráfico; debajo, Técnicos hoy a todo el ancho. Con el contenido
+ * semana + gráfico + Órdenes por tipo (#53); debajo, Técnicos hoy a todo el ancho. Con el contenido
  * por debajo de 54rem (móvil, tablet con menú), una columna en el mismo orden.
- * Único parámetro: `?chart=day|week|month` del gráfico.
+ * Único parámetro: `?chart=day|week|month` de los dos gráficos.
  */
 export default async function DashboardPage({
   searchParams,
@@ -58,11 +60,12 @@ export default async function DashboardPage({
     />
   );
 
-  const [summary, scheduledWeek, technicians, chartData] = await Promise.all([
+  const [summary, scheduledWeek, technicians, chartData, byType] = await Promise.all([
     getDashboardSummary(),
     getWeekBoard(startOfWeekKey(today), today),
     getTechniciansToday(today),
     getCompletionChart(chart, today),
+    getOrdersByType(chart, today),
   ]);
 
   return (
@@ -83,6 +86,7 @@ export default async function DashboardPage({
             <div className="flex min-w-0 flex-col gap-5 @min-[54rem]:[&>*:last-child]:flex-1">
               <ScheduledWeekCard week={scheduledWeek} />
               <CompletionChartCard chart={chartData} tools={chartTools} />
+              <OrdersByTypeCard data={byType} />
             </div>
           </div>
           <TechniciansTodayCard technicians={technicians} today={today} />

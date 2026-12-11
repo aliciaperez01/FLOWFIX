@@ -127,6 +127,15 @@
   --ok-fg: #2E6B4E;
   --err-fg: #A23B3B;
 
+  /* Tipos de orden (#53, gráfico «Órdenes por tipo»): ≥ 3:1 sobre --surface en ambos temas. */
+  --type-plumbing: #2F6FA8;
+  --type-electrical: #9A7410;
+  --type-hvac: #23807A;
+  --type-telecom: #6A55C2;
+  --type-locksmith: #A8466E;
+  --type-maintenance: #4F646F;
+  --type-other: #7A858A;
+
   /* Valores comunes a ambos temas */
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -208,6 +217,13 @@
     --p-urgent: #EC6A6A;
     --ok-fg: #86D3AC;
     --err-fg: #F09A9A;
+    --type-plumbing: #6FA8DC;
+    --type-electrical: #E2BF45;
+    --type-hvac: #5CC2BC;
+    --type-telecom: #B3A4F7;
+    --type-locksmith: #E68AAE;
+    --type-maintenance: #9DB1BB;
+    --type-other: #7D8A90;
     color-scheme: dark;
   }
 }
@@ -250,6 +266,13 @@
   --p-urgent: #EC6A6A;
   --ok-fg: #86D3AC;
   --err-fg: #F09A9A;
+  --type-plumbing: #6FA8DC;
+  --type-electrical: #E2BF45;
+  --type-hvac: #5CC2BC;
+  --type-telecom: #B3A4F7;
+  --type-locksmith: #E68AAE;
+  --type-maintenance: #9DB1BB;
+  --type-other: #7D8A90;
   color-scheme: dark;
 }
 
