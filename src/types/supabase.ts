@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -71,6 +70,78 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"quote_lines": {
+                  Row: {
+                    "created_at": string,"description": string,"id": string,"position": number,"quantity": number,"quote_id": string,"service_id": string,"unit_price_cents": number,"vat_rate": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description": string,"id"?: string,"position": number,"quantity": number,"quote_id": string,"service_id": string,"unit_price_cents": number,"vat_rate": number
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"id"?: string,"position"?: number,"quantity"?: number,"quote_id"?: string,"service_id"?: string,"unit_price_cents"?: number,"vat_rate"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quote_lines_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quote_lines_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quotes": {
+                  Row: {
+                    "client_id": string,"code": string,"created_at": string,"created_by": string,"decided_at": string | null,"id": string,"notes": string | null,"sent_at": string | null,"status": Database["public"]['Enums']["quote_status"],"updated_at": string,"work_order_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"code"?: string,"created_at"?: string,"created_by": string,"decided_at"?: string | null,"id"?: string,"notes"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"updated_at"?: string,"work_order_id"?: string | null
+                  }
+                  Update: {
+                    "client_id"?: string,"code"?: string,"created_at"?: string,"created_by"?: string,"decided_at"?: string | null,"id"?: string,"notes"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"updated_at"?: string,"work_order_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotes_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quotes_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quotes_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"services": {
+                  Row: {
+                    "created_at": string,"description": string | null,"id": string,"is_active": boolean,"name": string,"unit_price_cents": number,"updated_at": string,"vat_rate": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"unit_price_cents": number,"updated_at"?: string,"vat_rate"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"unit_price_cents"?: number,"updated_at"?: string,"vat_rate"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"technicians": {
                   Row: {
                     "created_at": string,"id": string,"is_active": boolean,"phone": string | null,"profile_id": string,"specialty": string | null,"updated_at": string
@@ -129,6 +200,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_order_lines": {
+                  Row: {
+                    "created_at": string,"description": string,"id": string,"position": number,"quantity": number,"service_id": string,"unit_price_cents": number,"vat_rate": number,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description": string,"id"?: string,"position": number,"quantity": number,"service_id": string,"unit_price_cents": number,"vat_rate": number,"work_order_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"id"?: string,"position"?: number,"quantity"?: number,"service_id"?: string,"unit_price_cents"?: number,"vat_rate"?: number,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_lines_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"work_orders": {
                   Row: {
                     "client_id": string,"code": string,"completed_at": string | null,"created_at": string,"created_by": string,"description": string | null,"id": string,"priority": Database["public"]['Enums']["work_order_priority"],"resolution_notes": string | null,"scheduled_end": string | null,"scheduled_start": string | null,"started_at": string | null,"status": Database["public"]['Enums']["work_order_status"],"technician_id": string | null,"title": string,"type": Database["public"]['Enums']["work_order_type"],"updated_at": string
@@ -167,8 +264,18 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "assign_work_order":
+            "accept_quote":
+{ Args: { "p_description": string,"p_id": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_title": string,"p_type": Database["public"]['Enums']["work_order_type"] }; Returns: {
+              "code": string,"work_order_id": string
+            }[]
+                           },
+"assign_work_order":
 { Args: { "p_id": string,"p_technician_id": string }; Returns: string
+                           },
+"billing_lines_from_json":
+{ Args: { "p_lines": Json }; Returns: {
+              "description": string,"position": number,"quantity": number,"service_id": string,"unit_price_cents": number,"vat_rate": number
+            }[]
                            },
 "cancel_work_order":
 { Args: { "p_id": string }; Returns: string
@@ -177,6 +284,9 @@ isOneToOne: false
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: {
               "id": string,"name": string
             }[]
+                           },
+"create_service":
+{ Args: { "p_description": string,"p_name": string,"p_unit_price_cents": number,"p_vat_rate": number }; Returns: string
                            },
 "create_work_order":
 { Args: { "p_client_id": string,"p_description": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_technician_id": string,"p_title": string,"p_type": Database["public"]['Enums']["work_order_type"] }; Returns: {
@@ -188,6 +298,11 @@ isOneToOne: false
                            },
 "current_user_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["user_role"]
+                           },
+"earnings_series":
+{ Args: { "p_bucket": string,"p_from": string,"p_to": string }; Returns: {
+              "bucket_start": string,"completed_count": number,"earnings_cents": number
+            }[]
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -205,11 +320,25 @@ isOneToOne: false
 "register_user_profile":
 { Args: { "p_full_name": string,"p_phone": string,"p_role": Database["public"]['Enums']["user_role"],"p_specialty": string,"p_user_id": string }; Returns: string
                            },
+"reject_quote":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "revoke_user_sessions":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"save_quote":
+{ Args: { "p_client_id": string,"p_id": string,"p_lines": Json,"p_notes": string }; Returns: {
+              "code": string,"id": string
+            }[]
+                           },
+"send_quote":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "set_client_active":
 { Args: { "p_active": boolean,"p_id": string }; Returns: string
+                           },
+"set_service_active":
+{ Args: { "p_active": boolean,"p_id": string }; Returns: undefined
                            },
 "set_technician_active":
 { Args: { "p_active": boolean,"p_id": string }; Returns: string
@@ -217,8 +346,14 @@ isOneToOne: false
 "set_user_active":
 { Args: { "p_active": boolean,"p_user_id": string }; Returns: string
                            },
+"set_work_order_lines":
+{ Args: { "p_id": string,"p_lines": Json }; Returns: string
+                           },
 "update_client":
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_id": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: string
+                           },
+"update_service":
+{ Args: { "p_description": string,"p_id": string,"p_name": string,"p_unit_price_cents": number,"p_vat_rate": number }; Returns: undefined
                            },
 "update_technician":
 { Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string
@@ -228,7 +363,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled","work_order_type": "plumbing"|"electrical"|"hvac"|"telecom"|"locksmith"|"maintenance"|"other"
+            "quote_status": "draft"|"sent"|"accepted"|"rejected","user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled","work_order_type": "plumbing"|"electrical"|"hvac"|"telecom"|"locksmith"|"maintenance"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -348,7 +483,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"],"work_order_type": ["plumbing", "electrical", "hvac", "telecom", "locksmith", "maintenance", "other"]
+            "quote_status": ["draft", "sent", "accepted", "rejected"],"user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"],"work_order_type": ["plumbing", "electrical", "hvac", "telecom", "locksmith", "maintenance", "other"]
           }
         }
 } as const
