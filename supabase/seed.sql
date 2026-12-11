@@ -363,5 +363,185 @@ $$;
 
 alter table public.work_orders enable trigger work_orders_a_stamp_status_times;
 
+-- ---------------------------------------------------------------------------
+-- Servicios, presupuestos y líneas de servicio (#49). Solo admin (RN-07).
+-- Las líneas son copia congelada del servicio (RN-08). Ids: servicios e000-…, presupuestos f000-…
+-- Se insertan directamente (como las órdenes) para no crear órdenes nuevas: los presupuestos
+-- aceptados se enlazan a órdenes ya sembradas del mismo cliente.
+-- ---------------------------------------------------------------------------
+insert into public.services (id, name, description, unit_price_cents, vat_rate, is_active, created_at)
+select
+  ('00000000-0000-4000-e000-' || lpad(v.n::text, 12, '0'))::uuid, v.name, v.description, v.price,
+  21, v.active, now() - interval '60 days'
+from (values
+  ( 1, 'Desplazamiento y diagnóstico', 'Visita, diagnóstico y primera hora en Sevilla capital', 4500, true),
+  ( 2, 'Mano de obra oficial (hora)', null, 3800, true),
+  ( 3, 'Mano de obra ayudante (hora)', null, 2600, true),
+  ( 4, 'Mantenimiento preventivo de split', 'Limpieza de filtros, batería y bandeja de condensados', 6500, true),
+  ( 5, 'Recarga de gas R32 (kg)', 'Incluye prueba de estanqueidad', 5500, true),
+  ( 6, 'Desatasco con máquina', 'Hasta 15 m de tubería', 12000, true),
+  ( 7, 'Sustitución de termo eléctrico 80 L', 'Termo, montaje y retirada del antiguo', 42000, true),
+  ( 8, 'Revisión de cuadro eléctrico', 'Reapriete, termografía y prueba de diferenciales', 9000, true),
+  ( 9, 'Punto de red Cat6 certificado', 'Cableado, toma y certificación', 7500, true),
+  (10, 'Sustitución de luminaria LED', 'Pantalla LED 60×60 incluida', 4800, true),
+  (11, 'Cambio de bombín de seguridad', 'Bombín antibumping con 5 llaves', 8500, true),
+  (12, 'Visita de mantenimiento de ascensor', 'Según contrato de mantenimiento', 15000, true),
+  (13, 'Recarga de gas R22 (kg)', 'Gas descatalogado: ya no se ofrece', 9500, false)
+) as v(n, name, description, price, active);
+
+insert into public.activity_logs (actor_id, action, entity_type, entity_id, details, created_at)
+select '00000000-0000-4000-a000-000000000001', 'create', 'service', s.id,
+       jsonb_build_object('name', s.name, 'unit_price_cents', s.unit_price_cents, 'vat_rate', s.vat_rate),
+       s.created_at
+from public.services s;
+insert into public.activity_logs (actor_id, action, entity_type, entity_id, details, created_at)
+select '00000000-0000-4000-a000-000000000001', 'deactivate', 'service', s.id,
+       jsonb_build_object('name', s.name, 'is_active', false), now() - interval '20 days'
+from public.services s where not s.is_active;
+
+-- Líneas de las órdenes: todas las completadas y parte de las demás. (orden, servicio, cantidad)
+create temp table seed_wo_lines (o int, s int, qty numeric, pos int);
+insert into seed_wo_lines values
+  ( 4, 1, 1, 1), ( 4, 8, 1, 2), ( 4, 2, 1.5, 3),
+  ( 6, 1, 1, 1), ( 6, 2, 3, 2),
+  ( 7, 10, 6, 1), ( 7, 2, 2, 2),
+  ( 8, 12, 1, 1),
+  ( 9, 1, 1, 1), ( 9, 2, 2, 2),
+  (10, 2, 2, 1), (10, 3, 2, 2),
+  (11, 8, 1, 1), (11, 2, 3, 2),
+  (12, 1, 1, 1), (12, 2, 2, 2), (12, 3, 2, 3),
+  (13, 6, 1, 1), (13, 2, 3, 2),
+  (14, 4, 18, 1),
+  (15, 9, 8, 1),
+  (16, 1, 1, 1), (16, 2, 2, 2),
+  (17, 1, 1, 1), (17, 5, 2.5, 2), (17, 2, 3, 3),
+  (18, 7, 1, 1), (18, 2, 2, 2),
+  (19, 1, 1, 1), (19, 2, 2, 2),
+  (20, 1, 1, 1), (20, 2, 30, 2), (20, 3, 30, 3),
+  (21, 12, 1, 1), (21, 2, 2, 2),
+  (22, 1, 1, 1), (22, 2, 1, 2),
+  (23, 1, 1, 1), (23, 2, 3, 2),
+  (27, 2, 2, 1),
+  (28, 2, 3, 1), (28, 10, 4, 2),
+  (33, 8, 1, 1), (33, 2, 2, 2),
+  (42, 1, 1, 1), (42, 2, 24, 2), (42, 3, 24, 3), (42, 4, 6, 4),
+  (47, 1, 1, 1), (47, 2, 8, 2),
+  (51, 1, 1, 1),
+  (53, 2, 3, 1);
+
+insert into public.work_order_lines
+  (work_order_id, service_id, description, quantity, unit_price_cents, vat_rate, position, created_at)
+select
+  wo.id, sv.id, sv.name, l.qty, sv.unit_price_cents, sv.vat_rate, l.pos, wo.created_at
+from seed_wo_lines l
+join public.work_orders wo on wo.id = ('00000000-0000-4000-d000-' || lpad(l.o::text, 12, '0'))::uuid
+join public.services sv on sv.id = ('00000000-0000-4000-e000-' || lpad(l.s::text, 12, '0'))::uuid;
+
+-- Presupuestos (15): 4 borradores, 4 enviados, 4 aceptados, 3 rechazados.
+-- age = días antes de hoy en que se creó; los aceptados toman la fecha de su orden (order_n).
+create temp table seed_quotes (
+  n int, client int, status public.quote_status, age int, order_n int, from_draft boolean, notes text
+);
+insert into seed_quotes values
+  ( 1, 23, 'accepted', null, 20, false, 'Instalación de bomba de calor en zona de huéspedes'),
+  ( 2, 21, 'accepted', null, 15, false, 'Ampliación de 8 puestos de red'),
+  ( 3, 12, 'rejected', 40, null, false, 'Sustitución de luminarias de la sala de máquinas'),
+  ( 4,  5, 'accepted', null, 42, false, 'Renovación de climatización de la biblioteca'),
+  ( 5,  9, 'accepted', null, 47, false, 'Revisión anual de calderas, edificios A y B'),
+  ( 6,  3, 'rejected', 25, null, false, 'Cambio de bombines en habitaciones'),
+  ( 7, 14, 'sent', 18, null, false, null),
+  ( 8,  8, 'rejected', 15, null, true, 'El cliente lo resolverá con su mantenedor'),
+  ( 9,  2, 'sent', 10, null, false, 'Mantenimiento de splits de consultas'),
+  (10, 16, 'sent', 6, null, false, null),
+  (11, 24, 'sent', 3, null, false, 'Revisión de cuadros de la nave'),
+  (12, 11, 'draft', 4, null, false, null),
+  (13,  7, 'draft', 2, null, false, 'Pendiente de confirmar número de luminarias'),
+  (14, 19, 'draft', 1, null, false, null),
+  (15, 25, 'draft', 0, null, false, 'Borrador sin líneas');
+
+alter table seed_quotes add column id uuid, add column wo_id uuid,
+  add column c_at timestamptz, add column s_at timestamptz, add column d_at timestamptz;
+
+update seed_quotes q set
+  id    = ('00000000-0000-4000-f000-' || lpad(q.n::text, 12, '0'))::uuid,
+  wo_id = case when q.order_n is null then null
+               else ('00000000-0000-4000-d000-' || lpad(q.order_n::text, 12, '0'))::uuid end;
+
+-- Aceptados: enviado 3 días antes del alta de la orden, aceptado 1 hora antes.
+update seed_quotes q set
+  d_at = wo.created_at - interval '1 hour',
+  s_at = wo.created_at - interval '3 days',
+  c_at = wo.created_at - interval '4 days'
+from public.work_orders wo
+where wo.id = q.wo_id;
+
+update seed_quotes q set
+  c_at = date_trunc('minute', now()) - q.age * interval '1 day' - interval '2 hours',
+  s_at = case when q.status in ('sent', 'rejected') and not q.from_draft
+              then date_trunc('minute', now()) - q.age * interval '1 day' + interval '1 day' end,
+  d_at = case when q.status = 'rejected'
+              then date_trunc('minute', now()) - q.age * interval '1 day' + interval '5 days' end
+where q.order_n is null;
+
+-- Los recientes no pueden quedar en el futuro.
+update seed_quotes set s_at = least(s_at, now() - interval '1 hour'), d_at = least(d_at, now());
+
+insert into public.quotes
+  (id, client_id, status, notes, work_order_id, created_by, sent_at, decided_at, created_at, updated_at)
+select
+  q.id, ('00000000-0000-4000-c000-' || lpad(q.client::text, 12, '0'))::uuid, q.status, q.notes,
+  q.wo_id, '00000000-0000-4000-a000-000000000001', q.s_at, q.d_at, q.c_at,
+  coalesce(q.d_at, q.s_at, q.c_at)
+from seed_quotes q
+order by q.c_at;
+
+-- Líneas: los aceptados copian las de su orden; el resto, según su cliente.
+insert into public.quote_lines
+  (quote_id, service_id, description, quantity, unit_price_cents, vat_rate, position, created_at)
+select q.id, wl.service_id, wl.description, wl.quantity, wl.unit_price_cents, wl.vat_rate,
+       wl.position, q.c_at
+from seed_quotes q
+join public.work_order_lines wl on wl.work_order_id = q.wo_id;
+
+create temp table seed_q_lines (q int, s int, qty numeric, pos int);
+insert into seed_q_lines values
+  ( 3, 10, 12, 1), ( 3, 2, 4, 2),
+  ( 6, 11, 20, 1), ( 6, 2, 6, 2),
+  ( 7, 7, 1, 1), ( 7, 2, 2, 2),
+  ( 8, 6, 1, 1),
+  ( 9, 4, 6, 1), ( 9, 1, 1, 2),
+  (10, 8, 2, 1), (10, 2, 4, 2),
+  (11, 8, 3, 1), (11, 2, 6, 2), (11, 3, 6, 3),
+  (12, 1, 1, 1), (12, 5, 1.5, 2),
+  (13, 10, 10, 1),
+  (14, 6, 1, 1), (14, 2, 2, 2);
+
+insert into public.quote_lines
+  (quote_id, service_id, description, quantity, unit_price_cents, vat_rate, position, created_at)
+select q.id, sv.id, sv.name, l.qty, sv.unit_price_cents, sv.vat_rate, l.pos, q.c_at
+from seed_q_lines l
+join seed_quotes q on q.n = l.q
+join public.services sv on sv.id = ('00000000-0000-4000-e000-' || lpad(l.s::text, 12, '0'))::uuid;
+
+-- Registro de actividad de los presupuestos (alta, envío y decisión).
+insert into public.activity_logs (actor_id, action, entity_type, entity_id, details, created_at)
+select '00000000-0000-4000-a000-000000000001', e.action, 'quote', qt.id, e.details, e.at
+from seed_quotes q
+join public.quotes qt on qt.id = q.id
+cross join lateral (values
+  ('create', jsonb_build_object('code', qt.code, 'client_id', qt.client_id), q.c_at),
+  ('send',   jsonb_build_object('code', qt.code), q.s_at),
+  ('accept', jsonb_build_object('code', qt.code, 'work_order_id', q.wo_id), q.d_at),
+  ('reject', jsonb_build_object('code', qt.code), q.d_at)
+) as e(action, details, at)
+where (e.action = 'create')
+   or (e.action = 'send' and q.s_at is not null)
+   or (e.action = 'accept' and q.status = 'accepted')
+   or (e.action = 'reject' and q.status = 'rejected');
+
+drop table seed_wo_lines;
+drop table seed_q_lines;
+drop table seed_quotes;
+
 drop table seed_orders;
 drop function pg_temp.wd(int);
