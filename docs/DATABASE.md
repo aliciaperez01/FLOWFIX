@@ -23,6 +23,7 @@ profiles 1──* activity_logs (actor_id)
 - `user_role`: `admin`, `technician`
 - `work_order_status`: `pending`, `assigned`, `in_progress`, `completed`, `cancelled`
 - `work_order_priority`: `low`, `medium`, `high`, `urgent`
+- `work_order_type` (#53): `plumbing` Fontanería, `electrical` Electricidad, `hvac` Climatización, `telecom` Telecomunicaciones, `locksmith` Cerrajería, `maintenance` Mantenimiento general, `other` Otros
 
 ## 3. Tablas
 
@@ -76,6 +77,7 @@ Datos operativos del técnico. Separado de `profiles` para no mezclar identidad 
 | title | text | NOT NULL |
 | description | text | nullable |
 | priority | work_order_priority | NOT NULL, default `medium` |
+| type | work_order_type | NOT NULL, sin default (#53). La migración rellena las existentes con `other` y luego quita el default; el seed asigna tipos coherentes con el título |
 | status | work_order_status | NOT NULL, default `pending` |
 | scheduled_start | timestamptz | nullable |
 | scheduled_end | timestamptz | nullable |
@@ -127,6 +129,7 @@ Auditoría general. Solo inserción.
 - **Validación de transiciones** (BEFORE UPDATE): rechaza transiciones no listadas en `SPEC.md` §4 y cambios sobre órdenes `completed`/`cancelled`.
 - **Validación de asignación** (BEFORE INSERT/UPDATE): `technician_id` debe apuntar a un técnico con `is_active = true`; `client_id` a un cliente activo al crear (RN-01).
 - **Fechas no futuras** (BEFORE INSERT/UPDATE): `started_at` y `completed_at` ≤ `now()` (RN-03; no va en CHECK porque `now()` no es inmutable).
+- `work_orders_before_write` (#53): `type` se añade a las columnas que el técnico no puede modificar (RN-05). Las RPC `create_work_order`/`update_work_order` se recrearon con DROP + CREATE para que no quede la firma antigua sin `p_type`.
 - `updated_at` mantenido por trigger.
 - **Marcas de tiempo del técnico** (BEFORE UPDATE, Issue #23): al pasar a `in_progress` la BD fija `started_at = now()` y al pasar a `completed` fija `completed_at = now()`, ignorando lo que envíe la aplicación. En cualquier otro UPDATE se conservan los valores anteriores: nadie puede escribir `started_at` ni `completed_at` a mano. Así no dependen del reloj del servidor de la app ni se pueden manipular (RN-03).
 - `work_order_history` y `activity_logs`: sin políticas UPDATE/DELETE (RN-06).
@@ -143,8 +146,8 @@ Cuando una acción escribe en varias tablas, va en una función para que sea **t
 - `list_my_work_order_history(p_work_order_id uuid)` (Issue #25): historial de una orden para el técnico asignado. `SECURITY DEFINER`, `set search_path = ''`; si quien llama no es el técnico asignado actualmente a la orden → 42501. Devuelve `(id, created_at, from_status, to_status, from_technician_name, to_technician_name, technician_changed boolean, changed_by_self boolean, note)`; `technician_changed` = `from_technician_id IS DISTINCT FROM to_technician_id` (no se exponen ids): solo el **nombre** de los técnicos (`profiles.full_name`), nunca otros datos de perfil ni el autor si no es él (la interfaz muestra «Administración»). Ejecutable solo por `authenticated`.
 - `revoke_user_sessions(p_user_id uuid)`: borra sus filas de `auth.sessions` (y con ellas los refresh tokens), para que al desbloquear tenga que iniciar sesión de nuevo. `SECURITY DEFINER` (escribe en el esquema `auth`), `search_path = ''`, comprueba `is_admin()` (42501) y no permite revocarse a uno mismo. La llama `set_user_active` al bloquear, dentro de la misma transacción; no se ejecuta directamente desde la app.
 - Órdenes de trabajo del admin (Issue #21), todas `SECURITY INVOKER`, `search_path = ''`, 42501 si no es admin, P0002 si la orden no existe, y registro en `activity_logs` (entity_type `work_order`) en la misma transacción. Las reglas de §4 (transiciones, RN-01, RN-03, historial) las siguen aplicando los triggers; las funciones no las duplican:
-  - `create_work_order(p_client_id, p_title, p_description, p_priority, p_scheduled_start, p_scheduled_end, p_technician_id)` → devuelve `id` y `code`. Con técnico nace `assigned`; sin él, `pending`. `created_by = auth.uid()`. Log `create`.
-  - `update_work_order(p_id, p_title, p_description, p_priority, p_scheduled_start, p_scheduled_end)`: solo datos, no estado ni técnico. Rechaza órdenes `completed`/`cancelled`. Log `update`.
+  - `create_work_order(p_client_id, p_title, p_description, p_priority, p_type, p_scheduled_start, p_scheduled_end, p_technician_id)` → devuelve `id` y `code`. Con técnico nace `assigned`; sin él, `pending`. `created_by = auth.uid()`. Log `create`.
+  - `update_work_order(p_id, p_title, p_description, p_priority, p_type, p_scheduled_start, p_scheduled_end)`: solo datos (incluido `type`, #53), no estado ni técnico. Rechaza órdenes `completed`/`cancelled`. Log `update`.
   - `assign_work_order(p_id, p_technician_id)`: con técnico → `assigned` (asignar o reasignar); con `null` → `pending` (desasignar). Log `assign`. Rechaza con 23514 (`ASSIGN_NOOP`) una asignación sin cambio, para no dejar registros vacíos.
   - `cancel_work_order(p_id)`: → `cancelled`. Log `cancel`.
 - Desbloquear un usuario no reactiva su ficha de técnico: se reactiva aparte desde `/technicians`. Los registros usan `entity_type = 'profile'`.
