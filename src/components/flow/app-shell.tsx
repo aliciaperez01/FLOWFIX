@@ -151,7 +151,10 @@ export function AppShell({
             <ul className="flex flex-col gap-0.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const isCurrent = current ? item.id === current : item.available && pathname === item.href;
+                /* Sección actual: su ruta o una subruta (/activity/services); el «/» evita que /activity marque /activityx. */
+                const isCurrent = current
+                  ? item.id === current
+                  : item.available && (pathname === item.href || pathname.startsWith(`${item.href}/`));
                 const title = item.available ? item.label : `${item.label} (próximamente)`;
                 return (
                   <li key={item.id}>

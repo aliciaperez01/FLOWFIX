@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ActivityFilters } from "@/components/activity/activity-filters";
 import { ActivityPagination } from "@/components/activity/activity-pagination";
 import { ActivityList } from "@/components/activity/activity-list";
+import { ActivityTabs } from "@/components/billing/activity-tabs";
 import { parseActivityFilters } from "@/lib/activity/filters";
 import { listActivity, listActivityActors } from "@/lib/activity/queries";
 import { requireRole } from "@/lib/auth/session";
@@ -38,6 +39,7 @@ export default async function ActivityPage({
           {activity.total === 1 ? "1 registro" : `${activity.total} registros`} · hora de Madrid
         </p>
       </header>
+      <ActivityTabs current="log" />
       <ActivityFilters filters={filters} actors={actors} />
       <ActivityList rows={activity.rows} />
       <ActivityPagination filters={filters} page={activity.page} pageCount={activity.pageCount} />
