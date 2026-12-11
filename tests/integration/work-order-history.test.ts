@@ -53,7 +53,7 @@ async function create(technician_id = "") {
   as(admin);
   const res = await actions.createWorkOrderAction(
     idleForm,
-    form({ client_id: clientId, title, description: "", priority: "medium", scheduled_start: "", scheduled_end: "", technician_id }),
+    form({ client_id: clientId, title, description: "", priority: "medium", type: "other", scheduled_start: "", scheduled_end: "", technician_id }),
   );
   expect(res.status, res.message ?? "").toBe("success");
   const { data } = await admin.from("work_orders").select("id").eq("title", title).single();

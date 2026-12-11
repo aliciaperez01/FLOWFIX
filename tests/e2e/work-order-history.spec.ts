@@ -30,6 +30,7 @@ async function seedOrder(title: string, technician: string | null) {
     p_title: title,
     p_description: null,
     p_priority: "high",
+    p_type: "hvac",
     p_scheduled_start: null,
     p_scheduled_end: null,
     p_technician_id: technician,
@@ -58,6 +59,8 @@ test("CA-1/CA-4: el admin abre la orden desde la tabla; editar, asignar y cancel
   // `next dev` compila la ruta en la primera visita; con la batería en paralelo puede pasar de 5 s.
   await expect(page).toHaveURL(new RegExp(`/work-orders/${order.id}$`), { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  // #53 CA-2: el tipo se ve en el detalle /work-orders/[id].
+  await expect(page.getByRole("main")).toContainText("Climatización");
   await expect(entries(page)).toHaveCount(1);
   await expect(entries(page).first()).toContainText("Ana Admin");
 

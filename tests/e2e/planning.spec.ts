@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import { serviceClient, signIn } from "../integration/helpers";
@@ -39,7 +39,7 @@ async function insertOrder(fields: Record<string, unknown>) {
   const admin = await signIn("admin@flow.local");
   const { data, error } = await admin
     .from("work_orders")
-    .insert({ client_id: CLIENT, created_by: "00000000-0000-4000-a000-000000000001", ...fields })
+    .insert({ client_id: CLIENT, type: "other", created_by: "00000000-0000-4000-a000-000000000001", ...fields })
     .select("id")
     .single();
   if (error) throw new Error(`crear orden: ${error.message}`);
@@ -60,10 +60,63 @@ async function createTechnician(name: string) {
   return t.data.id as string;
 }
 
+const box = async (l: Locator) => (await l.boundingBox())!;
+
 const axeMain = async (page: Page) => {
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 };
+
+// #53 · disposición compacta (ARCHITECTURE §6.4). Va primero: con workers=1 corre antes de que
+// los demás tests de este archivo creen técnicos activos (cada uno añade una fila).
+test("#53 disposición compacta: con el seed, Día y Técnico sin scroll vertical a 1280×900; nombre encima de su línea de tiempo; sin scroll horizontal a 1280 ni a 768 con menú abierto", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page);
+  const noScroll = async (label: string, width: number, vertical: boolean) => {
+    const d = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, h: window.innerHeight }));
+    expect(d.sw, `${label}: sin scroll horizontal`).toBeLessThanOrEqual(width);
+    if (vertical) expect(d.sh, `${label}: sin scroll vertical`).toBeLessThanOrEqual(d.h);
+  };
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    // Día: cada fila es cabecera (nombre/«Sin asignar») y debajo su línea de tiempo, alineadas a la izquierda (sin columna lateral).
+    await page.goto("/planning?view=day");
+    await waitForHydration(page);
+    const dayRegion = page.getByRole("region", { name: /^Planificación del / });
+    await expect(dayRegion).toBeVisible();
+    await noScroll(`Día 1280 ${scheme}`, 1280, true);
+    const items = await dayRegion.getByRole("listitem").filter({ has: page.locator(":scope > :nth-child(2)") }).all();
+    expect(items.length, "filas en Día").toBeGreaterThan(1);
+    for (const li of items) {
+      const [head, line] = [await box(li.locator(":scope > :first-child")), await box(li.locator(":scope > :nth-child(2)"))];
+      expect(head.y + head.height, `Día: nombre encima de la línea de tiempo (${await li.getAttribute("aria-label")})`).toBeLessThanOrEqual(line.y + 1);
+      expect(Math.abs(line.x - head.x), "Día: línea de tiempo a todo el ancho, sin columna lateral").toBeLessThanOrEqual(4);
+    }
+    await expect(dayRegion.getByRole("listitem", { name: /^Sin asignar:/ })).toHaveCount(1);
+    // Técnico: rowheader encima de las celdas de su fila.
+    await page.goto("/planning?view=technician");
+    await waitForHydration(page);
+    const techRegion = page.getByRole("region", { name: /^Planificación por técnico de la / });
+    await expect(techRegion).toBeVisible();
+    await noScroll(`Técnico 1280 ${scheme}`, 1280, true);
+    const rows = await techRegion.getByRole("row").filter({ has: page.getByRole("rowheader") }).all();
+    expect(rows.length, "filas en Técnico").toBeGreaterThan(1);
+    for (const r of rows) {
+      const [head, cell] = [await box(r.getByRole("rowheader")), await box(r.getByRole("cell").first())];
+      expect(head.y + head.height, "Técnico: nombre encima de sus celdas").toBeLessThanOrEqual(cell.y + 1);
+      expect(Math.abs(cell.x - head.x), "Técnico: sin columna lateral").toBeLessThanOrEqual(4);
+    }
+  }
+  // 768 con el menú abierto: la página no desborda en ninguna de las dos vistas.
+  await page.setViewportSize({ width: 768, height: 900 });
+  for (const view of ["day", "technician"]) {
+    await page.goto(`/planning?view=${view}`);
+    await waitForHydration(page);
+    await expect(page.getByRole("complementary", { name: "Menú lateral" }).getByRole("button", { name: "Plegar menú" })).toBeVisible();
+    await noScroll(`${view} 768 menú abierto`, 768, false);
+  }
+});
 
 test("Día: orden en su hora y fila, huecos ≥ 1 h, «Sin asignar» sin huecos, menú y selector activos, navegación y fecha inválida", async ({ page }) => {
   test.slow();
@@ -135,7 +188,7 @@ test("Día: orden en su hora y fila, huecos ≥ 1 h, «Sin asignar» sin huecos,
   await expect(page).toHaveURL(new RegExp(`/work-orders/${id}$`), { timeout: 20_000 });
 });
 
-test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, primera columna fija y teclado; oscuro y claro", async ({ page }) => {
+test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabecera de fila fija y teclado; oscuro y claro", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -195,10 +248,12 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, prim
   expect(await page.evaluate(() => document.documentElement.scrollWidth), "la página no desborda a 390 px").toBeLessThanOrEqual(390);
   const head = row.getByRole("rowheader");
   const x0 = (await head.boundingBox())!.x;
-  // Issue #37 · criterio 4: primera columna estrecha y al menos un día entero visible a 390 px.
+  // #53 (disposición compacta, sustituye a la «primera columna estrecha» de #37): la cabecera va encima de sus celdas;
+  // al menos un día entero visible a 390 px.
   const regionBox = (await region.boundingBox())!;
   const headBox = (await head.boundingBox())!;
-  expect(headBox.width, "primera columna a 390 px").toBeLessThanOrEqual(100);
+  const firstCell = (await row.getByRole("cell").first().boundingBox())!;
+  expect(headBox.y + headBox.height, "la cabecera va encima de sus celdas").toBeLessThanOrEqual(firstCell.y + 1);
   const firstDay = (await region.getByRole("columnheader", { name: new RegExp(formatDayLong(monday)) }).boundingBox())!;
   expect(firstDay.x + firstDay.width, "el lunes cabe entero en la región").toBeLessThanOrEqual(regionBox.x + regionBox.width);
   // Teclado: la región está en el orden de tabulación y se desplaza con las flechas.

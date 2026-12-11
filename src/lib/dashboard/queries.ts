@@ -21,6 +21,7 @@ import {
   type WeekColumn,
 } from "@/lib/work-orders/dates";
 import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
+import { WORK_ORDER_TYPES, type WorkOrderType } from "@/types/work-order";
 
 /*
  * Panel del admin (§6.4). Todas las lecturas van con la sesión y la RLS, y
@@ -362,11 +363,18 @@ function chartBuckets(range: ChartRange, today: string): Bucket[] {
  * viernes de esta semana; Semana = últimas 8; Mes = últimos 6. Programadas por
  * `scheduled_start` (sin canceladas); completadas por `completed_at`.
  */
+/* Rango completo del gráfico en ISO UTC: del inicio del primer periodo al fin del último. */
+function chartBounds(buckets: Bucket[]): { from: string; to: string } {
+  return {
+    from: zonedMidnightToIso(buckets[0].start),
+    to: zonedMidnightToIso(buckets[buckets.length - 1].end),
+  };
+}
+
 export async function getCompletionChart(range: ChartRange, today: string): Promise<CompletionChart> {
   await requireRole("admin");
   const buckets = chartBuckets(range, today);
-  const from = zonedMidnightToIso(buckets[0].start);
-  const to = zonedMidnightToIso(buckets[buckets.length - 1].end);
+  const { from, to } = chartBounds(buckets);
   const supabase = await createClient();
 
   const [scheduled, completed] = await Promise.all([
@@ -414,3 +422,38 @@ export async function getCompletionChart(range: ChartRange, today: string): Prom
     })),
   };
 }
+/* ------------------------------------------------------------------ */
+/* Órdenes por tipo (#53)                                              */
+/* ------------------------------------------------------------------ */
+
+export type TypeSlice = { type: WorkOrderType; count: number };
+export type OrdersByType = { range: ChartRange; total: number; slices: TypeSlice[] };
+
+/*
+ * Reparto por tipo de las órdenes no canceladas del periodo de `?chart`, con
+ * el mismo rango y criterio que «Programadas» en getCompletionChart
+ * (`scheduled_start` en Europe/Madrid). Todos los tipos, en el orden del enum.
+ */
+export async function getOrdersByType(range: ChartRange, today: string): Promise<OrdersByType> {
+  await requireRole("admin");
+  const { from, to } = chartBounds(chartBuckets(range, today));
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("work_orders")
+    .select("type")
+    .neq("status", "cancelled")
+    .gte("scheduled_start", from)
+    .lt("scheduled_start", to)
+    .limit(10000);
+  if (error) fail("dashboard.orders_by_type", error);
+
+  const counts = new Map<WorkOrderType, number>();
+  for (const { type } of data) counts.set(type, (counts.get(type) ?? 0) + 1);
+  return {
+    range,
+    total: data.length,
+    slices: WORK_ORDER_TYPES.map((type) => ({ type, count: counts.get(type) ?? 0 })),
+  };
+}
+

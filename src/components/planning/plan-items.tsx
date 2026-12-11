@@ -3,12 +3,23 @@ import Link from "next/link";
 import { PRIORITY_LABEL, PRIORITY_VAR } from "@/components/flow/priority";
 import { STATUS_LABEL } from "@/components/flow/status-badge";
 import type { PlanningEntry } from "@/lib/planning/board";
-import type { Slot } from "@/lib/planning/slots";
+import {
+  assignLanes,
+  clipInterval,
+  occupiedInterval,
+  WORKDAY,
+  type Interval,
+  type Slot,
+} from "@/lib/planning/slots";
 import { formatTime } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
-import { TruncatedText } from "@/components/flow/truncated-text";
 
-/* Piezas compartidas de las vistas Día y Técnico: tarjeta de orden y hueco libre. */
+/*
+ * Piezas compartidas de las vistas Día y Técnico (§6.4, disposición compacta
+ * de #53): barra de orden de una línea, hueco libre y línea de tiempo de la
+ * jornada. El detalle completo va en el `title` (tooltip) y en el texto para
+ * lectores de pantalla; al pulsar, el detalle de la orden.
+ */
 
 export const timeRange = (start: string, end: string | null) =>
   end ? `${formatTime(start)}–${formatTime(end)}` : formatTime(start);
@@ -33,7 +44,7 @@ export function InProcessTag({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "shrink-0 rounded-full bg-line px-1.5 font-sans text-[0.625rem] font-bold tracking-wide text-text-strong uppercase",
+        "shrink-0 rounded-full bg-line px-1.5 font-sans text-[0.5625rem] leading-3.5 font-bold tracking-wide text-text-strong uppercase",
         className,
       )}
     >
@@ -42,16 +53,19 @@ export function InProcessTag({ className }: { className?: string }) {
   );
 }
 
-/* Tarjeta de orden con franja de prioridad (como la Semana); urgentes con borde rojo. */
+/*
+ * Barra de orden de una línea: franja de prioridad, hora y cliente recortados.
+ * Urgentes con borde rojo. Tooltip nativo con la descripción completa.
+ */
 export function PlanOrderCard({
   order,
   className,
-  compact = false,
+  dense = false,
 }: {
   order: PlanningEntry;
   className?: string;
-  /* Bloques estrechos de la vista Día: sin título (va en la descripción). */
-  compact?: boolean;
+  /* Solo hora (el cliente queda en el tooltip y en la descripción). */
+  dense?: boolean;
 }) {
   const urgent = order.priority === "urgent";
   const description = orderDescription(order);
@@ -59,26 +73,26 @@ export function PlanOrderCard({
   return (
     <Link
       href={`/work-orders/${order.id}`}
+      title={description}
       data-priority={order.priority}
       data-urgent={urgent || undefined}
       data-continued={order.continued || undefined}
       className={cn(
-        "grid min-w-0 content-start gap-0.5 overflow-hidden rounded-sm border-l-4 border-(--p) bg-panel py-1.5 pr-2 pl-2.5 text-xs transition-colors hover:bg-hover-row",
+        "flex min-w-0 items-center gap-1 overflow-hidden rounded-xs border-l-[3px] border-(--p) bg-panel pr-1.5 pl-1.5 text-[0.6875rem] leading-4 whitespace-nowrap transition-colors hover:bg-hover-row",
         PRIORITY_VAR[order.priority],
         urgent &&
           "bg-[color-mix(in_srgb,var(--p-urgent)_12%,var(--panel))] outline-2 -outline-offset-2 outline-p-urgent hover:bg-[color-mix(in_srgb,var(--p-urgent)_18%,var(--panel))]",
         className,
       )}
     >
-      <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5">
-        {order.continued ? <InProcessTag /> : null}
-        <span className="truncate font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
-          {entryTime(order)}
-        </span>
+      {order.continued ? <InProcessTag /> : null}
+      <span aria-hidden="true" className="shrink-0 font-mono text-[0.625rem] text-muted-foreground tabular-nums">
+        {entryTime(order)}
       </span>
-      <TruncatedText aria-hidden text={order.client_name} className="font-semibold text-text-strong" />
-      {compact ? null : (
-        <TruncatedText aria-hidden text={order.title} className="text-text" side="bottom" />
+      {dense ? null : (
+        <span aria-hidden="true" className="min-w-0 truncate font-semibold text-text-strong">
+          {order.client_name}
+        </span>
       )}
       <span className="sr-only">{description}</span>
     </Link>
@@ -87,15 +101,119 @@ export function PlanOrderCard({
 
 /* Hueco libre (≥ 1 h) con borde discontinuo. */
 export function FreeSlot({ slot, className }: { slot: Slot; className?: string }) {
+  const range = timeRange(slot.start, slot.end);
   return (
     <span
+      title={`Libre ${range}`}
       className={cn(
-        "flex min-w-0 items-center gap-1 overflow-hidden rounded-sm border border-dashed border-line-strong px-2 py-1.5 text-[0.6875rem] whitespace-nowrap text-muted-foreground",
+        "flex min-w-0 items-center gap-1 overflow-hidden rounded-xs border border-dashed border-line-strong px-1.5 text-[0.625rem] leading-4 whitespace-nowrap text-muted-foreground",
         className,
       )}
     >
       <span className="font-semibold">Libre</span>
-      <span className="font-mono tabular-nums">{timeRange(slot.start, slot.end)}</span>
+      <span className="truncate font-mono tabular-nums">{range}</span>
     </span>
+  );
+}
+
+export const WORKDAY_HOURS = Array.from(
+  { length: WORKDAY.endHour - WORKDAY.startHour + 1 },
+  (_, index) => WORKDAY.startHour + index,
+);
+
+/*
+ * Línea de tiempo de una jornada (8:00–18:00): órdenes solapadas en carriles
+ * de `laneRem` de alto, huecos libres a toda la altura y líneas de cada hora.
+ * Las órdenes fuera de la jornada se listan debajo («Fuera de jornada»).
+ * `dense` (celdas de la vista Técnico): esas órdenes, solo con su hora y en
+ * fichas que se reparten en la línea; la etiqueta queda para lectores de pantalla.
+ */
+export function PlanTimeline({
+  orders,
+  slots,
+  bounds,
+  laneRem,
+  dense = false,
+  className,
+}: {
+  orders: PlanningEntry[];
+  slots: Slot[];
+  bounds: Interval;
+  laneRem: number;
+  dense?: boolean;
+  className?: string;
+}) {
+  const span = bounds.end - bounds.start;
+  const placed = orders.map((order) => {
+    const interval = occupiedInterval(order);
+    return { order, clipped: interval ? clipInterval(interval, bounds) : null };
+  });
+  const inside = placed.filter(
+    (item): item is { order: PlanningEntry; clipped: Interval } => item.clipped !== null,
+  );
+  const outside = placed.filter((item) => item.clipped === null).map((item) => item.order);
+  const { lanes, count } = assignLanes(inside.map((item) => item.clipped));
+  const position = ({ start, end }: Interval) => ({
+    left: `${((start - bounds.start) / span) * 100}%`,
+    width: `${((end - start) / span) * 100}%`,
+  });
+  const entries = [
+    ...inside.map((item, index) => ({ kind: "order" as const, start: item.clipped.start, item, index })),
+    ...slots.map((slot) => ({ kind: "slot" as const, start: new Date(slot.start).getTime(), slot })),
+  ].sort((a, b) => a.start - b.start);
+
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1 rounded-sm p-1 neo-inset", className)}>
+      <div className="relative" style={{ height: `${count * laneRem}rem` }}>
+        {WORKDAY_HOURS.slice(1, -1).map((hour, index) => (
+          <span
+            key={hour}
+            aria-hidden="true"
+            className="absolute inset-y-0 w-px bg-line"
+            style={{ left: `${((index + 1) / (WORKDAY_HOURS.length - 1)) * 100}%` }}
+          />
+        ))}
+        <ol className="contents">
+          {entries.map((entry) =>
+            entry.kind === "order" ? (
+              <li
+                key={entry.item.order.id}
+                className="absolute p-px"
+                style={{
+                  ...position(entry.item.clipped),
+                  top: `${lanes[entry.index] * laneRem}rem`,
+                  height: `${laneRem}rem`,
+                }}
+              >
+                <PlanOrderCard order={entry.item.order} className="h-full" />
+              </li>
+            ) : (
+              <li
+                key={entry.slot.start}
+                className="absolute inset-y-0 p-px"
+                style={position({ start: entry.start, end: new Date(entry.slot.end).getTime() })}
+              >
+                <FreeSlot slot={entry.slot} className="h-full" />
+              </li>
+            ),
+          )}
+        </ol>
+      </div>
+
+      {outside.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className={cn("text-[0.625rem] font-semibold text-muted-foreground", dense && "sr-only")}>
+            Fuera de jornada:
+          </span>
+          <ul className="flex min-w-0 flex-wrap gap-1">
+            {outside.map((order) => (
+              <li key={order.id} className={cn("max-w-full", dense ? "h-4" : "h-5 w-36")}>
+                <PlanOrderCard order={order} dense={dense} className="h-full" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
   );
 }

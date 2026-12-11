@@ -220,6 +220,17 @@ insert into seed_orders values
   (59, 21, null, 'Cableado de sala de reuniones', null, 'low', 'cancelled', null, null, null, 0, null, null),
   (60, 10, 5, 'Purgado de circuito de calefacción', null, 'low', 'cancelled', -3, '09:00', 2, 0, null, null);
 
+-- Tipo de cada orden (#53), coherente con el título.
+alter table seed_orders add column type public.work_order_type not null default 'other';
+update seed_orders set type = case
+  when n in (6, 10, 12, 14, 17, 20, 23, 26, 27, 29, 32, 34, 37, 42, 46, 47, 52, 54, 56, 60) then 'hvac'
+  when n in (7, 11, 16, 19, 24, 28, 33, 36, 41, 45, 49, 53) then 'electrical'
+  when n in (9, 13, 18, 22, 31, 35, 40, 44, 48, 50) then 'plumbing'
+  when n in (15, 25, 38, 51, 55, 59) then 'telecom'
+  when n in (8, 21, 30, 39, 43, 58) then 'maintenance'
+  else 'other'
+end::public.work_order_type;
+
 alter table seed_orders add column id uuid, add column tech_id uuid,
   add column s_start timestamptz, add column s_end timestamptz;
 
@@ -253,34 +264,34 @@ begin
 
   -- Órdenes originales 1–5 (ids estables para los tests)
   insert into public.work_orders
-    (id, client_id, technician_id, title, description, priority, status,
+    (id, client_id, technician_id, title, description, priority, type, status,
      scheduled_start, scheduled_end, created_by)
   values
     ('00000000-0000-4000-d000-000000000001', '00000000-0000-4000-c000-000000000001', null,
-     'Revisión de caldera', 'Revisión anual', 'medium', 'pending',
+     'Revisión de caldera', 'Revisión anual', 'medium', 'hvac', 'pending',
      now() + interval '1 day', now() + interval '1 day 2 hours', v_admin),
     ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-c000-000000000002', null,
-     'Avería de aire acondicionado', 'No enfría en consulta 3', 'high', 'pending',
+     'Avería de aire acondicionado', 'No enfría en consulta 3', 'high', 'hvac', 'pending',
      now() + interval '2 hours', now() + interval '4 hours', v_admin),
     ('00000000-0000-4000-d000-000000000003', '00000000-0000-4000-c000-000000000001',
      '00000000-0000-4000-b000-000000000001',
-     'Mantenimiento de climatización', null, 'low', 'assigned',
+     'Mantenimiento de climatización', null, 'low', 'hvac', 'assigned',
      now() - interval '1 hour', now() + interval '1 hour', v_admin),
     ('00000000-0000-4000-d000-000000000004', '00000000-0000-4000-c000-000000000003',
      '00000000-0000-4000-b000-000000000002',
-     'Cuadro eléctrico saltando', 'Planta 2', 'urgent', 'assigned',
+     'Cuadro eléctrico saltando', 'Planta 2', 'urgent', 'electrical', 'assigned',
      now() - interval '4 hours', now() - interval '1 hour', v_admin),
     ('00000000-0000-4000-d000-000000000005', '00000000-0000-4000-c000-000000000003', null,
-     'Instalación de enchufes', null, 'medium', 'pending',
+     'Instalación de enchufes', null, 'medium', 'electrical', 'pending',
      null, null, v_admin);
 
   -- Órdenes 6–60. created_at: unos días antes de la fecha prevista (o de hoy).
   insert into public.work_orders
-    (id, client_id, technician_id, title, description, priority, status,
+    (id, client_id, technician_id, title, description, priority, type, status,
      scheduled_start, scheduled_end, created_by, created_at)
   select
     s.id, ('00000000-0000-4000-c000-' || lpad(s.client::text, 12, '0'))::uuid, s.tech_id,
-    s.title, s.description, s.priority,
+    s.title, s.description, s.priority, s.type,
     case when s.tech_id is null then 'pending' else 'assigned' end::public.work_order_status,
     s.s_start, s.s_end, v_admin,
     least(coalesce(s.s_start, now()), now()) - ((s.n % 5) + 1) * interval '1 day'

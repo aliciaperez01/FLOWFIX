@@ -1,19 +1,24 @@
 import { BentoCard } from "@/components/flow/bento";
-import { FreeSlot, PlanOrderCard } from "@/components/planning/plan-items";
+import { PlanTimeline } from "@/components/planning/plan-items";
 import { PlanningToolbar } from "@/components/planning/planning-toolbar";
 import type { TechnicianCell, TechnicianPlan } from "@/lib/planning/board";
+import { workdayBounds } from "@/lib/planning/slots";
 import { formatDayLong, formatDayShort, formatWeekRange, startOfWeekKey } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 import { TruncatedText } from "@/components/flow/truncated-text";
 
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 const STICKY = "sticky left-0 z-10 bg-surface";
+/* Ancho mínimo de cada día y alto de cada carril de la línea de tiempo. */
+const DAY_MIN_REM = 8.5;
+const LANE_REM = 1.125;
 
 /*
  * Vista Técnico (§6.4): tabla con una fila por técnico activo + «Sin asignar»
- * y una columna por día (lun–vie; sáb/dom solo con órdenes). Cada celda: carga
- * del día, órdenes y huecos libres ≥ 1 h por orden horario. La primera columna
- * queda fija y la tabla hace scroll horizontal propio en pantallas estrechas.
+ * y una columna por día (lun–vie; sáb/dom solo con órdenes). Disposición
+ * compacta (#53): el nombre va encima de sus celdas (sin columna de nombres) y
+ * cada celda es la carga del día y una línea de tiempo 8:00–18:00 con barras
+ * de una línea y huecos ≥ 1 h. Si no cabe, scroll horizontal propio.
  */
 export function TechnicianPlanView({
   plan,
@@ -35,6 +40,7 @@ export function TechnicianPlanView({
     1,
     ...plan.rows.flatMap((row) => row.cells.map((cell) => cell.orders.length)),
   );
+  const columns = { gridTemplateColumns: `repeat(${plan.days.length}, minmax(0, 1fr))` };
 
   return (
     <BentoCard span={4} featured aria-labelledby={titleId}>
@@ -58,28 +64,31 @@ export function TechnicianPlanView({
         tabIndex={0}
         className="relative -mx-1 overflow-x-auto rounded-md p-1"
       >
-        <table className="w-full min-w-max border-separate border-spacing-1.5 text-left">
-          <caption className="sr-only">
-            Órdenes y huecos libres por técnico y día, {formatWeekRange(plan.monday).toLowerCase()}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col" className={cn(STICKY, "w-20 min-[561px]:w-40")}>
-                <span className="sr-only">Técnico</span>
-              </th>
+        {/* Tabla con roles ARIA y CSS grid: la cabecera de fila ocupa toda la anchura encima de sus celdas. */}
+        <div
+          role="table"
+          aria-label={`Órdenes y huecos libres por técnico y día, ${formatWeekRange(plan.monday).toLowerCase()}`}
+          className="flex flex-col gap-1"
+          style={{ minWidth: `${plan.days.length * DAY_MIN_REM}rem` }}
+        >
+          <div role="rowgroup">
+            <div role="row" className="grid gap-1.5" style={columns}>
+              <span role="columnheader" className="sr-only">
+                Técnico
+              </span>
               {plan.days.map((day) => (
-                <th
+                <div
                   key={day.date}
-                  scope="col"
+                  role="columnheader"
                   data-today={day.isToday || undefined}
                   className={cn(
-                    "min-w-36 rounded-md px-2.5 py-1.5 align-bottom min-[561px]:min-w-40",
+                    "rounded-sm px-2 py-0.5",
                     day.isToday && "outline-2 -outline-offset-2 outline-accent",
                   )}
                 >
                   <span className="sr-only">{formatDayLong(day.date)}{day.isToday ? " (hoy)" : ""}</span>
-                  <span aria-hidden="true" className="flex flex-wrap items-baseline justify-between gap-x-2 max-[560px]:w-31">
-                    <span className="text-[0.8125rem] font-bold text-text-strong">{formatDayShort(day.date)}</span>
+                  <span aria-hidden="true" className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className="text-xs font-bold text-text-strong">{formatDayShort(day.date)}</span>
                     <span className="text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
                       {day.isToday ? (
                         <span className="mr-1.5 font-bold tracking-widest text-struct uppercase">Hoy</span>
@@ -87,75 +96,56 @@ export function TechnicianPlanView({
                       {countLabel(day.count)}
                     </span>
                   </span>
-                </th>
+                </div>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </div>
+          </div>
+          <div role="rowgroup" className="flex flex-col gap-0.5">
             {plan.rows.map(({ row, cells }) => (
-              <tr key={row.id ?? "unassigned"}>
-                <th scope="row" className={cn(STICKY, "max-w-20 pr-2 align-top min-[561px]:max-w-40")}>
+              <div key={row.id ?? "unassigned"} role="row" className="grid gap-x-1.5 gap-y-0.5" style={columns}>
+                <div role="rowheader" className={cn(STICKY, "col-span-full flex w-fit max-w-[min(100%,20rem)] items-baseline gap-2 pr-2 leading-4")}>
                   <TruncatedText
                     text={row.name}
-                    className={cn("mt-1.5 text-[0.8125rem] font-bold", row.id === null ? "text-err-fg" : "text-text-strong")}
+                    className={cn("text-xs font-bold", row.id === null ? "text-err-fg" : "text-text-strong")}
                   />
-                  <span className="block text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
+                  <span className="shrink-0 text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
                     {row.inactive ? "Inactivo · " : ""}
                     {countLabel(cells.reduce((sum, cell) => sum + cell.orders.length, 0))}
                   </span>
-                </th>
+                </div>
                 {cells.map((cell) => (
                   <CellView key={cell.date} cell={cell} max={max} />
                 ))}
-              </tr>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
       </div>
     </BentoCard>
   );
 }
 
+/* Celda: carga del día (n.º + barra) y la jornada en una línea de tiempo compacta. */
 function CellView({ cell, max }: { cell: TechnicianCell; max: number }) {
-  const entries = [
-    ...cell.orders.map((order) => ({
-      key: order.id,
-      /* Tramo del día (las de varios días, desde el inicio de jornada); fuera de jornada, su hora real. */
-      start: order.dayStart
-        ? new Date(order.dayStart).getTime()
-        : order.continued
-          ? -Infinity
-          : new Date(order.scheduled_start as string).getTime(),
-      node: <PlanOrderCard order={order} />,
-    })),
-    ...cell.slots.map((slot) => ({
-      key: `slot-${slot.start}`,
-      start: new Date(slot.start).getTime(),
-      node: <FreeSlot slot={slot} />,
-    })),
-  ].sort((a, b) => a.start - b.start);
-
   return (
-    <td className="min-w-36 rounded-md p-2 align-top neo-inset min-[561px]:min-w-40">
-      {/* En móvil el día tiene ancho fijo (las tarjetas recortan con «…») para que quepa al menos uno entero junto a los técnicos. */}
-      <div className="flex flex-col gap-1.5 max-[560px]:w-32">
-        <span className="flex items-center gap-2 px-0.5 text-[0.6875rem] text-muted-foreground tabular-nums">
-          {countLabel(cell.orders.length)}
-          <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-            <span
-              className="block h-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"
-              style={{ width: `${(cell.orders.length / max) * 100}%` }}
-            />
-          </span>
+    <div role="cell" className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex items-center gap-1.5 px-0.5 text-[0.625rem] leading-3.5 text-muted-foreground tabular-nums">
+        {countLabel(cell.orders.length)}
+        <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+          <span
+            className="block h-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"
+            style={{ width: `${(cell.orders.length / max) * 100}%` }}
+          />
         </span>
-        {entries.length > 0 ? (
-          <ul className="flex flex-col gap-1.5">
-            {entries.map((entry) => (
-              <li key={entry.key}>{entry.node}</li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </td>
+      </span>
+      <PlanTimeline
+        orders={cell.orders}
+        slots={cell.slots}
+        bounds={workdayBounds(cell.date)}
+        laneRem={LANE_REM}
+        dense
+        className="flex-1"
+      />
+    </div>
   );
 }
