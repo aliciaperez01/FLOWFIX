@@ -368,7 +368,11 @@ alter table public.work_orders enable trigger work_orders_a_stamp_status_times;
 -- Las líneas son copia congelada del servicio (RN-08). Ids: servicios e000-…, presupuestos f000-…
 -- Se insertan directamente (como las órdenes) para no crear órdenes nuevas: los presupuestos
 -- aceptados se enlazan a órdenes ya sembradas del mismo cliente.
+-- Los triggers de integridad (#56) impiden crear presupuestos fuera de draft y líneas en
+-- órdenes completed: el bloque se ejecuta en modo réplica (sin triggers, solo propietario).
 -- ---------------------------------------------------------------------------
+set session_replication_role = replica;
+
 insert into public.services (id, name, description, unit_price_cents, vat_rate, is_active, created_at)
 select
   ('00000000-0000-4000-e000-' || lpad(v.n::text, 12, '0'))::uuid, v.name, v.description, v.price,
@@ -538,6 +542,8 @@ where (e.action = 'create')
    or (e.action = 'send' and q.s_at is not null)
    or (e.action = 'accept' and q.status = 'accepted')
    or (e.action = 'reject' and q.status = 'rejected');
+
+set session_replication_role = origin;
 
 drop table seed_wo_lines;
 drop table seed_q_lines;
