@@ -76,7 +76,8 @@ test("CA-1/CA-4: el admin abre la orden desde la tabla; editar, asignar y cancel
 
   // Editar: los datos cambian sin recargar (no deja línea de historial).
   const edited = `${title} editada`;
-  await page.getByRole("button", { name: /^Editar/ }).click();
+  // Nombre exacto: desde #49 también existe «Editar servicios de la orden …».
+  await page.getByRole("button", { name: `Editar ${order.code}`, exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Título").fill(edited);
   await dialog.getByRole("button", { name: "Guardar cambios" }).click();
