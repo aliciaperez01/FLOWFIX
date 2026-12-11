@@ -1,36 +1,29 @@
 import { BentoCard } from "@/components/flow/bento";
-import { FreeSlot, PlanOrderCard } from "@/components/planning/plan-items";
+import { PlanTimeline, WORKDAY_HOURS as HOURS } from "@/components/planning/plan-items";
 import { PlanningToolbar } from "@/components/planning/planning-toolbar";
 import type { DayPlan, DayRow } from "@/lib/planning/board";
-import {
-  assignLanes,
-  clipInterval,
-  isWorkday,
-  occupiedInterval,
-  WORKDAY,
-  workdayBounds,
-  type Interval,
-} from "@/lib/planning/slots";
+import { isWorkday, WORKDAY, workdayBounds, type Interval } from "@/lib/planning/slots";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 import { TruncatedText } from "@/components/flow/truncated-text";
 
-const HOURS = Array.from(
-  { length: WORKDAY.endHour - WORKDAY.startHour + 1 },
-  (_, index) => WORKDAY.startHour + index,
-);
 const pad = (value: number) => String(value).padStart(2, "0");
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 
-/* Columna fija + eje; con 390px la rejilla hace scroll horizontal propio. */
-const GRID = "grid grid-cols-[8rem_minmax(38rem,1fr)] min-[561px]:grid-cols-[10rem_minmax(42rem,1fr)]";
+/*
+ * Sin columna de nombres (#53): cada fila lleva su cabecera encima. La línea de
+ * tiempo tiene un ancho mínimo; si no cabe (móvil, tablet con menú), la región
+ * hace scroll horizontal propio y la cabecera queda fija a la izquierda.
+ */
+const MIN_WIDTH = "min-w-[36rem]";
 const STICKY = "sticky left-0 z-10 bg-surface";
 
 /*
  * Vista Día (§6.4): una franja por técnico activo + «Sin asignar» sobre el eje
- * de la jornada de referencia. Órdenes solapadas en carriles; huecos ≥ 1 h con
- * borde discontinuo. Las órdenes fuera de la jornada se listan bajo la franja.
+ * de la jornada de referencia, en disposición compacta (#53): nombre arriba y
+ * barras de una línea. Órdenes solapadas en carriles; huecos ≥ 1 h con borde
+ * discontinuo. Las órdenes fuera de la jornada se listan bajo la franja.
  */
 export function DayPlanView({
   plan,
@@ -74,14 +67,13 @@ export function DayPlanView({
         tabIndex={0}
         className="relative -mx-1 overflow-x-auto rounded-md p-1"
       >
-        <div className={cn(GRID, "items-end pb-1")} aria-hidden="true">
-          <span className={cn(STICKY, "h-full")} />
-          <div className="relative h-5">
+        <div className={cn(MIN_WIDTH, "px-1 pb-0.5")} aria-hidden="true">
+          <div className="relative h-4">
             {HOURS.map((hour, index) => (
               <span
                 key={hour}
                 className={cn(
-                  "absolute top-0 font-mono text-[0.6875rem] text-muted-foreground tabular-nums",
+                  "absolute top-0 font-mono text-[0.625rem] text-muted-foreground tabular-nums",
                   index === 0 ? "" : index === HOURS.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
                 )}
                 style={{ left: `${(index / (HOURS.length - 1)) * 100}%` }}
@@ -92,7 +84,7 @@ export function DayPlanView({
           </div>
         </div>
 
-        <ul className="flex flex-col gap-2">
+        <ul className={cn(MIN_WIDTH, "flex flex-col gap-1.5")}>
           {plan.rows.map((row) => (
             <DayRowView key={row.row.id ?? "unassigned"} row={row} bounds={bounds} />
           ))}
@@ -102,98 +94,29 @@ export function DayPlanView({
   );
 }
 
-const LANE_REM = 3.25;
+/* Alto de cada carril de órdenes (barras de una línea). */
+const LANE_REM = 1.375;
 
+/* Cabecera (nombre y carga) encima y, debajo, la línea de tiempo a todo el ancho. */
 function DayRowView({ row, bounds }: { row: DayRow; bounds: Interval }) {
-  const span = bounds.end - bounds.start;
-  const placed = row.orders
-    .map((order) => {
-      const interval = occupiedInterval(order);
-      return { order, clipped: interval ? clipInterval(interval, bounds) : null };
-    });
-  const inside = placed.filter((item): item is { order: (typeof placed)[number]["order"]; clipped: Interval } =>
-    item.clipped !== null,
-  );
-  const outside = placed.filter((item) => item.clipped === null).map((item) => item.order);
-  const { lanes, count } = assignLanes(inside.map((item) => item.clipped));
-  const position = ({ start, end }: Interval) => ({
-    left: `${((start - bounds.start) / span) * 100}%`,
-    width: `${((end - start) / span) * 100}%`,
-  });
   const name = row.row.id === null ? "Sin asignar" : row.row.name;
   const summary = `${name}${row.row.inactive ? " (inactivo)" : ""}: ${countLabel(row.orders.length)}${
     row.slots.length > 0 ? `, ${row.slots.length === 1 ? "1 hueco libre" : `${row.slots.length} huecos libres`}` : ""
   }`;
 
   return (
-    <li aria-label={summary} className={cn(GRID, "items-stretch")}>
-      <div className={cn(STICKY, "flex flex-col justify-center gap-0.5 pr-3")}>
+    <li aria-label={summary} className="flex flex-col gap-0.5">
+      <div className={cn(STICKY, "flex w-fit max-w-[min(100%,20rem)] items-baseline gap-2 pr-2")}>
         <TruncatedText
           text={name}
-          className={cn("text-[0.8125rem] font-bold", row.row.id === null ? "text-err-fg" : "text-text-strong")}
+          className={cn("text-xs font-bold", row.row.id === null ? "text-err-fg" : "text-text-strong")}
         />
-        <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
           {row.row.inactive ? "Inactivo · " : ""}
           {countLabel(row.orders.length)}
         </span>
       </div>
-
-      <div className="flex min-w-0 flex-col gap-1.5 rounded-md p-1.5 neo-inset">
-        <div className="relative" style={{ height: `${count * LANE_REM}rem` }}>
-          {/* Líneas de cada hora. */}
-          {HOURS.slice(1, -1).map((hour, index) => (
-            <span
-              key={hour}
-              aria-hidden="true"
-              className="absolute inset-y-0 w-px bg-line"
-              style={{ left: `${((index + 1) / (HOURS.length - 1)) * 100}%` }}
-            />
-          ))}
-          <ol className="contents">
-            {[
-              ...inside.map((item, index) => ({ kind: "order" as const, start: item.clipped.start, item, index })),
-              ...row.slots.map((slot) => ({ kind: "slot" as const, start: new Date(slot.start).getTime(), slot })),
-            ]
-              .sort((a, b) => a.start - b.start)
-              .map((entry) =>
-                entry.kind === "order" ? (
-                  <li
-                    key={entry.item.order.id}
-                    className="absolute p-px"
-                    style={{
-                      ...position(entry.item.clipped),
-                      top: `${lanes[entry.index] * LANE_REM}rem`,
-                      height: `${LANE_REM}rem`,
-                    }}
-                  >
-                    <PlanOrderCard order={entry.item.order} compact className="h-full" />
-                  </li>
-                ) : (
-                  <li
-                    key={entry.slot.start}
-                    className="absolute inset-y-0 p-px"
-                    style={position({ start: entry.start, end: new Date(entry.slot.end).getTime() })}
-                  >
-                    <FreeSlot slot={entry.slot} className="h-full" />
-                  </li>
-                ),
-              )}
-          </ol>
-        </div>
-
-        {outside.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[0.6875rem] font-semibold text-muted-foreground">Fuera de jornada:</span>
-            <ul className="flex flex-wrap gap-1.5">
-              {outside.map((order) => (
-                <li key={order.id} className="w-40">
-                  <PlanOrderCard order={order} compact />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+      <PlanTimeline orders={row.orders} slots={row.slots} bounds={bounds} laneRem={LANE_REM} />
     </li>
   );
 }
