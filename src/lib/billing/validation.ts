@@ -85,21 +85,25 @@ const quoteLineSchema = z.object({
     }),
 });
 
-export const quoteLinesSchema = z
-  .string()
-  .transform((value, ctx) => {
-    try {
-      return JSON.parse(value === "" ? "[]" : value) as unknown;
-    } catch {
-      ctx.addIssue({ code: "custom", message: "Las líneas no son válidas." });
-      return z.NEVER;
-    }
-  })
-  .pipe(
-    z
-      .array(quoteLineSchema, { error: "Las líneas no son válidas." })
-      .max(MAX_QUOTE_LINES, `Un presupuesto admite como máximo ${MAX_QUOTE_LINES} líneas.`),
-  );
+/* Campo oculto con el JSON de las líneas → array validado. */
+function linesJsonSchema<T extends z.ZodType>(line: T, max: string) {
+  return z
+    .string()
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value === "" ? "[]" : value) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Las líneas no son válidas." });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(line, { error: "Las líneas no son válidas." }).max(MAX_QUOTE_LINES, max));
+}
+
+export const quoteLinesSchema = linesJsonSchema(
+  quoteLineSchema,
+  `Un presupuesto admite como máximo ${MAX_QUOTE_LINES} líneas.`,
+);
 
 export const quoteSchema = z.object({
   client_id: z.guid({ error: "Elige un cliente." }),
@@ -114,6 +118,17 @@ export const quoteSchema = z.object({
 export type QuoteInput = z.infer<typeof quoteSchema>;
 export type QuoteField = keyof QuoteInput;
 export const QUOTE_FIELDS = ["client_id", "notes", "lines"] as const satisfies readonly QuoteField[];
+
+/*
+ * Líneas de servicio de una orden (F-OT-7): como las del presupuesto y, en las
+ * ya guardadas, su `id` para que la BD conserve el precio congelado (RN-08).
+ */
+const workOrderLineSchema = quoteLineSchema.extend({ id: z.guid({ error: "Las líneas no son válidas." }).optional() });
+
+export const workOrderLinesSchema = z.object({
+  lines: linesJsonSchema(workOrderLineSchema, `Una orden admite como máximo ${MAX_QUOTE_LINES} líneas.`),
+});
+export type WorkOrderLinesField = keyof z.infer<typeof workOrderLinesSchema>;
 
 export const QUOTE_STATUS_FILTERS = ["all", ...QUOTE_STATUSES] as const;
 

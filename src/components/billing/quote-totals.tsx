@@ -17,8 +17,14 @@ export function TotalsList({ amounts }: { amounts: BillingAmounts }) {
   );
 }
 
-/* Líneas congeladas de un presupuesto (solo lectura, RN-08). */
-export function QuoteLinesTable({ lines }: { lines: QuoteLineRow[] }) {
+/* Líneas congeladas de un presupuesto o una orden (solo lectura, RN-08). */
+export function QuoteLinesTable({
+  lines,
+  label = "Líneas del presupuesto",
+}: {
+  lines: QuoteLineRow[];
+  label?: string;
+}) {
   if (lines.length === 0) {
     return <p className="text-sm text-muted-foreground">Sin líneas.</p>;
   }
@@ -26,12 +32,12 @@ export function QuoteLinesTable({ lines }: { lines: QuoteLineRow[] }) {
   return (
     <div
       role="region"
-      aria-label="Líneas del presupuesto"
+      aria-label={label}
       tabIndex={0}
       className="overflow-x-auto rounded-md border border-line bg-panel outline-none focus-visible:ring-3 focus-visible:ring-accent/55"
     >
       <table className="w-full min-w-[32rem] text-sm tabular-nums">
-        <caption className="sr-only">Líneas del presupuesto</caption>
+        <caption className="sr-only">{label}</caption>
         <thead>
           <tr className="border-b border-line text-xs text-muted-foreground">
             <th scope="col" className="px-3 py-2 text-left font-medium">Servicio</th>

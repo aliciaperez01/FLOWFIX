@@ -3,7 +3,7 @@ import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
 import { totalAmounts, type BillingAmounts } from "./money";
-import type { QuoteFilters, QuoteStatus, ServiceStatusFilter } from "./validation";
+import { MAX_QUOTE_LINES, billingIdSchema, type QuoteFilters, type QuoteStatus, type ServiceStatusFilter } from "./validation";
 
 export type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
 
@@ -99,4 +99,37 @@ export async function listQuotes(filters: QuoteFilters): Promise<QuoteRow[]> {
       amounts: totalAmounts(sorted),
     };
   });
+}
+
+export type WorkOrderBilling = {
+  lines: QuoteLineRow[];
+  amounts: BillingAmounts;
+  /* Presupuesto aceptado del que nace la orden (F-PRE-3), si existe. */
+  quote: { id: string; code: string } | null;
+};
+
+/*
+ * Líneas e importe de una orden (F-OT-7). Solo admin (RN-07): el técnico no
+ * llega aquí (guard) y la RLS no le devuelve filas. Importes congelados (RN-08).
+ */
+export async function getWorkOrderBilling(orderId: string): Promise<WorkOrderBilling> {
+  await requireRole("admin");
+  const id = billingIdSchema.parse(orderId);
+  const supabase = await createClient();
+
+  const [lines, quote] = await Promise.all([
+    supabase
+      .from("work_order_lines")
+      .select("id, service_id, description, quantity, unit_price_cents, vat_rate, position")
+      .eq("work_order_id", id)
+      .order("position")
+      .limit(MAX_QUOTE_LINES),
+    supabase.from("quotes").select("id, code").eq("work_order_id", id).maybeSingle(),
+  ]);
+  if (lines.error || quote.error) {
+    logServerError("work_orders.billing", (lines.error ?? quote.error)!, { orderId: id });
+    throw new Error("No se pudieron cargar los servicios de la orden.");
+  }
+
+  return { lines: lines.data, amounts: totalAmounts(lines.data), quote: quote.data ?? null };
 }

@@ -10,7 +10,7 @@ import {
   workOrderUpdateSchema,
   type WorkOrderField,
 } from "@/lib/validation/work-orders";
-import { billingErrorMessage } from "./errors";
+import { BILLING_ERRORS, billingErrorMessage } from "./errors";
 import {
   QUOTE_FIELDS,
   SERVICE_FIELDS,
@@ -19,6 +19,8 @@ import {
   serviceSchema,
   type QuoteField,
   type ServiceField,
+  type WorkOrderLinesField,
+  workOrderLinesSchema,
 } from "./validation";
 
 /*
@@ -39,6 +41,7 @@ export type FormState<F extends string> = {
 
 export type ServiceFormState = FormState<ServiceField>;
 export type QuoteFormState = FormState<QuoteField>;
+export type WorkOrderLinesState = FormState<WorkOrderLinesField>;
 export type AcceptQuoteState = FormState<WorkOrderField> & { workOrder?: { id: string; code: string } };
 export type BillingActionState = { status: "idle" | "error" | "success"; message: string | null };
 
@@ -277,4 +280,52 @@ export async function acceptQuoteAction(_prev: AcceptQuoteState, formData: FormD
     values: {},
     workOrder: { id: order.work_order_id, code: order.code },
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Líneas de servicio de la orden (F-OT-7)                             */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Reemplaza las líneas de una orden que no esté completed/cancelled
+ * (set_work_order_lines: copia congelada del catálogo, RN-08, y log en la
+ * misma transacción). La BD lo vuelve a comprobar con el trigger de #56.
+ */
+export async function setWorkOrderLinesAction(
+  _prev: WorkOrderLinesState,
+  formData: FormData,
+): Promise<WorkOrderLinesState> {
+  await requireRole("admin");
+  const values = readValues(formData, ["lines"] as const);
+  const id = billingIdSchema.safeParse(formData.get("id"));
+  if (!id.success) return { status: "error", message: INVALID, fieldErrors: {}, values };
+
+  const parsed = workOrderLinesSchema.safeParse(values);
+  if (!parsed.success) {
+    return { status: "error", message: CHECK_FIELDS, fieldErrors: fieldErrorsFrom(parsed.error.issues), values };
+  }
+
+  const supabase = await createClient();
+  const { data: code, error } = await supabase.rpc("set_work_order_lines", {
+    p_id: id.data,
+    p_lines: parsed.data.lines,
+  });
+  if (error || !code) {
+    if (error) logServerError("work_orders.set_lines", error, { orderId: id.data });
+    /* La RPC rechaza las órdenes cerradas con la regla de estados (SPEC §4) antes que el trigger. */
+    const closed = error?.message?.startsWith("SPEC §4: la orden está");
+    return {
+      status: "error",
+      message: closed
+        ? BILLING_ERRORS.orderLinesLocked
+        : billingErrorMessage(error, "No se pudieron guardar los servicios de la orden. Inténtalo de nuevo."),
+      fieldErrors: {},
+      values,
+    };
+  }
+
+  revalidatePath(`/work-orders/${id.data}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/activity");
+  return { status: "success", message: `Servicios de la orden ${code} guardados.`, fieldErrors: {}, values: {} };
 }

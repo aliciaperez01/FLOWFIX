@@ -21,6 +21,7 @@ export const BILLING_ERRORS = {
   serviceInactive: "Una de las líneas usa un servicio desactivado. Cámbialo por uno activo o quita la línea.",
   inactiveClient: "El cliente no existe o está desactivado. Elige un cliente activo.",
   quantity: "La cantidad de cada línea debe ser mayor que 0.",
+  orderLinesLocked: "La orden está completada o cancelada: sus servicios ya no se pueden cambiar.",
   noDelete: "No se permite borrar presupuestos ni órdenes; usa el rechazo o la cancelación.",
 } as const;
 
@@ -31,6 +32,7 @@ const RULES: readonly [prefix: string, message: string][] = [
   ["QUOTE_LOCKED", BILLING_ERRORS.locked],
   ["QUOTE_CLIENT_MISMATCH", BILLING_ERRORS.clientMismatch],
   ["SERVICE_INACTIVE", BILLING_ERRORS.serviceInactive],
+  ["ORDER_LINES_LOCKED", BILLING_ERRORS.orderLinesLocked],
   ["RN-01: el cliente", BILLING_ERRORS.inactiveClient],
   ["La cantidad", BILLING_ERRORS.quantity],
 ];
