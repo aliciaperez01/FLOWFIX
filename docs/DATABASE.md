@@ -16,6 +16,11 @@ clients 1──────────* work_orders *─────┘
                        * work_order_history
 
 profiles 1──* activity_logs (actor_id)
+
+clients 1──* quotes 1──* quote_lines *──1 services
+               │ work_order_id (0..1)            1
+               ▼                                 │
+           work_orders 1──* work_order_lines *───┘
 ```
 
 ## 2. Tipos enumerados
@@ -24,6 +29,7 @@ profiles 1──* activity_logs (actor_id)
 - `work_order_status`: `pending`, `assigned`, `in_progress`, `completed`, `cancelled`
 - `work_order_priority`: `low`, `medium`, `high`, `urgent`
 - `work_order_type` (#53): `plumbing` Fontanería, `electrical` Electricidad, `hvac` Climatización, `telecom` Telecomunicaciones, `locksmith` Cerrajería, `maintenance` Mantenimiento general, `other` Otros
+- `quote_status` (#49): `draft` Borrador, `sent` Enviado, `accepted` Aceptado, `rejected` Rechazado
 
 ## 3. Tablas
 
@@ -121,6 +127,54 @@ Auditoría general. Solo inserción.
 | details | jsonb | nullable (campos cambiados; nunca secretos) |
 | created_at | timestamptz | NOT NULL |
 
+Desde #49: `entity_type` admite también `service` y `quote`, y `action` admite `send`, `accept` y `reject`.
+
+### services (#49)
+Catálogo. Importes en **céntimos enteros** (sin errores de redondeo).
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| name | text | NOT NULL, CHECK `length(trim(name)) > 0` |
+| description | text | nullable |
+| unit_price_cents | integer | NOT NULL, CHECK ≥ 0 |
+| vat_rate | numeric(5,2) | NOT NULL, default 21, CHECK entre 0 y 100 |
+| is_active | boolean | NOT NULL, default true |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+### quotes (#49)
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| code | text | NOT NULL, UNIQUE (`PRE-0001`, secuencia propia) |
+| client_id | uuid | NOT NULL, FK → clients.id |
+| status | quote_status | NOT NULL, default `draft` |
+| notes | text | nullable |
+| work_order_id | uuid | nullable, UNIQUE, FK → work_orders.id |
+| created_by | uuid | NOT NULL, FK → profiles.id |
+| sent_at, decided_at | timestamptz | nullable |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+CHECK: `status = 'accepted'` ⇔ `work_order_id IS NOT NULL`; `decided_at IS NOT NULL` si `status IN ('accepted','rejected')`.
+
+### quote_lines y work_order_lines (#49)
+Misma estructura; la FK al padre es `quote_id` (→ quotes.id, `ON DELETE CASCADE`: las líneas de un borrador se reemplazan) o `work_order_id` (→ work_orders.id, `ON DELETE CASCADE`). Copia congelada del servicio (RN-08).
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| quote_id / work_order_id | uuid | NOT NULL, FK al padre |
+| service_id | uuid | NOT NULL, FK → services.id |
+| description | text | NOT NULL (nombre del servicio al añadir la línea) |
+| quantity | numeric(10,2) | NOT NULL, CHECK > 0 |
+| unit_price_cents | integer | NOT NULL, CHECK ≥ 0 |
+| vat_rate | numeric(5,2) | NOT NULL, CHECK entre 0 y 100 |
+| position | smallint | NOT NULL (orden de las líneas) |
+| created_at | timestamptz | NOT NULL |
+
+Cálculo (una sola fórmula, en BD y en `src/lib/billing`): base de línea = `round(quantity × unit_price_cents)`; IVA de línea = `round(base × vat_rate / 100)`; totales = suma de líneas. El importe no es columna de `work_orders`: el técnico puede leer su fila y vería el precio (RN-07).
+
 ## 4. Lógica en base de datos (prevista)
 
 - **Trigger de historial** en `work_orders` (AFTER INSERT/UPDATE de `status` o `technician_id`) → inserta en `work_order_history` (RN-04). Así no depende de que la aplicación lo recuerde.
@@ -133,6 +187,18 @@ Auditoría general. Solo inserción.
 - `updated_at` mantenido por trigger.
 - **Marcas de tiempo del técnico** (BEFORE UPDATE, Issue #23): al pasar a `in_progress` la BD fija `started_at = now()` y al pasar a `completed` fija `completed_at = now()`, ignorando lo que envíe la aplicación. En cualquier otro UPDATE se conservan los valores anteriores: nadie puede escribir `started_at` ni `completed_at` a mano. Así no dependen del reloj del servidor de la app ni se pueden manipular (RN-03).
 - `work_order_history` y `activity_logs`: sin políticas UPDATE/DELETE (RN-06).
+- **Integridad de presupuestos y líneas** (#56, `20261211200000_billing_integrity_triggers.sql`). Triggers BEFORE, `SECURITY INVOKER`, `search_path = ''`, sin EXECUTE para public/anon/authenticated y **sin excepción para el admin ni la `service_role`** (solo el propietario puede desactivarlos):
+  - `quotes_before_write` (INSERT/UPDATE): nace en `draft` sin `sent_at`/`decided_at`/`work_order_id`; `code` y `created_by` inmutables; fuera de `draft` no cambian `client_id` ni `notes`; transiciones `draft→sent` (fija `sent_at`), `draft|sent→rejected` y `sent→accepted` (fijan `decided_at`; aceptar exige `work_order_id`); esas tres columnas solo cambian en su transición; `accepted`/`rejected` inmutables (fila completa salvo `updated_at`).
+  - `quote_lines_before_write` (INSERT/UPDATE/DELETE): el presupuesto de origen y, si cambia `quote_id`, el de destino deben estar en `draft`.
+  - `work_order_lines_before_write` (INSERT/UPDATE/DELETE): la orden de origen y la de destino no pueden estar `completed`/`cancelled`.
+  - Concurrencia: los triggers de líneas bloquean las filas padre `FOR SHARE` en orden de id (sin deadlocks entre sí); un cambio de estado del padre espera a que termine la escritura de líneas. Las RPC bloquean el padre `FOR UPDATE` antes.
+  - Si el padre no existe (cascada o FK inválida), el trigger no actúa y decide la FK.
+  - Errores 23514: `QUOTE_TRANSITION` (alta fuera de `draft`, transición no válida, cambio de fechas/orden sin transición), `QUOTE_LOCKED` (inmutables, datos fuera de `draft`, líneas de presupuestos no `draft`), `ORDER_LINES_LOCKED`.
+  - Seed: el bloque de #49 se carga con `session_replication_role = replica` (desactiva triggers y FK en ese bloque; solo el propietario).
+  - `quotes_before_write` además exige ≥ 1 línea en `draft→sent` (`QUOTE_NO_LINES`) y, en `sent→accepted`, que la orden exista y sea del mismo `client_id` (`QUOTE_CLIENT_MISMATCH`).
+  - Sin borrado ni vaciado (RN-06): `quotes_no_delete` y `work_orders_no_delete` (BEFORE DELETE por fila) y `*_no_truncate` en `quotes`, `quote_lines`, `work_order_lines` y `work_orders` (BEFORE TRUNCATE), con `prevent_physical_delete()` (INVOKER, `search_path = ''`; 42501 «RN-06: no se permite borrar ni vaciar <tabla>; usa la cancelación o la baja lógica»). El historial y la actividad siguen con `prevent_modification()` (RN-04). Las líneas sueltas sí se borran (borradores y `set_work_order_lines`); ya no hay borrado en cascada porque los padres no se borran.
+  - Riesgos residuales: el propietario/superusuario puede desactivar triggers; dos escrituras directas que bloquean una línea y luego actualizan su padre en la misma transacción pueden provocar un deadlock (Postgres aborta una).
+  - Pruebas: `npm run test:integration` (`tests/integration/billing-integrity.test.ts`, cliente admin directo y `service_role`). Migraciones: `npx supabase db reset` en local; en remoto, `supabase db push`.
 
 ### Funciones RPC (escrituras atómicas)
 Cuando una acción escribe en varias tablas, va en una función para que sea **todo o nada** (una transacción). `SECURITY INVOKER` (la RLS sigue aplicando), comprueban `is_admin()` y si no lanzan SQLSTATE 42501; escriben su propio registro en `activity_logs`.
@@ -150,6 +216,19 @@ Cuando una acción escribe en varias tablas, va en una función para que sea **t
   - `update_work_order(p_id, p_title, p_description, p_priority, p_type, p_scheduled_start, p_scheduled_end)`: solo datos (incluido `type`, #53), no estado ni técnico. Rechaza órdenes `completed`/`cancelled`. Log `update`.
   - `assign_work_order(p_id, p_technician_id)`: con técnico → `assigned` (asignar o reasignar); con `null` → `pending` (desasignar). Log `assign`. Rechaza con 23514 (`ASSIGN_NOOP`) una asignación sin cambio, para no dejar registros vacíos.
   - `cancel_work_order(p_id)`: → `cancelled`. Log `cancel`.
+- Servicios y presupuestos (#49), todas `SECURITY INVOKER`, `search_path = ''`, 42501 si no es admin, P0002 si no existe, con registro en `activity_logs` en la misma transacción. Las líneas llegan como `jsonb` `[{service_id, quantity}]`; la función copia nombre, precio e IVA del servicio (que debe estar activo, si no 23514) y reemplaza todas las líneas:
+  - `create_service(p_name, p_description, p_unit_price_cents, p_vat_rate)` → `id`. Log `create`.
+  - `update_service(p_id, …mismos campos)`. Log `update`. No toca líneas existentes (RN-08).
+  - `set_service_active(p_id, p_active)`. Log `deactivate`/`activate`.
+  - `save_quote(p_id uuid null, p_client_id, p_notes, p_lines jsonb)` → `id` y `code`. Sin `p_id` crea (cliente activo, RN-01); con `p_id` solo si está en `draft` (si no 23514). Log `create`/`update`.
+  - `send_quote(p_id)`: `draft → sent`, exige ≥ 1 línea, fija `sent_at`. Log `send`.
+  - `reject_quote(p_id)`: `draft|sent → rejected`, fija `decided_at`. Log `reject`.
+  - `accept_quote(p_id, p_title, p_description, p_priority, p_type, p_scheduled_start, p_scheduled_end)` → `work_order_id` y `code`. Solo desde `sent`. Llama a `create_work_order` (sin técnico, nace `pending`), copia las líneas a `work_order_lines` y enlaza el presupuesto. Todo o nada. Log `accept` (quote) además del `create` de la orden.
+  - `set_work_order_lines(p_id, p_lines jsonb)`: reemplaza las líneas de una orden no `completed`/`cancelled`. Log `update` (work_order) con `details.lines`.
+  - `earnings_series(p_from timestamptz, p_to timestamptz, p_bucket text)` → `(bucket_start, earnings_cents, completed_count)`, agrupando las órdenes `completed` por `completed_at` en Europe/Madrid (`day`, `week` o `month`). Base sin IVA. Solo lectura.
+  - Contratos (decididos al implementar): `create_service` → uuid; `update_service`/`set_service_active` → void; `send_quote`, `reject_quote`, `set_work_order_lines` → código. `save_quote` acepta `p_lines` nulo (sin líneas). Errores 23514 con prefijos para la interfaz: `QUOTE_NOT_DRAFT`, `QUOTE_TRANSITION`, `QUOTE_NO_LINES`, `SERVICE_INACTIVE`; cantidad ≤ 0 o JSON que no es array → 23514; servicio inexistente → P0002. Auxiliar `billing_lines_from_json(jsonb)` (INVOKER, comprueba admin).
+  - `earnings_series` devuelve todos los tramos de `[p_from, p_to)`, también los vacíos con 0; `bucket_start` timestamptz (inicio del tramo en Madrid); contadores bigint; `p_bucket` inválido → 22023.
+  - `details` en activity_logs: `save_quote` `{code, client_id, lines: n}`; `set_work_order_lines` `{lines: [{service_id, description, quantity}]}`; `accept_quote` `{code, work_order_id, work_order_code}`.
 - Desbloquear un usuario no reactiva su ficha de técnico: se reactiva aparte desde `/technicians`. Los registros usan `entity_type = 'profile'`.
 
 ## 5. Seguridad (RLS)
@@ -164,10 +243,11 @@ RLS activado en todas las tablas. Funciones auxiliares `current_user_role()`, `i
 | work_orders | lectura/escritura | leer y actualizar las asignadas a él (solo `status`, `started_at`, `completed_at`, `resolution_notes`) |
 | work_order_history | lectura | leer el de sus órdenes; inserción solo vía trigger |
 | activity_logs | lectura | sin acceso |
+| services, quotes, quote_lines, work_order_lines (#49) | lectura; INSERT/UPDATE (y DELETE solo en líneas) para que funcionen las RPC INVOKER; reglas garantizadas por triggers (#56) | sin acceso (RN-07) |
 
 ## 6. Índices previstos
 
-`work_orders(status)`, `work_orders(technician_id, scheduled_start)`, `work_orders(client_id)`, `work_order_history(work_order_id, created_at)`, `activity_logs(entity_type, entity_id)`, `activity_logs(created_at)`.
+`work_orders(status)`, `work_orders(technician_id, scheduled_start)`, `work_orders(client_id)`, `work_order_history(work_order_id, created_at)`, `activity_logs(entity_type, entity_id)`, `activity_logs(created_at)`. Desde #49: `quotes(status, created_at)`, `quotes(client_id)`, `quote_lines(quote_id, position)`, `work_order_lines(work_order_id, position)`, `work_orders(completed_at) WHERE status = 'completed'`.
 
 ## 7. Migraciones
 

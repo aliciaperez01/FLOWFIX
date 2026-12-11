@@ -49,6 +49,15 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 - F-USR-2 Dar de alta un usuario (admin o técnico) con contraseña temporal que el admin le comunica. Si es técnico, se crea también su ficha en `technicians`. Sin registro público. El alta es todo o nada.
 - F-USR-3 Bloquear y desbloquear el acceso (baja lógica en `profiles.is_active` + bloqueo en Supabase Auth). Un usuario bloqueado no inicia sesión y su sesión abierta deja de valer; un técnico bloqueado deja de ser asignable. El admin no puede bloquearse a sí mismo.
 
+### 3.8 Servicios, presupuestos e importes (solo admin, #49)
+Viven en Actividad, con pestañas **Registro** (`/activity`), **Servicios** (`/activity/services`) y **Presupuestos** (`/activity/quotes`). Importes en euros, con la base sin IVA, el IVA y el total por separado.
+- F-SRV-1 Catálogo de servicios: nombre, descripción, precio unitario sin IVA y % de IVA (21 por defecto). Alta, edición y baja lógica (desactivar y reactivar). Un servicio desactivado no se puede añadir a líneas nuevas.
+- F-PRE-1 Presupuesto con código legible (`PRE-0001`), cliente activo, notas y líneas (servicio, cantidad, precio unitario e IVA), con base, IVA y total calculados. Listado compacto (#48) filtrable por estado y cliente.
+- F-PRE-2 Estados `draft → sent → accepted | rejected`. Solo se edita en `draft`; enviar exige al menos una línea. `accepted` y `rejected` son finales.
+- F-PRE-3 Aceptar un presupuesto pide título, tipo, prioridad y fechas planificadas opcionales y crea la orden de trabajo con las líneas copiadas, en una sola transacción. El presupuesto queda enlazado a la orden y la orden muestra su presupuesto de origen.
+- F-OT-7 Líneas de servicio en la orden (admin): se añaden, cambian o quitan mientras la orden no esté `completed` ni `cancelled`. El importe de la orden es la suma de sus líneas.
+- F-PAN-1 Gráfico del panel «Ganancias vs completadas»: ganancias = suma de la base sin IVA de las órdenes `completed`, agrupadas por `completed_at` (Europe/Madrid), con el selector Día/Semana/Mes (`?chart`). Una línea en € (eje izquierdo) sobre columnas con el n.º de completadas (eje derecho). Sustituye a «Programadas vs completadas».
+
 ## 4. Ciclo de vida de una orden
 
 ```
@@ -87,6 +96,8 @@ Cualquier otra transición se rechaza. `completed` y `cancelled` no se pueden mo
 - **RN-04 Trazabilidad.** Todo cambio de estado (incluidas asignación y reasignación) genera un registro en `work_order_history` con estado anterior, nuevo, autor y fecha. Las acciones de alta, edición, baja y cancelación generan una entrada en `activity_logs`. Ambos registros son de solo inserción.
 - **RN-05 Permisos por rol.** Los permisos dependen del rol guardado en `profiles`, comprobado en servidor y en base de datos (RLS), nunca solo en la interfaz. Un técnico solo lee y actualiza sus órdenes asignadas y solo con las transiciones de §4.
 - **RN-06 Borrado consistente.** No hay borrado físico de clientes, técnicos ni órdenes desde la aplicación: se usan bajas lógicas (`is_active = false`) y cancelación. Las claves foráneas impiden borrar registros referenciados. El historial nunca se borra.
+- **RN-07 Precios solo para el admin.** El técnico nunca ve servicios, presupuestos, líneas ni importes, ni en la interfaz ni en la base de datos (RLS).
+- **RN-08 Precios congelados.** Cada línea guarda una copia del nombre, el precio y el IVA del servicio. Cambiar o desactivar un servicio no altera presupuestos ni órdenes existentes.
 
 ## 6. Requisitos no funcionales
 
@@ -100,4 +111,4 @@ Cualquier otra transición se rechaza. `completed` y `cancelled` no se pueden mo
 
 ## 7. Fuera de alcance (MVP)
 
-Facturación, presupuestos, inventario/materiales, firma del cliente, adjuntos/fotos, notificaciones, geolocalización, multiempresa (multi-tenant), portal del cliente, informes exportables, app nativa.
+Facturación (facturas, cobros), inventario/materiales, firma del cliente, adjuntos/fotos, notificaciones, geolocalización, multiempresa (multi-tenant), portal del cliente, informes exportables, app nativa.
