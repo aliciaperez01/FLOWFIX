@@ -487,8 +487,11 @@ update seed_quotes q set
               then date_trunc('minute', now()) - q.age * interval '1 day' + interval '5 days' end
 where q.order_n is null;
 
--- Los recientes no pueden quedar en el futuro.
-update seed_quotes set s_at = least(s_at, now() - interval '1 hour'), d_at = least(d_at, now());
+-- Los recientes no pueden quedar en el futuro. least() ignora NULL: sin el case, los borradores
+-- (y los enviados, en d_at) recibirían fechas de envío o decisión que no tienen.
+update seed_quotes set
+  s_at = case when s_at is not null then least(s_at, now() - interval '1 hour') end,
+  d_at = case when d_at is not null then least(d_at, now()) end;
 
 insert into public.quotes
   (id, client_id, status, notes, work_order_id, created_by, sent_at, decided_at, created_at, updated_at)
@@ -527,16 +530,20 @@ from seed_q_lines l
 join seed_quotes q on q.n = l.q
 join public.services sv on sv.id = ('00000000-0000-4000-e000-' || lpad(l.s::text, 12, '0'))::uuid;
 
--- Registro de actividad de los presupuestos (alta, envío y decisión).
+-- Registro de actividad de los presupuestos (alta, envío y decisión), con los mismos details que
+-- las RPC: save_quote {code, client_id, lines}, reject_quote {code, from_status},
+-- accept_quote {code, work_order_id, work_order_code}.
 insert into public.activity_logs (actor_id, action, entity_type, entity_id, details, created_at)
 select '00000000-0000-4000-a000-000000000001', e.action, 'quote', qt.id, e.details, e.at
 from seed_quotes q
 join public.quotes qt on qt.id = q.id
+left join public.work_orders wo on wo.id = q.wo_id
+cross join lateral (select count(*)::int as n from public.quote_lines ql where ql.quote_id = qt.id) lc
 cross join lateral (values
-  ('create', jsonb_build_object('code', qt.code, 'client_id', qt.client_id), q.c_at),
+  ('create', jsonb_build_object('code', qt.code, 'client_id', qt.client_id, 'lines', lc.n), q.c_at),
   ('send',   jsonb_build_object('code', qt.code), q.s_at),
-  ('accept', jsonb_build_object('code', qt.code, 'work_order_id', q.wo_id), q.d_at),
-  ('reject', jsonb_build_object('code', qt.code), q.d_at)
+  ('accept', jsonb_build_object('code', qt.code, 'work_order_id', q.wo_id, 'work_order_code', wo.code), q.d_at),
+  ('reject', jsonb_build_object('code', qt.code, 'from_status', case when q.s_at is null then 'draft' else 'sent' end), q.d_at)
 ) as e(action, details, at)
 where (e.action = 'create')
    or (e.action = 'send' and q.s_at is not null)
