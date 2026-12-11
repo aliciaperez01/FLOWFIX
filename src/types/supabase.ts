@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"work_orders": {
                   Row: {
-                    "client_id": string,"code": string,"completed_at": string | null,"created_at": string,"created_by": string,"description": string | null,"id": string,"priority": Database["public"]['Enums']["work_order_priority"],"resolution_notes": string | null,"scheduled_end": string | null,"scheduled_start": string | null,"started_at": string | null,"status": Database["public"]['Enums']["work_order_status"],"technician_id": string | null,"title": string,"updated_at": string
+                    "client_id": string,"code": string,"completed_at": string | null,"created_at": string,"created_by": string,"description": string | null,"id": string,"priority": Database["public"]['Enums']["work_order_priority"],"resolution_notes": string | null,"scheduled_end": string | null,"scheduled_start": string | null,"started_at": string | null,"status": Database["public"]['Enums']["work_order_status"],"technician_id": string | null,"title": string,"type": Database["public"]['Enums']["work_order_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by": string,"description"?: string | null,"id"?: string,"priority"?: Database["public"]['Enums']["work_order_priority"],"resolution_notes"?: string | null,"scheduled_end"?: string | null,"scheduled_start"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"technician_id"?: string | null,"title": string,"updated_at"?: string
+                    "client_id": string,"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by": string,"description"?: string | null,"id"?: string,"priority"?: Database["public"]['Enums']["work_order_priority"],"resolution_notes"?: string | null,"scheduled_end"?: string | null,"scheduled_start"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"technician_id"?: string | null,"title": string,"type": Database["public"]['Enums']["work_order_type"],"updated_at"?: string
                   }
                   Update: {
-                    "client_id"?: string,"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"id"?: string,"priority"?: Database["public"]['Enums']["work_order_priority"],"resolution_notes"?: string | null,"scheduled_end"?: string | null,"scheduled_start"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"technician_id"?: string | null,"title"?: string,"updated_at"?: string
+                    "client_id"?: string,"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"id"?: string,"priority"?: Database["public"]['Enums']["work_order_priority"],"resolution_notes"?: string | null,"scheduled_end"?: string | null,"scheduled_start"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"technician_id"?: string | null,"title"?: string,"type"?: Database["public"]['Enums']["work_order_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -179,7 +179,7 @@ isOneToOne: false
             }[]
                            },
 "create_work_order":
-{ Args: { "p_client_id": string,"p_description": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_technician_id": string,"p_title": string }; Returns: {
+{ Args: { "p_client_id": string,"p_description": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_technician_id": string,"p_title": string,"p_type": Database["public"]['Enums']["work_order_type"] }; Returns: {
               "code": string,"id": string
             }[]
                            },
@@ -224,11 +224,11 @@ isOneToOne: false
 { Args: { "p_full_name": string,"p_id": string,"p_phone": string,"p_specialty": string }; Returns: string
                            },
 "update_work_order":
-{ Args: { "p_description": string,"p_id": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_title": string }; Returns: string
+{ Args: { "p_description": string,"p_id": string,"p_priority": Database["public"]['Enums']["work_order_priority"],"p_scheduled_end": string,"p_scheduled_start": string,"p_title": string,"p_type": Database["public"]['Enums']["work_order_type"] }; Returns: string
                            }
           }
           Enums: {
-            "user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled"
+            "user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled","work_order_type": "plumbing"|"electrical"|"hvac"|"telecom"|"locksmith"|"maintenance"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -348,7 +348,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"]
+            "user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"],"work_order_type": ["plumbing", "electrical", "hvac", "telecom", "locksmith", "maintenance", "other"]
           }
         }
 } as const
