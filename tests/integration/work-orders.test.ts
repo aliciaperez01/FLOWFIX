@@ -61,6 +61,7 @@ const createForm = (title: string, extra: Record<string, string> = {}) =>
     title,
     description: "",
     priority: "medium",
+    type: "plumbing",
     scheduled_start: "",
     scheduled_end: "",
     technician_id: "",
@@ -183,6 +184,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
       title: `Editada ${id}`,
       description: "Nueva",
       priority: "high",
+      type: "hvac",
       scheduled_start: "2030-05-01T08:00:00.000Z",
       scheduled_end: "2030-05-01T09:30:00.000Z",
     };
@@ -286,7 +288,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
 
     const o = await createViaAction(`FechasOk ${id}`);
     as(admin);
-    const u = await updateWorkOrderAction(idleForm, form({ id: o.id, title: `FechasOk ${id}`, description: "", priority: "low", ...bad }));
+    const u = await updateWorkOrderAction(idleForm, form({ id: o.id, title: `FechasOk ${id}`, description: "", priority: "low", type: "other", ...bad }));
     expect(u.fieldErrors.scheduled_end).toBe(WORK_ORDER_ERRORS.schedule);
 
     // Segunda barrera: la RPC (CHECK) rechaza y el mensaje traducido es legible.
@@ -295,6 +297,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
       p_title: `Fechas ${id}`,
       p_description: null,
       p_priority: "low",
+      p_type: "other",
       p_scheduled_start: isoAhead(120),
       p_scheduled_end: isoAhead(60),
       p_technician_id: null,
@@ -315,6 +318,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
       p_title: `Atom ${id}`,
       p_description: null,
       p_priority: "medium",
+      p_type: "other",
       p_scheduled_start: null,
       p_scheduled_end: null,
       p_technician_id: inactiveTech,
@@ -335,6 +339,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
       p_title: `Atom3 ${id}`,
       p_description: null,
       p_priority: null as unknown as "low",
+      p_type: "other",
       p_scheduled_start: null,
       p_scheduled_end: null,
     });
@@ -347,7 +352,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
   it("RN-05: técnico y anónimo son redirigidos por acciones y consulta; las RPC dan 42501 / sin permiso; RLS impide escribir", async () => {
     const o = await createViaAction(`Perm ${uid()}`);
     const { data: before } = await admin.from("work_orders").select("*").eq("id", o.id).single();
-    const editForm = form({ id: o.id, title: "Hack", description: "", priority: "low", scheduled_start: "", scheduled_end: "" });
+    const editForm = form({ id: o.id, title: "Hack", description: "", priority: "low", type: "other", scheduled_start: "", scheduled_end: "" });
 
     for (const [client, target] of [
       [tech, "REDIRECT:/my-orders"],
@@ -361,8 +366,8 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
       await expect(listWorkOrders(parseWorkOrderFilters({}))).rejects.toThrow(target);
 
       const calls = [
-        client.rpc("create_work_order", { p_client_id: clientId, p_title: "Hack", p_description: null, p_priority: "low", p_scheduled_start: null, p_scheduled_end: null, p_technician_id: null }),
-        client.rpc("update_work_order", { p_id: o.id, p_title: "Hack", p_description: null, p_priority: "low", p_scheduled_start: null, p_scheduled_end: null }),
+        client.rpc("create_work_order", { p_client_id: clientId, p_title: "Hack", p_description: null, p_priority: "low", p_type: "other", p_scheduled_start: null, p_scheduled_end: null, p_technician_id: null }),
+        client.rpc("update_work_order", { p_id: o.id, p_title: "Hack", p_description: null, p_priority: "low", p_type: "other", p_scheduled_start: null, p_scheduled_end: null }),
         client.rpc("assign_work_order", { p_id: o.id, p_technician_id: SEED.tech1 }),
         client.rpc("cancel_work_order", { p_id: o.id }),
       ];
@@ -382,5 +387,57 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
     expect(after).toEqual(before);
     expect(await byTitle("Hack")).toEqual([]);
     expect(await logs(o.id)).toHaveLength(1);
+  });
+});
+
+describe("Issue #53 · tipo de orden obligatorio", () => {
+  const typeOf = async (id: string) =>
+    (await admin.from("work_orders").select("type").eq("id", id).single()).data?.type;
+
+  it("RPC, acción y BD exigen un tipo válido; se persiste al crear y editar; el técnico no lo cambia", async () => {
+    const id = uid();
+    const base = { p_client_id: clientId, p_title: `Tipo ${id}`, p_description: null, p_priority: "low", p_scheduled_start: null, p_scheduled_end: null, p_technician_id: null };
+
+    // Firma antigua sin p_type: ya no existe.
+    const noType = await admin.rpc("create_work_order", base);
+    expect(noType.error).not.toBeNull();
+    expect(noType.error?.code).toBe("PGRST202");
+    // p_type null → NOT NULL (23502); valor fuera del enum → 22P02.
+    expect((await admin.rpc("create_work_order", { ...base, p_type: null })).error?.code).toBe("23502");
+    expect((await admin.rpc("create_work_order", { ...base, p_type: "gardening" })).error?.code).toBe("22P02");
+    const oldUpd = await admin.rpc("update_work_order", { p_id: clientId, p_title: "x", p_description: null, p_priority: "low", p_scheduled_start: null, p_scheduled_end: null });
+    expect(oldUpd.error?.code).toBe("PGRST202");
+    expect(await byTitle(`Tipo ${id}`)).toEqual([]);
+
+    // Inserción directa sin tipo: la columna no tiene default.
+    const direct = await admin.from("work_orders").insert({ title: `Tipo ${id}`, client_id: clientId, created_by: SEED.adminProfile });
+    expect(direct.error?.code).toBe("23502");
+
+    // Server Action: sin tipo o con tipo inválido → error de campo y nada en BD.
+    as(admin);
+    const missing = form(Object.fromEntries([...createForm(`Tipo ${id}`).entries()].filter(([k]) => k !== "type")) as Record<string, string>);
+    const r1 = await createWorkOrderAction(idleForm, missing);
+    expect(r1.status).toBe("error");
+    expect(r1.fieldErrors.type).toBeTruthy();
+    const r2 = await createWorkOrderAction(idleForm, createForm(`Tipo ${id}`, { type: "gardening" }));
+    expect(r2.fieldErrors.type).toBeTruthy();
+    expect(await byTitle(`Tipo ${id}`)).toEqual([]);
+
+    // Crear y editar con tipo válido persiste.
+    const o = await createViaAction(`Tipo ${id}`, { type: "electrical" });
+    expect(await typeOf(o.id)).toBe("electrical");
+    as(admin);
+    const upd = { id: o.id, title: `Tipo ${id}`, description: "", priority: "low", scheduled_start: "", scheduled_end: "" };
+    const e1 = await updateWorkOrderAction(idleForm, form(upd));
+    expect(e1.fieldErrors.type).toBeTruthy();
+    const e2 = await updateWorkOrderAction(idleForm, form({ ...upd, type: "locksmith" }));
+    expect(e2.status, e2.message ?? "").toBe("success");
+    expect(await typeOf(o.id)).toBe("locksmith");
+
+    // RN-05: el técnico asignado no puede cambiar type (ni en curso).
+    const inProg = await createInProgressOrder(admin, tech);
+    const t = await tech.from("work_orders").update({ type: "hvac" }).eq("id", inProg).select("id");
+    expect(t.error?.code).toBe("42501");
+    expect(await typeOf(inProg)).toBe("other");
   });
 });

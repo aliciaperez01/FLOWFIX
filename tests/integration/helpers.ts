@@ -84,7 +84,7 @@ export async function createOrder(
   const clientId = (fields.client_id as string | undefined) ?? (await createClientRow(admin));
   const { data, error } = await admin
     .from("work_orders")
-    .insert({ title: "Orden test", created_by: SEED.adminProfile, ...fields, client_id: clientId })
+    .insert({ title: "Orden test", type: "other", created_by: SEED.adminProfile, ...fields, client_id: clientId })
     .select("id")
     .single();
   if (error) throw new Error(`crear orden: ${error.message}`);

@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { getDashboardData, getDashboardSummary, getTechniciansToday, getCompletionChart } = await import("@/lib/dashboard/queries");
+const { getDashboardData, getDashboardSummary, getTechniciansToday, getCompletionChart, getOrdersByType } = await import("@/lib/dashboard/queries");
 const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
 const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
   "@/lib/work-orders/dates"
@@ -296,6 +296,58 @@ describe("Issue #31 · getDashboardData", () => {
     }
     const day = await getCompletionChart("day", today);
     expect(day.periods[0].scheduled).toBeGreaterThanOrEqual(1); // la del lunes 00:00 Madrid
+  });
+
+  it("#53 CA-3: órdenes por tipo = no canceladas del rango de ?chart (mismo que el gráfico de líneas) y cuadran con la BD", async () => {
+    const today = zonedTodayKey();
+    const monday = startOfWeekKey(today);
+    // Propias el lunes: una de cerrajería cuenta; otra cancelada no.
+    await order({ scheduled_start: zonedMidnightToIso(monday), type: "locksmith" });
+    await cancel(await order({ scheduled_start: zonedMidnightToIso(monday, 1), type: "locksmith" }));
+    const bounds = {
+      day: [monday, addDaysToKey(monday, 5)],
+      week: [addDaysToKey(monday, -49), addDaysToKey(monday, 7)],
+    } as const;
+    const m = (n: number) => {
+      const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + n, 1));
+      return d.toISOString().slice(0, 10);
+    };
+    const ranges = { ...bounds, month: [m(-5), m(1)] } as const;
+    for (const range of ["day", "week", "month"] as const) {
+      const direct = async () => {
+        const { data } = await admin.from("work_orders").select("type")
+          .neq("status", "cancelled")
+          .gte("scheduled_start", zonedMidnightToIso(ranges[range][0]))
+          .lt("scheduled_start", zonedMidnightToIso(ranges[range][1])).limit(10000);
+        const c: Record<string, number> = {};
+        for (const r of data ?? []) c[r.type] = (c[r.type] ?? 0) + 1;
+        return c;
+      };
+      let before = await direct();
+      let byType = await getOrdersByType(range, today);
+      let chart = await getCompletionChart(range, today);
+      let after = await direct();
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        before = await direct();
+        byType = await getOrdersByType(range, today);
+        chart = await getCompletionChart(range, today);
+        after = await direct();
+      }
+      expect(byType.range).toBe(range);
+      const got = Object.fromEntries(byType.slices.filter((s) => s.count > 0).map((s) => [s.type, s.count]));
+      expect(got, range).toEqual(after);
+      expect(byType.total).toBe(byType.slices.reduce((a, s) => a + s.count, 0));
+      // Mismo rango que «Programadas» del gráfico de líneas.
+      expect(byType.total, range + " = suma programadas").toBe(chart.periods.reduce((a, p) => a + p.scheduled, 0));
+      expect(byType.slices.find((s) => s.type === "locksmith")!.count).toBeGreaterThanOrEqual(1);
+    }
+    // Sin sesión de admin: redirige.
+    session.client = await signIn("tecnico1@flow.local");
+    try {
+      await expect(getOrdersByType("day", today)).rejects.toThrow("REDIRECT:/my-orders");
+    } finally {
+      session.client = admin;
+    }
   });
 
   it("Técnicos hoy (#51): estado En curso / Asignada / Libre y órdenes por solape con el día Madrid", async () => {

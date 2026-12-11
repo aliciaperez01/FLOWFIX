@@ -32,7 +32,7 @@ async function insertOrder(fields: Record<string, unknown>) {
   const admin = await signIn("admin@flow.local");
   const { data, error } = await admin
     .from("work_orders")
-    .insert({ client_id: CLIENT, created_by: "00000000-0000-4000-a000-000000000001", ...fields })
+    .insert({ client_id: CLIENT, type: "other", created_by: "00000000-0000-4000-a000-000000000001", ...fields })
     .select("id")
     .single();
   if (error) throw new Error(`crear orden: ${error.message}`);
@@ -145,7 +145,7 @@ test("Modal de detalle (1280): desde Pendientes, campos, acciones, foco atrapado
 test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, claro/oscuro, sin scroll horizontal; ignora ?week/?view/?month", async ({ page }) => {
   test.slow();
   await login(page);
-  const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "technicians-today-label"];
+  const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "orders-by-type-title", "technicians-today-label"];
   const card = (id: string) => page.locator(`main [aria-labelledby="${id}"]`);
   for (const [width, height] of [[1280, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
@@ -162,9 +162,9 @@ test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, c
         const b = await Promise.all(ids.map((id) => box(card(id))));
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${label}: sin scroll horizontal`).toBeLessThanOrEqual(width);
         for (const r of b) expect(r.x + r.width, label).toBeLessThanOrEqual(width);
-        const [pending, inProgress, scheduled, chart, techs] = b;
+        const [pending, inProgress, scheduled, chart, byType, techs] = b;
         if (width === 390) {
-          // Una columna en el orden pedido: Pendientes, En curso, Programadas, gráfico, Técnicos.
+          // Una columna en el orden pedido: Pendientes, En curso, Programadas, gráfico, por tipo (#53), Técnicos.
           for (let i = 1; i < b.length; i++) expect(b[i].y, `${label}: ${ids[i]} debajo de ${ids[i - 1]}`).toBeGreaterThan(b[i - 1].y + b[i - 1].height - 1);
           for (const r of b) expect(Math.abs(r.x - pending.x), label).toBeLessThanOrEqual(1);
           // < sm: filas sin montarse (cajas sin solape).
@@ -188,8 +188,11 @@ test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, c
           expect(Math.abs(scheduled.y - pending.y), label).toBeLessThanOrEqual(1);
           expect(Math.abs(chart.x - scheduled.x), label).toBeLessThanOrEqual(1);
           expect(chart.y, label).toBeGreaterThan(scheduled.y + scheduled.height - 1);
-          expect(Math.abs(inProgress.y + inProgress.height - (chart.y + chart.height)), `${label}: columnas a ras`).toBeLessThanOrEqual(2);
-          expect(techs.y, label).toBeGreaterThan(Math.max(inProgress.y + inProgress.height, chart.y + chart.height) - 1);
+          // #53: «Órdenes por tipo» en la columna derecha, debajo del gráfico de líneas; columnas a ras (sin huecos).
+          expect(Math.abs(byType.x - scheduled.x), label).toBeLessThanOrEqual(1);
+          expect(byType.y, label).toBeGreaterThan(chart.y + chart.height - 1);
+          expect(Math.abs(inProgress.y + inProgress.height - (byType.y + byType.height)), `${label}: columnas a ras`).toBeLessThanOrEqual(2);
+          expect(techs.y, label).toBeGreaterThan(Math.max(inProgress.y + inProgress.height, byType.y + byType.height) - 1);
           expect(Math.abs(techs.x - pending.x), label).toBeLessThanOrEqual(1);
           expect(Math.abs(techs.x + techs.width - (scheduled.x + scheduled.width)), `${label}: Técnicos a todo el ancho`).toBeLessThanOrEqual(2);
           // El gráfico ocupa el alto de su tarjeta: su figura llega al pie (sin hueco grande debajo).
@@ -206,7 +209,7 @@ test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, c
 test("Bento por ancho de contenido (#51): 768 menú abierto → 1 columna; 1024 menú plegado → 2 columnas; sin scroll horizontal ni gráficos desbordados", async ({ page }) => {
   test.slow();
   await login(page);
-  const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "technicians-today-label"];
+  const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "orders-by-type-title", "technicians-today-label"];
   const card = (id: string) => page.locator(`main [aria-labelledby="${id}"]`);
   const sidebar = page.getByRole("complementary", { name: "Menú lateral" });
   for (const [width, menu, columns] of [[768, "Plegar menú", 1], [1024, "Desplegar menú", 2]] as const) {
@@ -218,13 +221,13 @@ test("Bento por ancho de contenido (#51): 768 menú abierto → 1 columna; 1024 
     await page.waitForTimeout(300); // transición del menú
     const label = `${width} ${menu === "Plegar menú" ? "abierto" : "plegado"}`;
     const b = await Promise.all(ids.map((id) => box(card(id))));
-    const xs = new Set(b.slice(0, 4).map((r) => Math.round(r.x / 4)));
+    const xs = new Set(b.slice(0, 5).map((r) => Math.round(r.x / 4)));
     expect(xs.size, `${label}: columnas`).toBe(columns);
     if (columns === 1) for (let i = 1; i < b.length; i++) expect(b[i].y, `${label}: ${ids[i]} debajo de ${ids[i - 1]}`).toBeGreaterThan(b[i - 1].y + b[i - 1].height - 1);
-    else expect(Math.abs(b[1].y + b[1].height - (b[3].y + b[3].height)), `${label}: columnas a ras`).toBeLessThanOrEqual(2);
+    else expect(Math.abs(b[1].y + b[1].height - (b[4].y + b[4].height)), `${label}: columnas a ras`).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${label}: sin scroll horizontal`).toBeLessThanOrEqual(width);
     // Barras de «Programadas · semana» y gráfico de líneas dentro de su tarjeta.
-    for (const [id, inner] of [["scheduled-week-label", card("scheduled-week-label").getByRole("img").first()], ["completion-chart-title", card("completion-chart-title").getByRole("figure")]] as const) {
+    for (const [id, inner] of [["scheduled-week-label", card("scheduled-week-label").getByRole("img").first()], ["completion-chart-title", card("completion-chart-title").getByRole("figure")], ["orders-by-type-title", card("orders-by-type-title").getByRole("figure")]] as const) {
       const [c, g] = [await box(card(id)), await box(inner)];
       expect(g.x, `${label}: ${id} izq.`).toBeGreaterThanOrEqual(c.x - 1);
       expect(g.x + g.width, `${label}: ${id} der.`).toBeLessThanOrEqual(c.x + c.width + 1);
@@ -302,7 +305,8 @@ test("Gráfico (E3): selector Día/Semana/Mes en ?chart= (#51: sin view/month), 
   await waitForHydration(page);
   const nav = page.getByRole("navigation", { name: "Periodo del gráfico" });
   await expect(nav.getByRole("link", { name: "Día" })).toHaveAttribute("aria-current", "page");
-  const figure = page.getByRole("figure", { name: /Programadas y completadas|esta semana/i });
+  // #53: el donut también es una figura; se acota a la tarjeta del gráfico de líneas.
+  const figure = page.locator('main [aria-labelledby="completion-chart-title"]').getByRole("figure", { name: /Programadas y completadas|esta semana/i });
   await expect(figure.getByRole("img")).toHaveCount(5); // lun–vie
   for (const [label, range, count] of [["Semana", "week", 8], ["Mes", "month", 6]] as const) {
     await nav.getByRole("link", { name: label }).click();

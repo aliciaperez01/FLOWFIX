@@ -44,14 +44,14 @@ function expectNow(iso: string | null) {
 describe("Issue #9 · base de datos", () => {
   it("CA-2 RN-01: rechaza técnico inexistente/inactivo y cliente inactivo", async () => {
     const nonexistent = await admin.from("work_orders").insert({
-      title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
+      title: "x", type: "other", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
       status: "assigned", technician_id: crypto.randomUUID(),
     });
     expect(nonexistent.error?.code).toBe("23514");
 
     const inactiveTech = await createInactiveTechnician(admin);
     const onInsert = await admin.from("work_orders").insert({
-      title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
+      title: "x", type: "other", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
       status: "assigned", technician_id: inactiveTech,
     });
     expect(onInsert.error?.code).toBe("23514");
@@ -64,13 +64,13 @@ describe("Issue #9 · base de datos", () => {
 
     const inactiveClient = await createClientRow(admin, false);
     const onClient = await admin
-      .from("work_orders").insert({ title: "x", created_by: SEED.adminProfile, client_id: inactiveClient });
+      .from("work_orders").insert({ title: "x", type: "other", created_by: SEED.adminProfile, client_id: inactiveClient });
     expect(onClient.error?.code).toBe("23514");
   });
 
   it("CA-3 RN-02: no se completa sin técnico ni resolution_notes; completed_at lo pone la BD", async () => {
     const direct = await admin.from("work_orders").insert({
-      title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin), status: "completed",
+      title: "x", type: "other", created_by: SEED.adminProfile, client_id: await createClientRow(admin), status: "completed",
     });
     expect(direct.error).not.toBeNull();
 
@@ -95,7 +95,7 @@ describe("Issue #9 · base de datos", () => {
 
   it("CA-4 RN-03: rechaza planificación incoherente; las fechas de ejecución enviadas se ignoran (now())", async () => {
     const badSchedule = await admin.from("work_orders").insert({
-      title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
+      title: "x", type: "other", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
       scheduled_start: isoAhead(120), scheduled_end: isoAhead(60),
     });
     expect(badSchedule.error?.code).toBe("23514");
@@ -181,7 +181,7 @@ describe("Issue #9 · base de datos", () => {
     expect((await tech1.from("work_orders").update({ technician_id: SEED.tech2 }).eq("id", mine)).error)
       .not.toBeNull();
     expect((await tech1.from("work_orders").insert({
-      title: "x", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
+      title: "x", type: "other", created_by: SEED.adminProfile, client_id: await createClientRow(admin),
     })).error).not.toBeNull();
     expect(await statusOf(mine)).toBe("assigned");
 

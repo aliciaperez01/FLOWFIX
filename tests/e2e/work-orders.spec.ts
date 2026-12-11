@@ -28,6 +28,7 @@ async function seedOrder(title: string, priority: "low" | "medium" | "high" | "u
     p_title: title,
     p_description: null,
     p_priority: priority,
+    p_type: "other",
     p_scheduled_start: null,
     p_scheduled_end: null,
     p_technician_id: technician,
@@ -98,6 +99,10 @@ test.describe("admin", () => {
       const dialog = page.getByRole("dialog", { name: "Nueva orden" });
       await dialog.getByLabel("Cliente").selectOption({ label: "Hotel Macarena" });
       await dialog.getByLabel("Título").fill(title);
+      // #53 CA-1: «Tipo» es obligatorio en el formulario (required, sin valor por defecto).
+      await expect(dialog.getByLabel("Tipo")).toHaveValue("");
+      await expect(dialog.getByLabel("Tipo")).toHaveAttribute("required", "");
+      await dialog.getByLabel("Tipo").selectOption("electrical");
       await dialog.getByLabel("Prioridad").selectOption("high");
       await dialog.getByLabel("Técnico").selectOption({ label: "Teresa Técnica" });
       await dialog.getByLabel("Inicio planificado").fill("2030-04-01T09:00");
@@ -112,11 +117,14 @@ test.describe("admin", () => {
       await expect(row(page, title)).toContainText("01/04/2030 09:00");
       const detailDialog = await detail(page, title);
       await expect(detailDialog).toContainText("01/04/2030 11:00");
+      // #53 CA-2: el tipo se ve en el modal de la orden.
+      await expect(detailDialog).toContainText("Electricidad");
       // Al editar, el campo vuelve con la hora de pared de Madrid, no la del navegador.
       await detailDialog.getByRole("button", { name: /Editar/ }).click();
       const edit = page.getByRole("dialog", { name: /Editar orden/ });
       await expect(edit.getByLabel("Inicio planificado")).toHaveValue("2030-04-01T09:00");
       await expect(edit.getByLabel("Fin planificado")).toHaveValue("2030-04-01T11:00");
+      await expect(edit.getByLabel("Tipo")).toHaveValue("electrical");
     });
   });
 
