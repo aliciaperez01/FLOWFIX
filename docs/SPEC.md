@@ -40,6 +40,7 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 
 ### 3.5 Planificación (solo admin)
 - F-PLAN-1 Vista de órdenes planificadas por fecha y técnico (agenda/lista por días) para ver la carga de trabajo.
+- F-PLAN-2 Gráficos de **carga de trabajo** (órdenes por estado) y **disponibilidad** (ocupado/libre en la jornada 8:00–18:00 lun–vie) del mismo rango que la vista elegida (Día, Semana o Técnico), con los mismos datos que el calendario y sin contar las canceladas.
 
 ### 3.6 Historial de actividad (solo admin)
 - F-ACT-1 Consulta del registro de actividad (quién hizo qué y cuándo) sobre clientes, técnicos, órdenes y usuarios, en `/activity`, de más reciente a más antigua y paginada. Filtros: tipo de elemento, persona y rango de fechas (Europe/Madrid). Incluye las acciones del técnico (iniciar y completar) y la reactivación como acción propia («activar»).
