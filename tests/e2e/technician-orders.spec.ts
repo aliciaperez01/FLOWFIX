@@ -53,14 +53,16 @@ test.describe("técnico", () => {
     await seedOrder(`E2E Tec ajena ${id}`, TECH2, "urgent");
     await page.reload();
 
-    const list = page.getByRole("list", { name: "Mis órdenes" });
+    await expect(page.getByRole("heading", { level: 1, name: "Tareas pendientes" })).toBeVisible();
+    await expect(page).toHaveTitle(/Tareas pendientes/);
+    const list = page.getByRole("list", { name: "Tareas pendientes" });
     const mine = list.getByRole("listitem").filter({ hasText: id });
     await expect(mine).toHaveCount(2);
     await expect(mine.first()).toContainText("urgente");
     await expect(list).not.toContainText(`E2E Tec ajena ${id}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    const filter = page.getByRole("navigation", { name: "Filtrar mis órdenes" });
+    const filter = page.getByRole("navigation", { name: "Filtrar tareas pendientes" });
     await filter.getByRole("link", { name: "Completadas" }).click();
     await expect(page).toHaveURL(/view=completed/);
     await expect(filter.getByRole("link", { name: "Completadas" })).toHaveAttribute("aria-current", "page");
