@@ -26,19 +26,32 @@ import { QuoteLinesTable, TotalsList } from "./quote-totals";
 /*
  * Presupuestos (F-PRE-1, F-PRE-2) como lista compacta (#48): código y cliente,
  * estado, total y fecha. La fila abre el detalle con las acciones de su estado;
- * fuera de `draft` es de solo lectura.
+ * fuera de `draft` es de solo lectura. `initialQuoteId` (?quote=, #43) abre ese
+ * presupuesto al cargar; al cerrarlo se quita de la URL para no reabrirlo.
  */
 export function QuotesList({
   quotes,
   clients,
   services,
+  initialQuoteId = null,
 }: {
   quotes: QuoteRow[];
   clients: BillingClientOption[];
   services: ServiceRow[];
+  initialQuoteId?: string | null;
 }) {
   const dialog = useRowDialog(quotes);
-  const quote = dialog.selected;
+  const [linkedId, setLinkedId] = useState(initialQuoteId);
+  const quote = dialog.selected ?? (linkedId ? (quotes.find((item) => item.id === linkedId) ?? null) : null);
+  const closeDialog = () => {
+    dialog.close();
+    if (linkedId) {
+      setLinkedId(null);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("quote");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  };
   /* Orden recién creada al aceptar: el enlace queda aquí aunque el presupuesto salga del filtro y el modal se cierre. */
   const [created, setCreated] = useState<CreatedOrder | null>(null);
 
@@ -87,7 +100,7 @@ export function QuotesList({
 
       <RowDialog
         open={quote !== null}
-        onClose={dialog.close}
+        onClose={closeDialog}
         returnFocusRef={dialog.returnFocusRef}
         title={quote ? `${quote.code} · ${quote.client_name}` : "Presupuesto"}
         eyebrow={<p className="text-xs font-medium text-muted-foreground">Presupuesto</p>}

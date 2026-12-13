@@ -5,11 +5,12 @@ import { QuotesFilters } from "@/components/billing/billing-filters";
 import { QuoteEditorDialog } from "@/components/billing/quote-editor-dialog";
 import { QuotesList } from "@/components/billing/quotes-list";
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
+import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { requireRole } from "@/lib/auth/session";
 import { listBillingClients, listQuotes, listServices } from "@/lib/billing/queries";
-import { parseQuoteFilters } from "@/lib/billing/validation";
-import { listHref, paginate, parsePage } from "@/lib/pagination";
+import { billingIdSchema, parseQuoteFilters } from "@/lib/billing/validation";
+import { LIST_PAGE_SIZE, listHref, paginate, parsePage } from "@/lib/pagination";
 
 /* El título también va tras el guard (RN-05, RN-07). */
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,6 +25,8 @@ export const instant = false;
  * Presupuestos (F-PRE-1..3), solo admin (RN-07). Guard en la página (además
  * del layout) y en cada consulta; la RLS es la segunda barrera.
  * Lista compacta paginada (#48, ?page=), filtrable por estado y cliente.
+ * `?quote=<id>` (enlace PRE-… del detalle de orden, #43) abre ese presupuesto
+ * en su modal; sin ?page= explícito se muestra la página en la que cae.
  */
 export default async function QuotesPage({
   searchParams,
@@ -38,7 +41,11 @@ export default async function QuotesPage({
     listBillingClients(),
     listServices("all"),
   ]);
-  const list = paginate(quotes, parsePage(params.page));
+  const quoteParam = billingIdSchema.safeParse(Array.isArray(params.quote) ? params.quote[0] : params.quote);
+  const openIndex = quoteParam.success ? quotes.findIndex((quote) => quote.id === quoteParam.data) : -1;
+  const page =
+    openIndex >= 0 && params.page === undefined ? Math.floor(openIndex / LIST_PAGE_SIZE) + 1 : parsePage(params.page);
+  const list = paginate(quotes, page);
   const query = {
     status: filters.status === "all" ? "" : filters.status,
     client: filters.client === "all" ? "" : filters.client,
@@ -49,22 +56,22 @@ export default async function QuotesPage({
       <ActionAnnouncer
         before={
           <>
-            <header className="flex flex-col gap-1.5">
-              <h1 className="text-2xl font-semibold text-text-strong">Actividad</h1>
-              <p className="text-sm text-muted-foreground">Presupuestos · totales con IVA</p>
-            </header>
+            <ListHeader
+              title="Actividad"
+              summary={`${quotes.length === 1 ? "1 presupuesto" : `${quotes.length} presupuestos`} · totales con IVA`}
+              action={<QuoteEditorDialog clients={clients} services={services} />}
+            />
             <ActivityTabs current="quotes" />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {quotes.length === 1 ? "1 presupuesto" : `${quotes.length} presupuestos`}
-              </p>
-              <QuoteEditorDialog clients={clients} services={services} />
-            </div>
           </>
         }
       >
         <QuotesFilters filters={filters} clients={clients} />
-        <QuotesList quotes={list.items} clients={clients} services={services} />
+        <QuotesList
+          quotes={list.items}
+          clients={clients}
+          services={services}
+          initialQuoteId={openIndex >= 0 ? quotes[openIndex].id : null}
+        />
         <ListPagination
           label="Paginación de presupuestos"
           page={list.page}
