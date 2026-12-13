@@ -29,17 +29,21 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 ### 3.3 Técnicos (solo admin)
 - F-TEC-1 Listar, crear, editar técnicos (vinculados a un usuario con rol `technician`).
 - F-TEC-2 Desactivar un técnico (baja lógica). Un técnico desactivado no puede recibir asignaciones nuevas.
+- F-TEC-3 Horario por técnico (decisión de Alicia, 13-dic): **semana tipo** con un turno por día — **mañana 7:00–15:00** o **tarde 14:00–22:00** (Europe/Madrid, 8 h) — y al menos **2 días libres** por semana (RN-09). Se edita en la ficha del técnico.
+- F-TEC-4 **Excepciones por fecha** sobre la semana tipo: *libre* (vacaciones, baja, permiso; con motivo) o *turno extra* (mañana o tarde en un día libre), respetando RN-09 en esa semana. Hay técnicos y turnos para cubrir los 7 días de la semana (el seed tiene 12 técnicos).
 
 ### 3.4 Órdenes de trabajo
 - F-OT-1 (admin) Crear, editar y cancelar órdenes: cliente, título, descripción, prioridad, fechas planificadas.
-- F-OT-2 (admin) Asignar / reasignar una orden a un técnico activo.
+- F-OT-2 (admin) Asignar / reasignar una orden a un técnico activo. Al crear, editar o asignar, el selector **solo ofrece los técnicos con turno** que cubre la franja de la orden en el día seleccionado (RN-09); si el técnico superaría un límite, se avisa al admin y no se permite la asignación.
 - F-OT-3 (admin) Listar y filtrar órdenes por estado, técnico, cliente, prioridad y fechas.
-- F-OT-4 (técnico) Listar solo sus órdenes asignadas y ver su detalle.
+- F-OT-4 (técnico) Listar solo sus órdenes asignadas y ver su detalle. La sección se llama **«Tareas pendientes»** (antes «Mis órdenes»; la ruta `/my-orders` no cambia).
 - F-OT-5 (técnico) Cambiar el estado de sus órdenes: `assigned → in_progress → completed`, añadiendo las notas de resolución.
+- F-OT-8 (técnico) **Fotos de la intervención**: hasta **3 fotos** por orden, tomadas con la cámara del móvil, mientras la orden está `in_progress` y en el paso de completarla; después quedan bloqueadas. El técnico puede quitar las suyas mientras la orden siga `in_progress`. El admin las ve en `/work-orders/[id]` (RN-11).
 - F-OT-6 Ver el historial de cambios de estado y asignación de una orden (admin: todas, en `/work-orders/[id]`; técnico: las suyas, en `/my-orders/[id]`). El técnico ve el nombre de los técnicos a los que se asignó la orden y «Administración» como autor de los cambios que no son suyos (RPC `list_my_work_order_history`, DATABASE §4).
 
 ### 3.5 Planificación (solo admin)
 - F-PLAN-1 Vista de órdenes planificadas por fecha y técnico (agenda/lista por días) para ver la carga de trabajo.
+- F-PLAN-3 La planificación, los huecos libres, los gráficos de F-PLAN-2 y «Técnicos en jornada hoy» del panel usan los **turnos reales** (F-TEC-3/4) en lugar de la jornada fija lun–vie 8:00–18:00; se muestran los 7 días.
 - F-PLAN-2 Gráficos de **carga de trabajo** (órdenes por estado) y **disponibilidad** (ocupado/libre en la jornada 8:00–18:00 lun–vie) del mismo rango que la vista elegida (Día, Semana o Técnico), con los mismos datos que el calendario y sin contar las canceladas.
 
 ### 3.6 Historial de actividad (solo admin)
@@ -57,7 +61,12 @@ Viven en Actividad, con pestañas **Registro** (`/activity`), **Servicios** (`/a
 - F-PRE-2 Estados `draft → sent → accepted | rejected`. Solo se edita en `draft`; enviar exige al menos una línea. `accepted` y `rejected` son finales.
 - F-PRE-3 Aceptar un presupuesto pide título, tipo, prioridad y fechas planificadas opcionales y crea la orden de trabajo con las líneas copiadas, en una sola transacción. El presupuesto queda enlazado a la orden y la orden muestra su presupuesto de origen.
 - F-OT-7 Líneas de servicio en la orden (admin): se añaden, cambian o quitan mientras la orden no esté `completed` ni `cancelled`. El importe de la orden es la suma de sus líneas.
+- F-PRE-4 **Exportar presupuesto a PDF**: vista imprimible de un presupuesto (código, cliente, fecha, líneas, base, IVA y total) con el botón «Exportar PDF» (impresión del navegador → «Guardar como PDF»). Solo admin.
+- F-PRE-5 **Recargo de fin de semana** (RN-10): las órdenes programadas en sábado o domingo llevan una línea automática «Recargo fin de semana (25 %)». Cuenta en el importe de la orden y en las ganancias.
 - F-PAN-1 Gráfico del panel «Ganancias vs completadas»: ganancias = suma de la base sin IVA de las órdenes `completed`, agrupadas por `completed_at` (Europe/Madrid), con el selector Día/Semana/Mes (`?chart`). Una línea en € (eje izquierdo) sobre columnas con el n.º de completadas (eje derecho). Sustituye a «Programadas vs completadas».
+
+### 3.9 Avisos (técnico)
+- F-NOT-1 Aviso **dentro de la app** cuando se asigna (o reasigna) una orden a un técnico: campana con contador de no leídos en el menú y lista de avisos con enlace a la orden; se marcan como leídos al abrirlos o con «Marcar todo como leído». Sin email ni push. El contador se actualiza al navegar y cada 60 s.
 
 ## 4. Ciclo de vida de una orden
 
@@ -99,6 +108,9 @@ Cualquier otra transición se rechaza. `completed` y `cancelled` no se pueden mo
 - **RN-06 Borrado consistente.** No hay borrado físico de clientes, técnicos ni órdenes desde la aplicación: se usan bajas lógicas (`is_active = false`) y cancelación. Las claves foráneas impiden borrar registros referenciados. El historial nunca se borra.
 - **RN-07 Precios solo para el admin.** El técnico nunca ve servicios, presupuestos, líneas ni importes, ni en la interfaz ni en la base de datos (RLS).
 - **RN-08 Precios congelados.** Cada línea guarda una copia del nombre, el precio y el IVA del servicio. Cambiar o desactivar un servicio no altera presupuestos ni órdenes existentes.
+- **RN-09 Turnos y descanso.** Solo se asigna una orden a un técnico si cada día que abarca cae dentro de su turno de ese día (semana tipo + excepciones), si con ella no supera **40 h** de órdenes en la semana (lunes a domingo, Europe/Madrid; una orden sin fin cuenta 1 h; sin canceladas) y si conserva **2 días libres** en esa semana. Se comprueba en la interfaz (aviso al admin) y en la base de datos (bloqueo).
+- **RN-10 Recargo de fin de semana.** Si `scheduled_start` cae en sábado o domingo (Europe/Madrid), la orden suma un recargo del **25 %** de su base sin IVA (y de su IVA), como línea aparte calculada. El porcentaje es una única constante en BD y en código.
+- **RN-11 Fotos seguras.** Las fotos solo las sube el técnico asignado, de su orden, como máximo 3. El servidor valida el contenido real (JPEG/PNG/WebP por firma, ≤ 8 MB, dimensiones acotadas), **recodifica** la imagen (elimina metadatos EXIF/GPS y cualquier contenido incrustado) y la guarda en almacenamiento privado con nombre generado; se sirven solo con URL firmada de corta duración tras comprobar el rol. La cámara (`capture`) es solo una ayuda de la interfaz, no una garantía de seguridad.
 
 ## 6. Requisitos no funcionales
 
@@ -112,4 +124,4 @@ Cualquier otra transición se rechaza. `completed` y `cancelled` no se pueden mo
 
 ## 7. Fuera de alcance (MVP)
 
-Facturación (facturas, cobros), inventario/materiales, firma del cliente, adjuntos/fotos, notificaciones, geolocalización, multiempresa (multi-tenant), portal del cliente, informes exportables, app nativa.
+Facturación (facturas, cobros), inventario/materiales, firma del cliente, adjuntos que no sean fotos de la cámara (F-OT-8), avisos por email o push (solo dentro de la app, F-NOT-1), festivos, geolocalización, multiempresa (multi-tenant), portal del cliente, informes exportables salvo el PDF de presupuesto (F-PRE-4), app nativa.

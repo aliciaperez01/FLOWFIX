@@ -67,7 +67,7 @@ const ADMIN_NAV: readonly NavItem[] = [
 ];
 
 const TECHNICIAN_NAV: readonly NavItem[] = [
-  { id: "my-orders", label: "Mis órdenes", href: "/my-orders", icon: ListChecks, available: true },
+  { id: "my-orders", label: "Tareas pendientes", href: "/my-orders", icon: ListChecks, available: true },
 ];
 
 const NAV_BY_ROLE: Record<Role, readonly NavItem[]> = {

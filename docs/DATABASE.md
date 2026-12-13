@@ -21,6 +21,11 @@ clients 1──* quotes 1──* quote_lines *──1 services
                │ work_order_id (0..1)            1
                ▼                                 │
            work_orders 1──* work_order_lines *───┘
+
+technicians 1──* technician_shifts      (semana tipo, #turnos)
+technicians 1──* shift_exceptions       (excepciones por fecha)
+profiles    1──* notifications *──1 work_orders
+work_orders 1──* work_order_photos (máx. 3) ──→ storage.objects (bucket privado)
 ```
 
 ## 2. Tipos enumerados
@@ -29,6 +34,9 @@ clients 1──* quotes 1──* quote_lines *──1 services
 - `work_order_status`: `pending`, `assigned`, `in_progress`, `completed`, `cancelled`
 - `work_order_priority`: `low`, `medium`, `high`, `urgent`
 - `work_order_type` (#53): `plumbing` Fontanería, `electrical` Electricidad, `hvac` Climatización, `telecom` Telecomunicaciones, `locksmith` Cerrajería, `maintenance` Mantenimiento general, `other` Otros
+- `shift_kind` (turnos): `morning` Mañana 07:00–15:00, `afternoon` Tarde 14:00–22:00 (Europe/Madrid; horas en la función `shift_window`, misma constante en `src/lib/shifts`)
+- `shift_exception_kind` (turnos): `off` Libre (vacaciones, baja, permiso), `extra` Turno extra
+- `notification_kind` (avisos): `work_order_assigned`
 - `quote_status` (#49): `draft` Borrador, `sent` Enviado, `accepted` Aceptado, `rejected` Rechazado
 
 ## 3. Tablas
@@ -175,6 +183,66 @@ Misma estructura; la FK al padre es `quote_id` (→ quotes.id, `ON DELETE CASCAD
 
 Cálculo (una sola fórmula, en BD y en `src/lib/billing`): base de línea = `round(quantity × unit_price_cents)`; IVA de línea = `round(base × vat_rate / 100)`; totales = suma de líneas. El importe no es columna de `work_orders`: el técnico puede leer su fila y vería el precio (RN-07).
 
+### technician_shifts (turnos, F-TEC-3)
+Semana tipo: como máximo un turno por día de la semana.
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| technician_id | uuid | NOT NULL, FK → technicians.id |
+| weekday | smallint | NOT NULL, CHECK 1–7 (ISO: 1 = lunes) |
+| shift | shift_kind | NOT NULL |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+UNIQUE (technician_id, weekday). Trigger: como máximo **5 días** con turno por técnico (RN-09, 2 libres).
+
+### shift_exceptions (turnos, F-TEC-4)
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| technician_id | uuid | NOT NULL, FK → technicians.id |
+| date | date | NOT NULL (día en Europe/Madrid) |
+| kind | shift_exception_kind | NOT NULL |
+| shift | shift_kind | NULL; NOT NULL si `kind = 'extra'`, NULL si `off` (CHECK) |
+| reason | text | NULL (motivo de la ausencia) |
+| created_by | uuid | NOT NULL, FK → profiles.id |
+| created_at | timestamptz | NOT NULL |
+
+UNIQUE (technician_id, date). Un `extra` solo en un día sin turno en la semana tipo y sin dejar al técnico con menos de 2 días libres esa semana (trigger). Una excepción `off` en un día con órdenes asignadas se rechaza (hay que reasignarlas antes). Se borran físicamente (no son históricas; el cambio queda en `activity_logs`).
+
+### notifications (avisos, F-NOT-1)
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK |
+| recipient_id | uuid | NOT NULL, FK → profiles.id |
+| kind | notification_kind | NOT NULL |
+| work_order_id | uuid | NOT NULL, FK → work_orders.id |
+| created_at | timestamptz | NOT NULL |
+| read_at | timestamptz | NULL |
+
+Índice `(recipient_id, created_at desc) where read_at is null`. Sin datos de precios (RN-07).
+
+### work_order_photos (fotos, F-OT-8)
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id | uuid | PK (también nombre del objeto) |
+| work_order_id | uuid | NOT NULL, FK → work_orders.id |
+| technician_id | uuid | NOT NULL, FK → technicians.id (quien la sube) |
+| storage_path | text | NOT NULL UNIQUE (`<work_order_id>/<id>.webp`, generado en servidor) |
+| width, height | integer | NOT NULL, CHECK > 0 |
+| size_bytes | integer | NOT NULL, CHECK entre 1 y 8 388 608 |
+| created_at | timestamptz | NOT NULL |
+
+Trigger BEFORE INSERT/DELETE: la orden debe estar `in_progress` y asignada a quien escribe; máximo **3** filas por orden (con bloqueo de la orden `FOR UPDATE` para evitar carreras). Con la orden `completed` o `cancelled` no se insertan ni borran.
+
+**Almacenamiento**: bucket `work-order-photos` **privado** (`public = false`), `allowed_mime_types = {image/webp}`, `file_size_limit = 2 MB` (tras recodificar). Sin políticas de `storage.objects` para `anon`/`authenticated`: solo el servidor sube y firma con `service_role` (`src/lib/supabase/admin.ts`, server-only) tras comprobar rol y propiedad. URL firmada de 5 min.
+
+### Recargo de fin de semana (RN-10)
+Sin columna nueva: `weekend_surcharge_rate()` (función inmutable, devuelve 25) y `is_weekend_order(scheduled_start)` (sábado/domingo en Europe/Madrid). Recargo de la orden = `round(base × 25 / 100)` y su IVA = `round(iva × 25 / 100)`, calculados en la misma fórmula de BD y de `src/lib/billing`. `earnings_series` lo incluye. Como las órdenes `completed` no cambian de fecha, el recargo queda congelado al completarse (RN-08).
+
 ## 4. Lógica en base de datos (prevista)
 
 - **Trigger de historial** en `work_orders` (AFTER INSERT/UPDATE de `status` o `technician_id`) → inserta en `work_order_history` (RN-04). Así no depende de que la aplicación lo recuerde.
@@ -229,6 +297,14 @@ Cuando una acción escribe en varias tablas, va en una función para que sea **t
   - Contratos (decididos al implementar): `create_service` → uuid; `update_service`/`set_service_active` → void; `send_quote`, `reject_quote`, `set_work_order_lines` → código. `save_quote` acepta `p_lines` nulo (sin líneas). Errores 23514 con prefijos para la interfaz: `QUOTE_NOT_DRAFT`, `QUOTE_TRANSITION`, `QUOTE_NO_LINES`, `SERVICE_INACTIVE`; cantidad ≤ 0 o JSON que no es array → 23514; servicio inexistente → P0002. Auxiliar `billing_lines_from_json(jsonb)` (INVOKER, comprueba admin).
   - `earnings_series` devuelve todos los tramos de `[p_from, p_to)`, también los vacíos con 0; `bucket_start` timestamptz (inicio del tramo en Madrid); contadores bigint; `p_bucket` inválido → 22023.
   - `details` en activity_logs: `save_quote` `{code, client_id, lines: n}`; `set_work_order_lines` `{lines: [{service_id, description, quantity}]}`; `accept_quote` `{code, work_order_id, work_order_code}`.
+- Turnos (F-TEC-3/4, RN-09), `SECURITY INVOKER`, `search_path = ''`, 42501 si no es admin, con registro en `activity_logs` (entity_type `technician`):
+  - `set_technician_week(p_technician_id, p_days jsonb)`: reemplaza la semana tipo (`[{weekday, shift}]`, ≤ 5 días). Log `update` con `details.shifts`.
+  - `add_shift_exception(p_technician_id, p_date, p_kind, p_shift, p_reason)` → id / `remove_shift_exception(p_id)`. Log `update`.
+  - `shift_window(p_shift) → (start time, end time)` y `technician_shift_on(p_technician_id, p_date) → shift_kind` (semana tipo + excepción; NULL = libre).
+  - `assignable_technicians(p_start timestamptz, p_end timestamptz)` → `(id, full_name, week_hours)` de técnicos activos cuyo turno cubre la franja y que no superarían RN-09. Es la fuente del selector de F-OT-2.
+  - `check_assignment(p_technician_id, p_start, p_end, p_exclude_order uuid)`: lanza 23514 con `SHIFT_OUTSIDE` (fuera de turno), `SHIFT_WEEK_HOURS` (> 40 h) o `SHIFT_REST_DAYS` (< 2 días libres). La llaman `create_work_order`, `update_work_order` (si hay técnico) y `assign_work_order`, y un trigger BEFORE en `work_orders` para escrituras directas. Órdenes de varios días: cada día debe tener turno, el inicio dentro del turno del primer día y el fin dentro del turno del último; las horas que cuentan son la intersección con los turnos. Bloqueo `FOR UPDATE` de la fila del técnico para que dos asignaciones simultáneas no superen el límite.
+- Avisos (F-NOT-1): trigger AFTER INSERT/UPDATE de `technician_id` en `work_orders` (`SECURITY DEFINER`, `search_path = ''`) inserta en `notifications` para el perfil del técnico nuevo. `mark_notifications_read(p_ids uuid[] null)`: marca leídas las propias (todas si NULL). `unread_notifications_count()`.
+- Fotos (F-OT-8): las inserta y borra el servidor con la sesión del técnico (RLS) tras subir el objeto; si falla la fila, se borra el objeto (y viceversa).
 - Desbloquear un usuario no reactiva su ficha de técnico: se reactiva aparte desde `/technicians`. Los registros usan `entity_type = 'profile'`.
 
 ## 5. Seguridad (RLS)
@@ -243,6 +319,10 @@ RLS activado en todas las tablas. Funciones auxiliares `current_user_role()`, `i
 | work_orders | lectura/escritura | leer y actualizar las asignadas a él (solo `status`, `started_at`, `completed_at`, `resolution_notes`) |
 | work_order_history | lectura | leer el de sus órdenes; inserción solo vía trigger |
 | activity_logs | lectura | sin acceso |
+| technician_shifts, shift_exceptions | lectura/escritura (vía RPC) | leer los propios |
+| notifications | sin acceso a las ajenas | leer las propias; UPDATE solo `read_at` vía RPC; INSERT solo vía trigger |
+| work_order_photos | lectura | leer, insertar y borrar las de sus órdenes asignadas (reglas en trigger) |
+| storage `work-order-photos` | sin políticas: solo `service_role` en servidor | sin acceso directo |
 | services, quotes, quote_lines, work_order_lines (#49) | lectura; INSERT/UPDATE (y DELETE solo en líneas) para que funcionen las RPC INVOKER; reglas garantizadas por triggers (#56) | sin acceso (RN-07) |
 
 ## 6. Índices previstos

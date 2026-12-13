@@ -26,7 +26,7 @@ export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[
   }
 
   return (
-    <ul className="flex flex-col gap-3" aria-label="Mis órdenes">
+    <ul className="flex flex-col gap-3" aria-label="Tareas pendientes">
       {orders.map((order) => {
         const scheduled = formatDateTime(order.scheduled_start);
         return (

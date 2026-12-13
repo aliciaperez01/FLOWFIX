@@ -12,7 +12,7 @@ export default function TechnicianNotFound() {
       title="Página no encontrada"
       description="La página que buscas no existe o no tienes acceso a ella."
       homeHref="/my-orders"
-      homeLabel="Ir a mis órdenes"
+      homeLabel="Ir a tareas pendientes"
     />
   );
 }
