@@ -319,3 +319,55 @@ test("Semana por defecto con selector y tarjeta compacta que abre el detalle en 
   await expect(tech.getByText(tag)).toHaveCount(0);
   await ctx.close();
 });
+
+// #42 · F-PLAN-2: dos tarjetas (Carga, Disponibilidad) en las tres vistas, con resumen y tabla
+// accesible; columna lateral a 1280, debajo y sin desborde a 390; claro/oscuro; el panel no las muestra.
+test("#42 gráficos: dos tarjetas con tabla en Día/Semana/Técnico; lateral a 1280, debajo sin desborde a 390; /dashboard sin ellas", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page);
+  const aside = page.getByRole("complementary", { name: "Gráficos de la planificación" });
+  const cards = () => [aside.getByRole("heading", { name: "Carga de trabajo" }), aside.getByRole("heading", { name: "Disponibilidad" })];
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    // Semana actual (seed) y una con el título más largo («septiembre», miércoles).
+    for (const view of ["day", "week", "technician", "day&date=2027-09-15", "technician&week=2027-09-13"] as const) {
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/planning?view=${view}`);
+        await waitForHydration(page);
+        for (const h of cards()) await expect(h, `${view} ${width} ${scheme}`).toBeVisible();
+        // Resumen textual y tabla accesible por gráfico.
+        // (Disponibilidad en Día de fin de semana muestra un aviso en lugar de la tabla.)
+        expect(await aside.getByRole("table").count()).toBeGreaterThanOrEqual(1);
+        await expect(aside.getByRole("table", { name: "Órdenes por estado" })).toBeAttached();
+        const main = await box(page.getByRole("main").locator("[class*='@container'] > div > div").first());
+        const side = await box(aside);
+        if (width === 1280) {
+          expect(side.x, `${view}: columna lateral a la derecha`).toBeGreaterThanOrEqual(main.x + main.width - 1);
+          // Día y Técnico del rango actual: cabecera en una sola línea a 1280.
+          if (view === "day" || view === "technician") {
+            const title = page.locator(`#planning-${view}-title`);
+            const bar = title.locator("xpath=ancestor::div[contains(@class,\"justify-between\")][1]");
+            const [left, right, h] = [await box(bar.locator(":scope > :first-child")), await box(bar.locator(":scope > :last-child")), await box(title)];
+            expect(h.height, `${view}: título en una línea`).toBeLessThan(30);
+            expect(Math.abs(left.y + left.height / 2 - (right.y + right.height / 2)), `${view}: cabecera en una línea`).toBeLessThan(10);
+          }
+        } else {
+          expect(side.y, `${view}: gráficos debajo del calendario`).toBeGreaterThanOrEqual(main.y + main.height - 1);
+          const { sw, over } = await page.evaluate(() => {
+            const w = document.documentElement.clientWidth;
+            const over = [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest("[role=region]")).slice(0, 3).map((e) => `${e.tagName}.${e.className.toString().slice(0, 60)}`);
+            return { sw: document.documentElement.scrollWidth, over };
+          });
+          expect(sw, `${view} 390 ${scheme}: sin desborde horizontal (${over.join(" | ")})`).toBeLessThanOrEqual(390);
+        }
+      }
+    }
+    await axeMain(page);
+  }
+  await page.goto("/dashboard");
+  await waitForHydration(page);
+  await expect(page.getByRole("complementary", { name: "Gráficos de la planificación" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Disponibilidad" })).toHaveCount(0);
+});
