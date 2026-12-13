@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { MyOrdersList } from "@/components/work-orders/my-orders-list";
 import { MyOrdersViewFilter } from "@/components/work-orders/my-orders-view-filter";
+import { ListHeader } from "@/components/flow/list-header";
 import { requireRole } from "@/lib/auth/session";
 import { parseMyOrdersView, type MyOrdersView } from "@/lib/validation/work-orders";
 import { listMyWorkOrders } from "@/lib/work-orders/queries";
@@ -37,12 +38,7 @@ export default async function MyOrdersPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold text-text-strong">Mis órdenes</h1>
-        <p className="text-sm text-muted-foreground">
-          {orders.length === 1 ? "1 orden" : `${orders.length} órdenes`}
-        </p>
-      </header>
+      <ListHeader title="Mis órdenes" summary={orders.length === 1 ? "1 orden" : `${orders.length} órdenes`} />
       <MyOrdersViewFilter view={view} />
       <MyOrdersList orders={orders} emptyMessage={EMPTY_MESSAGE[view]} />
     </div>

@@ -4,6 +4,7 @@ import { ActivityFilters } from "@/components/activity/activity-filters";
 import { ActivityPagination } from "@/components/activity/activity-pagination";
 import { ActivityList } from "@/components/activity/activity-list";
 import { ActivityTabs } from "@/components/billing/activity-tabs";
+import { ListHeader } from "@/components/flow/list-header";
 import { parseActivityFilters } from "@/lib/activity/filters";
 import { listActivity, listActivityActors } from "@/lib/activity/queries";
 import { requireRole } from "@/lib/auth/session";
@@ -33,12 +34,10 @@ export default async function ActivityPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold text-text-strong">Actividad</h1>
-        <p className="text-sm text-muted-foreground">
-          {activity.total === 1 ? "1 registro" : `${activity.total} registros`} · hora de Madrid
-        </p>
-      </header>
+      <ListHeader
+        title="Actividad"
+        summary={`${activity.total === 1 ? "1 registro" : `${activity.total} registros`} · hora de Madrid`}
+      />
       <ActivityTabs current="log" />
       <ActivityFilters filters={filters} actors={actors} />
       <ActivityList rows={activity.rows} />

@@ -5,6 +5,7 @@ import { ServicesFilters } from "@/components/billing/billing-filters";
 import { ServiceFormDialog } from "@/components/billing/service-form-dialog";
 import { ServicesList } from "@/components/billing/services-list";
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
+import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { requireRole } from "@/lib/auth/session";
 import { listServices } from "@/lib/billing/queries";
@@ -42,17 +43,12 @@ export default async function ServicesPage({
       <ActionAnnouncer
         before={
           <>
-            <header className="flex flex-col gap-1.5">
-              <h1 className="text-2xl font-semibold text-text-strong">Actividad</h1>
-              <p className="text-sm text-muted-foreground">Catálogo de servicios · importes sin IVA</p>
-            </header>
+            <ListHeader
+              title="Actividad"
+              summary={`${services.length === 1 ? "1 servicio" : `${services.length} servicios`} · importes sin IVA`}
+              action={<ServiceFormDialog />}
+            />
             <ActivityTabs current="services" />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {services.length === 1 ? "1 servicio" : `${services.length} servicios`}
-              </p>
-              <ServiceFormDialog />
-            </div>
           </>
         }
       >
