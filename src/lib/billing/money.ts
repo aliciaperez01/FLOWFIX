@@ -43,9 +43,9 @@ export function totalAmounts(lines: readonly BillingLineInput[]): BillingAmounts
   );
 }
 
-const EUR = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+const EUR = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" });
 const PERCENT = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
-const QUANTITY = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
+const QUANTITY = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2, useGrouping: "always" });
 
 /* 1250 → «12,50 €». En la interfaz va con `tabular-nums`. */
 export function formatMoney(cents: number): string {
