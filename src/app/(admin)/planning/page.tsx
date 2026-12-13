@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { WeekBoard } from "@/components/dashboard/week-board";
 import { DayAvailabilityCard, WeekAvailabilityCard } from "@/components/planning/availability-chart";
 import { DayPlanView } from "@/components/planning/day-plan";
-import { PlanningViewSwitch } from "@/components/planning/planning-toolbar";
+import { PlanningStateFilter, PlanningViewSwitch } from "@/components/planning/planning-toolbar";
 import { TechnicianPlanView } from "@/components/planning/technician-plan";
 import { WorkloadChartCard } from "@/components/planning/workload-chart";
 import { requireRole } from "@/lib/auth/session";
@@ -11,8 +11,11 @@ import {
   buildDayPlan,
   buildTechnicianPlan,
   buildWeekPlan,
+  parseStateParam,
   parseViewParam,
+  TECHNICIAN_STATES,
   type PlanningView,
+  type TechnicianState,
 } from "@/lib/planning/board";
 import { dayAvailability, dayWorkload, weekAvailability, weekWorkload } from "@/lib/planning/charts";
 import { getPlanningSource } from "@/lib/planning/queries";
@@ -33,9 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /* Protegida por su propio guard (puede redirigir): fuera de la validación de `instant`. */
 export const instant = false;
 
-const dayHref = (date: string) => `/planning?view=day&date=${date}`;
-const weekHref = (monday: string) => `/planning?week=${monday}`;
-const technicianHref = (monday: string) => `/planning?view=technician&week=${monday}`;
+/* `?status=` (filtro de técnicos, #65) se conserva al cambiar de vista o de fecha. */
+const withState = (href: string, state: TechnicianState | null) => (state ? `${href}&status=${state}` : href);
 
 /*
  * Planificación (F-PLAN-1, §6.4). Vista por `?view=day|week|technician`
@@ -43,6 +45,8 @@ const technicianHref = (monday: string) => `/planning?view=technician&week=${mon
  * `?week=YYYY-MM-DD` (se normaliza a su lunes). Guard en la página y en la
  * consulta (RN-05); las órdenes se leen filtradas por rango en la BD.
  * Gráficos de Carga y Disponibilidad (F-PLAN-2, #42) del mismo rango y plan.
+ * Desde #65 (F-PLAN-3): turnos reales, 7 días, tarjeta de técnico con estado,
+ * filtro `?status=working|available|rest` y lista plegada en Día y Técnico.
  */
 export default async function PlanningPage({
   searchParams,
@@ -54,6 +58,10 @@ export default async function PlanningPage({
   /* «Hoy» en Europe/Madrid, tras leer la petición (datos dinámicos). */
   const today = zonedTodayKey();
   const view = parseViewParam(params.view);
+  const state = parseStateParam(params.status);
+  const dayHref = (day: string, filter = state) => withState(`/planning?view=day&date=${day}`, filter);
+  const weekHref = (week: string) => withState(`/planning?week=${week}`, state);
+  const technicianHref = (week: string, filter = state) => withState(`/planning?view=technician&week=${week}`, filter);
 
   const date = view === "day" ? parseDateParam(params.date, today) : null;
   const monday = date ? startOfWeekKey(date) : parseWeekParam(params.week, today);
@@ -65,6 +73,20 @@ export default async function PlanningPage({
     technician: technicianHref(monday),
   };
   const tools = <PlanningViewSwitch view={view} hrefs={hrefs} />;
+  const filterHref = (filter: TechnicianState | null) =>
+    date ? dayHref(date, filter) : technicianHref(monday, filter);
+  const filter = (
+    <PlanningStateFilter
+      current={state}
+      hrefs={{
+        all: filterHref(null),
+        ...(Object.fromEntries(TECHNICIAN_STATES.map((option) => [option, filterHref(option)])) as Record<
+          TechnicianState,
+          string
+        >),
+      }}
+    />
+  );
 
   const source = await getPlanningSource(date ?? monday, date ? 1 : 7);
 
@@ -79,6 +101,8 @@ export default async function PlanningPage({
         nextHref={dayHref(addDaysToKey(date, 1))}
         todayHref={dayHref(today)}
         tools={tools}
+        state={state}
+        filter={filter}
       />
     );
     charts = (
@@ -98,13 +122,15 @@ export default async function PlanningPage({
           nextHref={technicianHref(addDaysToKey(monday, 7))}
           currentHref={technicianHref(startOfWeekKey(today))}
           tools={tools}
+          state={state}
+          filter={filter}
         />
       ) : (
         <WeekBoard week={buildWeekPlan(monday, today, source.orders)} basePath="/planning" tools={tools} />
       );
     charts = (
       <>
-        <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="de lunes a viernes" />
+        <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="esta semana" />
         <WeekAvailabilityCard data={weekAvailability(plan)} />
       </>
     );
@@ -115,7 +141,7 @@ export default async function PlanningPage({
       <header className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold text-text-strong">Planificación</h1>
         <p className="text-sm text-muted-foreground">
-          Órdenes programadas por día, semana y técnico, con los huecos libres de la jornada.
+          Órdenes programadas por día, semana y técnico, con los huecos libres dentro del turno de cada técnico.
         </p>
       </header>
 

@@ -1,19 +1,17 @@
-import { weekdayIndex, zonedDateKey, zonedLocalToIso } from "@/lib/work-orders/dates";
+import { SHIFT_WINDOWS, type ShiftKind } from "@/lib/shifts/shifts";
+import { zonedDateKey, zonedLocalToIso } from "@/lib/work-orders/dates";
 
 /*
- * Huecos libres de Planificación (§6.4): funciones puras, sin BD.
- * Jornada de referencia 8:00–18:00 de lunes a viernes en la zona de la
- * aplicación (Europe/Madrid, con horario de verano). Una orden ocupa
- * `[scheduled_start, scheduled_end)`, o 1 h si no tiene fin, recortada a la
- * jornada; las que no tienen fecha no cuentan. Hueco = franja libre ≥ 1 h.
+ * Huecos libres de Planificación (§6.4, F-PLAN-3): funciones puras, sin BD.
+ * Desde #65 la referencia es el turno real del técnico ese día (mañana
+ * 07–15, tarde 14–22, Europe/Madrid con horario de verano; `src/lib/shifts`).
+ * Una orden ocupa `[scheduled_start, scheduled_end)`, o 1 h si no tiene fin,
+ * recortada al turno; las que no tienen fecha no cuentan. Hueco = franja
+ * libre ≥ 1 h dentro del turno. Sin turno (descanso): sin huecos.
  */
 
-export const WORKDAY = {
-  startHour: 8,
-  endHour: 18,
-  /* 0 = lunes … 4 = viernes (`weekdayIndex`). */
-  weekdays: [0, 1, 2, 3, 4],
-} as const;
+/* Eje de las vistas Día y Técnico: de la primera a la última hora de turno (7:00–22:00), los 7 días. */
+export const AXIS = { startHour: 7, endHour: 22 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_DURATION_MS = HOUR_MS;
@@ -25,15 +23,20 @@ export type Slot = { start: string; end: string };
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function isWorkday(date: string): boolean {
-  return (WORKDAY.weekdays as readonly number[]).includes(weekdayIndex(date));
+function localBounds(date: string, start: string, end: string): Interval {
+  const from = zonedLocalToIso(`${date}T${start}`);
+  const to = zonedLocalToIso(`${date}T${end}`);
+  return { start: new Date(from as string).getTime(), end: new Date(to as string).getTime() };
 }
 
-/* Jornada de `date` (`YYYY-MM-DD`) en ms UTC, aunque no sea laborable (eje de la vista Día). */
-export function workdayBounds(date: string): Interval {
-  const start = zonedLocalToIso(`${date}T${pad(WORKDAY.startHour)}:00`);
-  const end = zonedLocalToIso(`${date}T${pad(WORKDAY.endHour)}:00`);
-  return { start: new Date(start as string).getTime(), end: new Date(end as string).getTime() };
+/* Eje 7:00–22:00 de `date` (`YYYY-MM-DD`) en ms UTC. */
+export function axisBounds(date: string): Interval {
+  return localBounds(date, `${pad(AXIS.startHour)}:00`, `${pad(AXIS.endHour)}:00`);
+}
+
+/* Turno de `date` en ms UTC; null si es día de descanso. */
+export function shiftBounds(date: string, shift: ShiftKind | null): Interval | null {
+  return shift ? localBounds(date, SHIFT_WINDOWS[shift].start, SHIFT_WINDOWS[shift].end) : null;
 }
 
 /* Intervalo que ocupa la orden (sin recortar). null si no tiene fecha válida. */
@@ -58,13 +61,13 @@ export function orderDaySpan(order: Schedulable): { first: string; last: string 
 }
 
 /*
- * Ocupación de la orden en `date` dentro de la jornada: el día de inicio desde
- * su hora hasta el fin de jornada, los intermedios la jornada entera y el día
- * final desde el inicio de jornada hasta el fin. null si no ocupa la jornada.
+ * Ocupación de la orden en `date` dentro de `bounds` (por defecto el eje
+ * 7:00–22:00; el turno para huecos y gráficos): el día de inicio desde su hora,
+ * los intermedios entero y el final hasta su fin. null si no ocupa ese tramo.
  */
-export function occupiedOnDay(order: Schedulable, date: string): Interval | null {
+export function occupiedOnDay(order: Schedulable, date: string, bounds: Interval = axisBounds(date)): Interval | null {
   const interval = occupiedInterval(order);
-  return interval ? clipInterval(interval, workdayBounds(date)) : null;
+  return interval ? clipInterval(interval, bounds) : null;
 }
 
 /* Intervalo recortado a `bounds`; null si queda fuera o vacío. */
@@ -75,15 +78,16 @@ export function clipInterval(interval: Interval, bounds: Interval): Interval | n
 }
 
 /*
- * Huecos ≥ 1 h de un técnico en `date`. Fines de semana: ninguno (fuera de
- * la jornada de referencia). Los solapes se funden antes de buscar huecos.
+ * Huecos ≥ 1 h de un técnico en `date` dentro de su turno de ese día
+ * (`shift`; null o sin indicar = descanso, sin huecos). Los solapes se funden
+ * antes de buscar huecos.
  */
-export function freeSlots(date: string, orders: readonly Schedulable[]): Slot[] {
-  if (!isWorkday(date)) return [];
-  const bounds = workdayBounds(date);
-  /* Recortar a la jornada de `date` cubre también las órdenes de varios días. */
+export function freeSlots(date: string, orders: readonly Schedulable[], shift: ShiftKind | null = null): Slot[] {
+  const bounds = shiftBounds(date, shift);
+  if (!bounds) return [];
+  /* Recortar al turno de `date` cubre también las órdenes de varios días. */
   const busy = orders
-    .map((order) => occupiedOnDay(order, date))
+    .map((order) => occupiedOnDay(order, date, bounds))
     .filter((interval): interval is Interval => interval !== null)
     .sort((a, b) => a.start - b.start);
 

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SegmentedLinks } from "@/components/flow/filters";
 import { PriorityScale } from "@/components/flow/priority";
 import { Button } from "@/components/ui/button";
-import type { PlanningView } from "@/lib/planning/board";
+import type { PlanningView, TechnicianState } from "@/lib/planning/board";
 
 const VIEW_LABEL: Record<PlanningView, string> = {
   day: "Día",
@@ -28,6 +28,39 @@ export function PlanningViewSwitch({
         href: hrefs[option],
         label: VIEW_LABEL[option],
         current: option === view,
+      }))}
+    />
+  );
+}
+
+const STATE_FILTER_LABEL: Record<TechnicianState | "all", string> = {
+  all: "Todos",
+  working: "Trabajando",
+  available: "Disponible",
+  rest: "Descanso",
+};
+
+/*
+ * Filtro de técnicos por estado (#65) de las vistas Día y Técnico, como enlaces
+ * (`?status=`): se conserva al cambiar de vista o de fecha.
+ */
+export function PlanningStateFilter({
+  current,
+  hrefs,
+}: {
+  current: TechnicianState | null;
+  hrefs: Record<TechnicianState | "all", string>;
+}) {
+  return (
+    <SegmentedLinks
+      label="Filtrar técnicos por estado"
+      /* En móvil, rejilla 2×2: los cuatro segmentos no caben en una fila a 390. */
+      listClassName="grid grid-cols-2 min-[480px]:inline-flex"
+      items={(Object.keys(STATE_FILTER_LABEL) as (TechnicianState | "all")[]).map((option) => ({
+        key: option,
+        href: hrefs[option],
+        label: STATE_FILTER_LABEL[option],
+        current: option === (current ?? "all"),
       }))}
     />
   );

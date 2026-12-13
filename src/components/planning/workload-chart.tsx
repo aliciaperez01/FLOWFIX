@@ -18,7 +18,7 @@ const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 
 const barLabel = (chart: WorkloadChart, label: string) =>
   /* Columnas estrechas: solo el nombre de pila (el completo, en `title` y en la tabla). */
-  chart.by === "day" ? formatDayShort(label) : label.split(" ")[0];
+  chart.by === "day" ? formatDayShort(label).slice(0, 3) : label.split(" ")[0];
 const barName = (chart: WorkloadChart, label: string) =>
   chart.by === "day" ? formatDayLong(label) : label;
 
@@ -32,7 +32,7 @@ function summaryOf(chart: WorkloadChart, rangeLabel: string) {
 /*
  * Carga de trabajo (#42, F-PLAN-2, §6.4): columnas apiladas por estado
  * (asignada / en curso / completada). Día: una por técnico; Semana y Técnico:
- * una por día lun–vie. Las pendientes no tienen técnico y se citan en el
+ * una por día (lun–dom, #65). Las pendientes no tienen técnico y se citan en el
  * resumen. Columnas decorativas (aria-hidden); tabla para lectores de pantalla.
  */
 export function WorkloadChartCard({ chart, rangeLabel }: { chart: WorkloadChart; rangeLabel: string }) {

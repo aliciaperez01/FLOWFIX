@@ -1,11 +1,13 @@
 import { BentoCard } from "@/components/flow/bento";
-import { PlanTimeline, WORKDAY_HOURS as HOURS } from "@/components/planning/plan-items";
+import { AXIS_HOURS as HOURS, PlanTimeline } from "@/components/planning/plan-items";
+import { ExpandableRows } from "@/components/planning/planning-rows";
 import { PlanningToolbar } from "@/components/planning/planning-toolbar";
-import type { DayPlan, DayRow } from "@/lib/planning/board";
-import { isWorkday, WORKDAY, workdayBounds, type Interval } from "@/lib/planning/slots";
+import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
+import { COLLAPSED_ROWS, type DayPlan, type DayRow, type TechnicianState } from "@/lib/planning/board";
+import { axisBounds, type Interval } from "@/lib/planning/slots";
+import { SHIFT_LABEL } from "@/lib/shifts/shifts";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
-import { TruncatedText } from "@/components/flow/truncated-text";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -20,10 +22,21 @@ const MIN_WIDTH = "min-w-[36rem]";
 const STICKY = "sticky left-0 z-10 bg-surface";
 
 /*
- * Vista Día (§6.4): una franja por técnico activo + «Sin asignar» sobre el eje
- * de la jornada de referencia, en disposición compacta (#53): nombre arriba y
- * barras de una línea. Órdenes solapadas en carriles; huecos ≥ 1 h con borde
- * discontinuo. Las órdenes fuera de la jornada se listan bajo la franja.
+ * Filas visibles con el filtro de estado: técnicos activos (filtrados y
+ * plegables a 6) y filas fijas, siempre visibles porque tienen órdenes que
+ * reasignar: inactivos con órdenes (solo en «Todos») y «Sin asignar».
+ */
+export function filterRows<T extends { row: DayRow["row"] }>(rows: readonly T[], state: TechnicianState | null) {
+  const technicians = rows.filter(({ row }) => row.state !== null && (state === null || row.state === state));
+  const unassigned = rows.filter(({ row }) => row.id === null || (row.inactive && state === null));
+  return { technicians, unassigned };
+}
+
+/*
+ * Vista Día (§6.4, F-PLAN-3): una franja por técnico + «Sin asignar» sobre el
+ * eje 7:00–22:00, en disposición compacta (#53). Cada fila lleva encima la
+ * tarjeta del técnico con su estado (#65); huecos ≥ 1 h dentro de su turno con
+ * borde discontinuo. Filtro por estado y lista plegada a 6 técnicos.
  */
 export function DayPlanView({
   plan,
@@ -31,16 +44,22 @@ export function DayPlanView({
   nextHref,
   todayHref,
   tools,
+  state,
+  filter,
 }: {
   plan: DayPlan;
   prevHref: string;
   nextHref: string;
   todayHref: string;
   tools: React.ReactNode;
+  state: TechnicianState | null;
+  filter: React.ReactNode;
 }) {
   const titleId = "planning-day-title";
-  const bounds = workdayBounds(plan.date);
+  const regionId = "planning-day-rows";
+  const bounds = axisBounds(plan.date);
   const total = plan.rows.reduce((sum, row) => sum + row.orders.length, 0);
+  const { technicians, unassigned } = filterRows(plan.rows, state);
 
   return (
     <BentoCard span={4} featured aria-labelledby={titleId}>
@@ -54,14 +73,21 @@ export function DayPlanView({
         tools={tools}
       />
 
-      <p className="text-sm text-muted-foreground">
-        {total === 0 ? "No hay órdenes programadas este día. " : `${countLabel(total)}. `}
-        {isWorkday(plan.date)
-          ? `Huecos libres de al menos 1 h en la jornada ${pad(WORKDAY.startHour)}:00–${WORKDAY.endHour}:00.`
-          : "Fin de semana: fuera de la jornada de referencia, sin huecos libres."}
-      </p>
-
+      <ExpandableRows
+        total={technicians.length}
+        controls={regionId}
+        toolbar={
+          <>
+            {filter}
+            <p className="text-xs text-muted-foreground">
+              {total === 0 ? "No hay órdenes programadas este día. " : `${countLabel(total)}. `}
+              Huecos libres de al menos 1 h dentro del turno.
+            </p>
+          </>
+        }
+      >
       <div
+        id={regionId}
         role="region"
         aria-label={`Planificación del ${formatDayLong(plan.date)}`}
         tabIndex={0}
@@ -85,11 +111,25 @@ export function DayPlanView({
         </div>
 
         <ul className={cn(MIN_WIDTH, "flex flex-col gap-1.5")}>
-          {plan.rows.map((row) => (
+          {technicians.length === 0 ? (
+            <li className="py-2 text-sm text-muted-foreground">
+              {state ? `Ningún técnico en estado «${TECHNICIAN_STATE[state].label}» este día.` : "No hay técnicos activos."}
+            </li>
+          ) : null}
+          {technicians.map((row, index) => (
+            <DayRowView
+              key={row.row.id}
+              row={row}
+              bounds={bounds}
+              className={index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined}
+            />
+          ))}
+          {unassigned.map((row) => (
             <DayRowView key={row.row.id ?? "unassigned"} row={row} bounds={bounds} />
           ))}
         </ul>
       </div>
+      </ExpandableRows>
     </BentoCard>
   );
 }
@@ -97,25 +137,18 @@ export function DayPlanView({
 /* Alto de cada carril de órdenes (barras de una línea). */
 const LANE_REM = 1.375;
 
-/* Cabecera (nombre y carga) encima y, debajo, la línea de tiempo a todo el ancho. */
-function DayRowView({ row, bounds }: { row: DayRow; bounds: Interval }) {
+/* Tarjeta del técnico (nombre, contacto, estado) encima y, debajo, la línea de tiempo a todo el ancho. */
+function DayRowView({ row, bounds, className }: { row: DayRow; bounds: Interval; className?: string }) {
   const name = row.row.id === null ? "Sin asignar" : row.row.name;
+  const state = row.row.state ? `, ${TECHNICIAN_STATE[row.row.state].label.toLowerCase()}` : "";
+  const shift = row.row.state ? (row.shift ? `, turno de ${SHIFT_LABEL[row.shift].toLowerCase()}` : ", sin turno") : "";
   const summary = `${name}${row.row.inactive ? " (inactivo)" : ""}: ${countLabel(row.orders.length)}${
     row.slots.length > 0 ? `, ${row.slots.length === 1 ? "1 hueco libre" : `${row.slots.length} huecos libres`}` : ""
-  }`;
+  }${state}${shift}`;
 
   return (
-    <li aria-label={summary} className="flex flex-col gap-0.5">
-      <div className={cn(STICKY, "flex w-fit max-w-[min(100%,20rem)] items-baseline gap-2 pr-2")}>
-        <TruncatedText
-          text={name}
-          className={cn("text-xs font-bold", row.row.id === null ? "text-err-fg" : "text-text-strong")}
-        />
-        <span className="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
-          {row.row.inactive ? "Inactivo · " : ""}
-          {countLabel(row.orders.length)}
-        </span>
-      </div>
+    <li aria-label={summary} className={cn("flex flex-col gap-0.5", className)}>
+      <TechnicianCard row={row.row} count={countLabel(row.orders.length)} className={STICKY} />
       <PlanTimeline orders={row.orders} slots={row.slots} bounds={bounds} laneRem={LANE_REM} />
     </li>
   );

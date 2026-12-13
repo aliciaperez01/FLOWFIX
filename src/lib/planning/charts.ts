@@ -1,12 +1,12 @@
 import type { DayPlan, PlanningEntry, TechnicianPlan } from "@/lib/planning/board";
-import { isWorkday, occupiedOnDay, workdayBounds, type Interval } from "@/lib/planning/slots";
-import { weekdayIndex } from "@/lib/work-orders/dates";
+import { occupiedOnDay, shiftBounds, type Interval } from "@/lib/planning/slots";
+import type { ShiftKind } from "@/lib/shifts/shifts";
 
 /*
  * Gráficos de Planificación (#42, F-PLAN-2, §6.4): funciones puras que
  * resumen los planes ya construidos (mismos datos y reglas que el calendario:
  * órdenes de varios días en cada día que abarcan, 1 h si no tienen fin, sin
- * canceladas, jornada `WORKDAY`).
+ * canceladas). Desde #65, los 7 días y la referencia es el turno de cada técnico.
  */
 
 /* Estados apilados en la carga (las pendientes no tienen técnico: van aparte). */
@@ -29,7 +29,7 @@ export type WorkloadChart = {
   total: number;
   /* Pendientes de asignar del rango (no van en ninguna columna). */
   pending: number;
-  /* Órdenes en sábado o domingo (Semana/Técnico: las columnas son lun–vie). */
+  /* Órdenes fuera de las columnas. Desde #65 las columnas son los 7 días: siempre 0. */
   weekend: number;
 };
 
@@ -58,22 +58,17 @@ export function dayWorkload(plan: DayPlan): WorkloadChart {
   return { by: "technician", bars, total: sum(bars), pending, weekend: 0 };
 }
 
-/* Vistas Semana y Técnico: una columna por día de lunes a viernes. */
+/* Vistas Semana y Técnico: una columna por día, de lunes a domingo. */
 export function weekWorkload(plan: TechnicianPlan): WorkloadChart {
   let pending = 0;
-  let weekend = 0;
   const bars: WorkloadBar[] = [];
   plan.days.forEach((day, index) => {
     const orders = plan.rows.flatMap((row) => row.cells[index].orders);
     const { counts, pending: dayPending, total } = countStatuses(orders);
-    if (weekdayIndex(day.date) >= 5) {
-      weekend += total + dayPending;
-      return;
-    }
     pending += dayPending;
     bars.push({ key: day.date, label: day.date, isToday: day.isToday, inactive: false, counts, total });
   });
-  return { by: "day", bars, total: sum(bars), pending, weekend };
+  return { by: "day", bars, total: sum(bars), pending, weekend: 0 };
 }
 
 const sum = (bars: readonly WorkloadBar[]) => bars.reduce((acc, bar) => acc + bar.total, 0);
@@ -92,25 +87,27 @@ export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
 
 const MINUTE_MS = 60 * 1000;
 
-/* Ocupación de un técnico en la jornada de `date`: tramos fundidos y minutos. */
-export function busyOnDay(date: string, orders: readonly PlanningEntry[]) {
-  const bounds = workdayBounds(date);
+/* Ocupación de un técnico en su turno de `date`: tramos fundidos y minutos. null si descansa. */
+export function busyOnDay(date: string, orders: readonly PlanningEntry[], shift: ShiftKind | null) {
+  const bounds = shiftBounds(date, shift);
+  if (!bounds) return null;
   const busy = mergeIntervals(
     orders
-      .map((order) => occupiedOnDay(order, date))
+      .map((order) => occupiedOnDay(order, date, bounds))
       .filter((interval): interval is Interval => interval !== null),
   );
-  const workdayMinutes = Math.round((bounds.end - bounds.start) / MINUTE_MS);
+  const shiftMinutes = Math.round((bounds.end - bounds.start) / MINUTE_MS);
   const busyMinutes = Math.round(busy.reduce((acc, { start, end }) => acc + end - start, 0) / MINUTE_MS);
-  return { bounds, busy, workdayMinutes, busyMinutes };
+  return { bounds, busy, shiftMinutes, busyMinutes };
 }
 
-/* Tramo ocupado como fracciones de la jornada (0–1), para pintar la franja. */
+/* Tramo ocupado como fracciones del turno (0–1), para pintar la franja. */
 export type Segment = { from: number; to: number };
 
 export type DayAvailabilityRow = {
   id: string;
   name: string;
+  shift: ShiftKind;
   busy: Segment[];
   busyMinutes: number;
   freeMinutes: number;
@@ -118,48 +115,50 @@ export type DayAvailabilityRow = {
 
 export type DayAvailability = {
   date: string;
-  /* false en sábado y domingo: fuera de la jornada de referencia. */
-  workday: boolean;
-  workdayMinutes: number;
+  /* Técnicos activos con turno ese día. */
   rows: DayAvailabilityRow[];
+  /* Técnicos activos sin turno ese día (descanso): libres de turno. */
+  rest: { id: string; name: string }[];
 };
 
-/* Vista Día: franja de la jornada por técnico activo con ocupado/libre. */
+/* Vista Día: franja del turno de cada técnico activo con ocupado/libre; los que descansan, aparte. */
 export function dayAvailability(plan: DayPlan): DayAvailability {
-  const workday = isWorkday(plan.date);
-  let workdayMinutes = 0;
   const rows: DayAvailabilityRow[] = [];
-  for (const { row, orders } of plan.rows) {
+  const rest: { id: string; name: string }[] = [];
+  for (const { row, orders, shift } of plan.rows) {
     if (row.id === null || row.inactive) continue;
-    const day = busyOnDay(plan.date, orders);
-    workdayMinutes = day.workdayMinutes;
+    const day = shift ? busyOnDay(plan.date, orders, shift) : null;
+    if (!shift || !day) {
+      rest.push({ id: row.id, name: row.name });
+      continue;
+    }
     const length = day.bounds.end - day.bounds.start;
     rows.push({
       id: row.id,
       name: row.name,
+      shift,
       busy: day.busy.map(({ start, end }) => ({
         from: (start - day.bounds.start) / length,
         to: (end - day.bounds.start) / length,
       })),
       busyMinutes: day.busyMinutes,
-      freeMinutes: day.workdayMinutes - day.busyMinutes,
+      freeMinutes: day.shiftMinutes - day.busyMinutes,
     });
   }
-  return { date: plan.date, workday, workdayMinutes, rows };
+  return { date: plan.date, rows, rest };
 }
 
-export type WeekAvailabilityCell = { date: string; busyMinutes: number; percent: number };
+/* `percent` = ocupado / horas de turno; null si ese día descansa. */
+export type WeekAvailabilityCell = { date: string; busyMinutes: number; percent: number | null };
 export type WeekAvailabilityRow = { id: string; name: string; cells: WeekAvailabilityCell[] };
 export type WeekAvailability = {
   days: { date: string; isToday: boolean }[];
   rows: WeekAvailabilityRow[];
 };
 
-/* Vistas Semana y Técnico: rejilla técnico activo × día lun–vie con el % ocupado. */
+/* Vistas Semana y Técnico: rejilla técnico activo × día (lun–dom) con el % ocupado del turno. */
 export function weekAvailability(plan: TechnicianPlan): WeekAvailability {
-  const columns = plan.days
-    .map((day, index) => ({ ...day, index }))
-    .filter((day) => isWorkday(day.date));
+  const columns = plan.days.map((day, index) => ({ ...day, index }));
   return {
     days: columns.map(({ date, isToday }) => ({ date, isToday })),
     rows: plan.rows
@@ -168,8 +167,10 @@ export function weekAvailability(plan: TechnicianPlan): WeekAvailability {
         id: row.id as string,
         name: row.name,
         cells: columns.map(({ date, index }) => {
-          const { busyMinutes, workdayMinutes } = busyOnDay(date, cells[index].orders);
-          return { date, busyMinutes, percent: Math.round((busyMinutes / workdayMinutes) * 100) };
+          const day = busyOnDay(date, cells[index].orders, cells[index].shift);
+          return day
+            ? { date, busyMinutes: day.busyMinutes, percent: Math.round((day.busyMinutes / day.shiftMinutes) * 100) }
+            : { date, busyMinutes: 0, percent: null };
         }),
       })),
   };

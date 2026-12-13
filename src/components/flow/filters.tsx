@@ -248,9 +248,12 @@ export function SegmentedLinks({
   items,
   size = "md",
   fullWidth = false,
+  listClassName,
 }: {
   label: string;
   items: readonly { key: string; href: string; label: string; current: boolean }[];
+  /* Ajustes del contenedor (p. ej. rejilla 2×2 en móvil, #65). */
+  listClassName?: string;
   /* lg: 44px de alto (objetivo táctil en móvil). */
   size?: "md" | "lg";
   /* A todo el ancho en móvil (≥ 640px vuelve a su ancho). */
@@ -258,7 +261,13 @@ export function SegmentedLinks({
 }) {
   return (
     <nav aria-label={label}>
-      <ul className={cn("gap-1 rounded-md p-1 neo-inset", fullWidth ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex")}>
+      <ul
+        className={cn(
+          "gap-1 rounded-md p-1 neo-inset",
+          fullWidth ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex",
+          listClassName,
+        )}
+      >
         {items.map((item) => (
           <li key={item.key} className={cn(fullWidth && "flex-1 sm:flex-none")}>
             <Link
