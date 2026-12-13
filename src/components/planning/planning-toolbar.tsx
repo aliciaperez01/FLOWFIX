@@ -36,6 +36,8 @@ export function PlanningViewSwitch({
 /*
  * Cabecera de las vistas Día y Técnico, con la misma estructura que la de la
  * Semana: anterior/siguiente, título, volver a hoy, leyenda y selector.
+ * Compacta (#42): título en text-base y escala corta para caber en una línea
+ * a 1280 con la columna lateral de gráficos.
  */
 export function PlanningToolbar({
   titleId,
@@ -56,16 +58,16 @@ export function PlanningToolbar({
   tools: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex items-center gap-2">
         <Button asChild variant="neo" size="icon-sm">
           <Link href={prevHref} aria-label={`${unit} anterior`}>
             <ChevronLeft aria-hidden="true" />
           </Link>
         </Button>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">Planificación</p>
-          <h2 id={titleId} className="text-lg font-semibold text-text-strong">
+          <h2 id={titleId} className="text-base font-semibold text-text-strong min-[561px]:whitespace-nowrap">
             {title}
           </h2>
         </div>
@@ -80,8 +82,9 @@ export function PlanningToolbar({
           </Button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <PriorityScale />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* Escala más corta (#42): así la cabecera cabe en una línea junto a la columna de gráficos. */}
+        <PriorityScale className="[&>span:nth-child(2)]:w-14" />
         {tools}
       </div>
     </div>

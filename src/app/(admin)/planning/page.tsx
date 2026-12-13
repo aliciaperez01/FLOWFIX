@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
 import { WeekBoard } from "@/components/dashboard/week-board";
+import { DayAvailabilityCard, WeekAvailabilityCard } from "@/components/planning/availability-chart";
 import { DayPlanView } from "@/components/planning/day-plan";
 import { PlanningViewSwitch } from "@/components/planning/planning-toolbar";
 import { TechnicianPlanView } from "@/components/planning/technician-plan";
+import { WorkloadChartCard } from "@/components/planning/workload-chart";
 import { requireRole } from "@/lib/auth/session";
 import {
   buildDayPlan,
@@ -12,6 +14,7 @@ import {
   parseViewParam,
   type PlanningView,
 } from "@/lib/planning/board";
+import { dayAvailability, dayWorkload, weekAvailability, weekWorkload } from "@/lib/planning/charts";
 import { getPlanningSource } from "@/lib/planning/queries";
 import {
   addDaysToKey,
@@ -39,6 +42,7 @@ const technicianHref = (monday: string) => `/planning?view=technician&week=${mon
  * (Semana por defecto); Día usa `?date=YYYY-MM-DD` y Semana/Técnico
  * `?week=YYYY-MM-DD` (se normaliza a su lunes). Guard en la página y en la
  * consulta (RN-05); las órdenes se leen filtradas por rango en la BD.
+ * Gráficos de Carga y Disponibilidad (F-PLAN-2, #42) del mismo rango y plan.
  */
 export default async function PlanningPage({
   searchParams,
@@ -64,6 +68,48 @@ export default async function PlanningPage({
 
   const source = await getPlanningSource(date ?? monday, date ? 1 : 7);
 
+  let calendar: React.ReactNode;
+  let charts: React.ReactNode;
+  if (date) {
+    const plan = buildDayPlan(date, today, source.technicians, source.orders);
+    calendar = (
+      <DayPlanView
+        plan={plan}
+        prevHref={dayHref(addDaysToKey(date, -1))}
+        nextHref={dayHref(addDaysToKey(date, 1))}
+        todayHref={dayHref(today)}
+        tools={tools}
+      />
+    );
+    charts = (
+      <>
+        <WorkloadChartCard chart={dayWorkload(plan)} rangeLabel="este día" />
+        <DayAvailabilityCard data={dayAvailability(plan)} />
+      </>
+    );
+  } else {
+    /* Semana y Técnico comparten los gráficos: se resumen sobre el plan por técnico. */
+    const plan = buildTechnicianPlan(monday, today, source.technicians, source.orders);
+    calendar =
+      view === "technician" ? (
+        <TechnicianPlanView
+          plan={plan}
+          prevHref={technicianHref(addDaysToKey(monday, -7))}
+          nextHref={technicianHref(addDaysToKey(monday, 7))}
+          currentHref={technicianHref(startOfWeekKey(today))}
+          tools={tools}
+        />
+      ) : (
+        <WeekBoard week={buildWeekPlan(monday, today, source.orders)} basePath="/planning" tools={tools} />
+      );
+    charts = (
+      <>
+        <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="de lunes a viernes" />
+        <WeekAvailabilityCard data={weekAvailability(plan)} />
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1.5">
@@ -73,25 +119,20 @@ export default async function PlanningPage({
         </p>
       </header>
 
-      {date ? (
-        <DayPlanView
-          plan={buildDayPlan(date, today, source.technicians, source.orders)}
-          prevHref={dayHref(addDaysToKey(date, -1))}
-          nextHref={dayHref(addDaysToKey(date, 1))}
-          todayHref={dayHref(today)}
-          tools={tools}
-        />
-      ) : view === "technician" ? (
-        <TechnicianPlanView
-          plan={buildTechnicianPlan(monday, today, source.technicians, source.orders)}
-          prevHref={technicianHref(addDaysToKey(monday, -7))}
-          nextHref={technicianHref(addDaysToKey(monday, 7))}
-          currentHref={technicianHref(startOfWeekKey(today))}
-          tools={tools}
-        />
-      ) : (
-        <WeekBoard week={buildWeekPlan(monday, today, source.orders)} basePath="/planning" tools={tools} />
-      )}
+      {/*
+        Columna lateral bento (#42) por el ancho del contenido (@container), solo
+        cuando el calendario sigue cabiendo a su lado (la vista Técnico necesita
+        ~45rem); por debajo, los gráficos van debajo, en una columna. El
+        calendario va envuelto para que su `span` del bento no cree columnas.
+      */}
+      <div className="@container">
+        <div className="grid gap-5 @min-[61.5rem]:grid-cols-[minmax(0,1fr)_15rem]">
+          <div className="flex min-w-0 flex-col">{calendar}</div>
+          <aside aria-label="Gráficos de la planificación" className="flex min-w-0 flex-col gap-5">
+            {charts}
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }
