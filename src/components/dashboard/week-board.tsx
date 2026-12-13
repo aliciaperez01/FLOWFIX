@@ -64,7 +64,6 @@ export function WeekBoard({
                 </Link>
               </Button>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">Planificación</p>
                 {/* En móvil cabe en una línea: «Semana del» queda solo para el lector de pantalla. */}
                 <h2 id={titleId} className="text-base font-semibold whitespace-nowrap text-text-strong min-[561px]:text-lg">
                   <span className="max-[560px]:sr-only">Semana del </span>

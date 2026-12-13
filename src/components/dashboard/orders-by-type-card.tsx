@@ -15,7 +15,7 @@ const LABEL_RADIUS = 63;
 /* Hueco entre sectores, en unidades de pathLength (100 = vuelta completa). */
 const GAP = 0.8;
 /* Por debajo de este %, el sector no lleva etiqueta (está en la leyenda). */
-const MIN_LABEL_PERCENT = 5;
+const MIN_LABEL_PERCENT = 10;
 
 type Sector = TypeSlice & { percent: number; start: number };
 
