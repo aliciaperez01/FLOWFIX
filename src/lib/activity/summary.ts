@@ -142,6 +142,11 @@ export function summarizeActivity(
     return role ? `Rol: ${role}` : null;
   }
 
+  if (entityType === "technician" && action === "update") {
+    const shifts = summarizeShifts(d);
+    if (shifts) return shifts;
+  }
+
   /* Registros antiguos (antes de `activate`): reactivación guardada como update + is_active. */
   if (action === "update" && d.is_active === true) return "Reactivación";
 
@@ -188,4 +193,56 @@ function summarizeQuote(action: string, d: Details): string | null {
     }
   }
   return null;
+}
+
+/* Turnos (#63): set_technician_week {shifts: [{weekday, shift}]} y add/remove_shift_exception
+   {shift_exception: {op, date, kind, shift}}. El motivo nunca se guarda ni se muestra. */
+const WEEKDAY_LETTER = ["L", "M", "X", "J", "V", "S", "D"];
+const SHIFT_TEXT: Record<string, string> = { morning: "mañana", afternoon: "tarde" };
+
+/* [1,2,3,5] → "L–X, V". */
+function weekdayRuns(days: number[]): string {
+  const runs: string[] = [];
+  let start = days[0];
+  for (let i = 1; i <= days.length; i++) {
+    if (i < days.length && days[i] === days[i - 1] + 1) continue;
+    const end = days[i - 1];
+    const letter = (n: number) => WEEKDAY_LETTER[n - 1];
+    runs.push(start === end ? letter(start) : `${letter(start)}–${letter(end)}`);
+    start = days[i];
+  }
+  return runs.join(", ");
+}
+
+/* "YYYY-MM-DD" → "dd/mm". */
+const dayMonth = (value: unknown): string | null => {
+  const match = typeof value === "string" ? /^\d{4}-(\d{2})-(\d{2})$/.exec(value) : null;
+  return match ? `${match[2]}/${match[1]}` : null;
+};
+
+function summarizeShifts(d: Details): string | null {
+  if (Array.isArray(d.shifts)) {
+    const byShift = new Map<string, number[]>();
+    for (const item of d.shifts.map(asDetails)) {
+      const weekday = num(item.weekday);
+      const shift = text(item.shift);
+      if (weekday === null || weekday < 1 || weekday > 7 || !shift || !(shift in SHIFT_TEXT)) continue;
+      byShift.set(shift, [...(byShift.get(shift) ?? []), weekday]);
+    }
+    if (byShift.size === 0) return "Semana: todos los días libres";
+    const parts = ["morning", "afternoon"]
+      .filter((shift) => byShift.has(shift))
+      .map((shift) => `${weekdayRuns((byShift.get(shift) ?? []).sort((a, b) => a - b))} ${SHIFT_TEXT[shift]}`);
+    return `Semana: ${parts.join(" · ")}`;
+  }
+
+  const exception = asDetails(d.shift_exception);
+  const op = text(exception.op);
+  const date = dayMonth(exception.date);
+  const kind = text(exception.kind);
+  if ((op !== "add" && op !== "remove") || !date || (kind !== "off" && kind !== "extra")) return null;
+  const verb = op === "add" ? "Añade" : "Quita";
+  const shift = SHIFT_TEXT[text(exception.shift) ?? ""];
+  const what = kind === "off" ? "libre" : shift ? `turno extra (${shift})` : "turno extra";
+  return `${verb} ${what} el ${date}`;
 }

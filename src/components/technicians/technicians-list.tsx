@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { CalendarClock } from "lucide-react";
+
 import {
   ActiveBadge,
   CompactList,
@@ -11,13 +14,15 @@ import {
   RowTrigger,
   useRowDialog,
 } from "@/components/flow/compact-list";
+import { Button } from "@/components/ui/button";
 import type { TechnicianRow } from "@/lib/technicians/queries";
 import { TechnicianFormDialog } from "./technician-form-dialog";
 import { TechnicianStatusDialog } from "./technician-status-dialog";
 
 /*
  * Lista compacta de técnicos (#48): nombre y especialidad, teléfono (desde md)
- * y estado. La fila abre el detalle con Editar y Desactivar/Reactivar.
+ * y estado. La fila abre el detalle con Editar, Desactivar/Reactivar y el
+ * enlace a su ficha de turnos (#63).
  */
 export function TechniciansList({ technicians }: { technicians: TechnicianRow[] }) {
   const dialog = useRowDialog(technicians);
@@ -60,6 +65,13 @@ export function TechniciansList({ technicians }: { technicians: TechnicianRow[] 
             <div className="flex flex-wrap gap-2">
               <TechnicianFormDialog technician={technician} />
               <TechnicianStatusDialog technician={technician} />
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/technicians/${technician.id}`}>
+                  <CalendarClock aria-hidden="true" />
+                  Turnos
+                  <span className="sr-only"> de {technician.full_name}</span>
+                </Link>
+              </Button>
             </div>
             <DetailList>
               <DetailField label="Especialidad">{technician.specialty}</DetailField>
