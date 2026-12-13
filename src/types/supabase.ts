@@ -1,3 +1,4 @@
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -142,6 +143,52 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"shift_exceptions": {
+                  Row: {
+                    "created_at": string,"created_by": string,"date": string,"id": string,"kind": Database["public"]['Enums']["shift_exception_kind"],"reason": string | null,"shift": Database["public"]['Enums']["shift_kind"] | null,"technician_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"date": string,"id"?: string,"kind": Database["public"]['Enums']["shift_exception_kind"],"reason"?: string | null,"shift"?: Database["public"]['Enums']["shift_kind"] | null,"technician_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"date"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["shift_exception_kind"],"reason"?: string | null,"shift"?: Database["public"]['Enums']["shift_kind"] | null,"technician_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shift_exceptions_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shift_exceptions_technician_id_fkey"
+      columns: ["technician_id"]
+isOneToOne: false
+      referencedRelation: "technicians"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"technician_shifts": {
+                  Row: {
+                    "created_at": string,"id": string,"shift": Database["public"]['Enums']["shift_kind"],"technician_id": string,"updated_at": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"shift": Database["public"]['Enums']["shift_kind"],"technician_id": string,"updated_at"?: string,"weekday": number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"shift"?: Database["public"]['Enums']["shift_kind"],"technician_id"?: string,"updated_at"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "technician_shifts_technician_id_fkey"
+      columns: ["technician_id"]
+isOneToOne: false
+      referencedRelation: "technicians"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"technicians": {
                   Row: {
                     "created_at": string,"id": string,"is_active": boolean,"phone": string | null,"profile_id": string,"specialty": string | null,"updated_at": string
@@ -269,6 +316,9 @@ isOneToOne: false
               "code": string,"work_order_id": string
             }[]
                            },
+"add_shift_exception":
+{ Args: { "p_date": string,"p_kind": Database["public"]['Enums']["shift_exception_kind"],"p_reason": string,"p_shift": Database["public"]['Enums']["shift_kind"],"p_technician_id": string }; Returns: string
+                           },
 "assign_work_order":
 { Args: { "p_id": string,"p_technician_id": string }; Returns: string
                            },
@@ -323,6 +373,9 @@ isOneToOne: false
 "reject_quote":
 { Args: { "p_id": string }; Returns: string
                            },
+"remove_shift_exception":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "revoke_user_sessions":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
@@ -343,11 +396,25 @@ isOneToOne: false
 "set_technician_active":
 { Args: { "p_active": boolean,"p_id": string }; Returns: string
                            },
+"set_technician_week":
+{ Args: { "p_days": Json,"p_technician_id": string }; Returns: string
+                           },
 "set_user_active":
 { Args: { "p_active": boolean,"p_user_id": string }; Returns: string
                            },
 "set_work_order_lines":
 { Args: { "p_id": string,"p_lines": Json }; Returns: string
+                           },
+"shift_rest_days":
+{ Args: { "p_date": string,"p_technician_id": string }; Returns: number
+                           },
+"shift_window":
+{ Args: { "p_shift": Database["public"]['Enums']["shift_kind"] }; Returns: {
+              "end_time": string,"start_time": string
+            }[]
+                           },
+"technician_shift_on":
+{ Args: { "p_date": string,"p_technician_id": string }; Returns: Database["public"]['Enums']["shift_kind"]
                            },
 "update_client":
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_id": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: string
@@ -363,7 +430,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "quote_status": "draft"|"sent"|"accepted"|"rejected","user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled","work_order_type": "plumbing"|"electrical"|"hvac"|"telecom"|"locksmith"|"maintenance"|"other"
+            "quote_status": "draft"|"sent"|"accepted"|"rejected","shift_exception_kind": "off"|"extra","shift_kind": "morning"|"afternoon","user_role": "admin"|"technician","work_order_priority": "low"|"medium"|"high"|"urgent","work_order_status": "pending"|"assigned"|"in_progress"|"completed"|"cancelled","work_order_type": "plumbing"|"electrical"|"hvac"|"telecom"|"locksmith"|"maintenance"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -483,7 +550,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "quote_status": ["draft", "sent", "accepted", "rejected"],"user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"],"work_order_type": ["plumbing", "electrical", "hvac", "telecom", "locksmith", "maintenance", "other"]
+            "quote_status": ["draft", "sent", "accepted", "rejected"],"shift_exception_kind": ["off", "extra"],"shift_kind": ["morning", "afternoon"],"user_role": ["admin", "technician"],"work_order_priority": ["low", "medium", "high", "urgent"],"work_order_status": ["pending", "assigned", "in_progress", "completed", "cancelled"],"work_order_type": ["plumbing", "electrical", "hvac", "telecom", "locksmith", "maintenance", "other"]
           }
         }
 } as const
