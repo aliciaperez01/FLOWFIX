@@ -61,7 +61,7 @@ export default async function MyOrderDetailPage({ params }: Props) {
         className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-struct hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Mis órdenes
+        Tareas pendientes
       </Link>
 
       <header className="flex flex-col gap-2">

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /*
  * Controles de filtro comunes (Issue #40): Clientes, Técnicos, Usuarios,
- * Órdenes, Actividad, Mis órdenes y Planificación.
+ * Órdenes, Actividad, Tareas pendientes y Planificación.
  *
  * - Los filtros son formularios GET (o enlaces): el estado vive en la URL, se
  *   puede compartir y funciona sin JavaScript. Controles nativos para que el

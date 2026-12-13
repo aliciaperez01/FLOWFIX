@@ -14,7 +14,7 @@ const VIEW_LABEL: Record<MyOrdersView, string> = {
 export function MyOrdersViewFilter({ view }: { view: MyOrdersView }) {
   return (
     <SegmentedLinks
-      label="Filtrar mis órdenes"
+      label="Filtrar tareas pendientes"
       size="lg"
       fullWidth
       items={(Object.keys(VIEW_LABEL) as MyOrdersView[]).map((option) => ({

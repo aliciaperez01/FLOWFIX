@@ -10,7 +10,7 @@ import { listMyWorkOrders } from "@/lib/work-orders/queries";
 /* El título también va tras el guard: si fuera estático, saldría en el <head> para otros roles. */
 export async function generateMetadata(): Promise<Metadata> {
   await requireRole("technician");
-  return { title: "Mis órdenes" };
+  return { title: "Tareas pendientes" };
 }
 
 /* Protegida por su propio guard (puede redirigir): fuera de la validación de `instant`. */
@@ -38,7 +38,7 @@ export default async function MyOrdersPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <ListHeader title="Mis órdenes" summary={orders.length === 1 ? "1 orden" : `${orders.length} órdenes`} />
+      <ListHeader title="Tareas pendientes" summary={orders.length === 1 ? "1 orden" : `${orders.length} órdenes`} />
       <MyOrdersViewFilter view={view} />
       <MyOrdersList orders={orders} emptyMessage={EMPTY_MESSAGE[view]} />
     </div>
