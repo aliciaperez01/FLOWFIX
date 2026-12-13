@@ -23,7 +23,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-text-strong tabular-nums">{children}</dd>
+      <dd className="text-sm text-text-strong tabular-nums [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -77,16 +77,16 @@ export function WorkOrderDetailSections({
 
   return (
     <div className={cn("grid", page ? "gap-6 lg:grid-cols-2" : "gap-4")}>
-      <div className={cn("flex flex-col", page ? "gap-6" : "gap-4")}>
+      <div className={cn("flex min-w-0 flex-col", page ? "gap-6" : "gap-4")}>
         <section aria-labelledby={ids.client} className={SECTION_CLASS}>
           <h2 id={ids.client} className="text-base font-semibold text-text-strong">
             Cliente
           </h2>
-          <p className="text-sm font-medium text-text-strong">{order.client_name}</p>
+          <p className="text-sm font-medium break-words text-text-strong">{order.client_name}</p>
           {order.client_address ? (
             <p className="flex items-start gap-2 text-sm text-text-strong">
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>{order.client_address}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{order.client_address}</span>
             </p>
           ) : null}
           {order.client_phone ? (
@@ -101,7 +101,7 @@ export function WorkOrderDetailSections({
           <h2 id={ids.order} className="text-base font-semibold text-text-strong">
             Trabajo
           </h2>
-          <p className="text-sm whitespace-pre-line text-text-strong">
+          <p className="text-sm whitespace-pre-line text-text-strong [overflow-wrap:anywhere]">
             {order.description ?? <span className="text-muted-foreground">Sin descripción.</span>}
           </p>
           <dl className="grid gap-3 sm:grid-cols-2">
@@ -115,14 +115,14 @@ export function WorkOrderDetailSections({
           {order.resolution_notes ? (
             <div className="flex flex-col gap-0.5">
               <h3 className="text-xs font-medium text-muted-foreground">Notas de resolución</h3>
-              <p className="text-sm whitespace-pre-line text-text-strong">{order.resolution_notes}</p>
+              <p className="text-sm whitespace-pre-line text-text-strong [overflow-wrap:anywhere]">{order.resolution_notes}</p>
             </div>
           ) : null}
         </section>
         {billing}
       </div>
 
-      <section aria-labelledby={ids.history} className={cn(SECTION_CLASS, page && "self-start")}>
+      <section aria-labelledby={ids.history} className={cn(SECTION_CLASS, "min-w-0", page && "self-start")}>
         <h2 id={ids.history} className="text-base font-semibold text-text-strong">
           Historial
         </h2>
