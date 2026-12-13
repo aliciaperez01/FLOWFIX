@@ -66,7 +66,6 @@ export function PlanningToolbar({
           </Link>
         </Button>
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">Planificación</p>
           <h2 id={titleId} className="text-base font-semibold text-text-strong min-[561px]:whitespace-nowrap">
             {title}
           </h2>

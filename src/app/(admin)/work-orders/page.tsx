@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
+import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { WorkOrderFormDialog } from "@/components/work-orders/work-order-form-dialog";
 import { WorkOrdersFilters } from "@/components/work-orders/work-orders-filters";
@@ -54,15 +55,11 @@ export default async function WorkOrdersPage({
     <div className="flex flex-col gap-4">
       <ActionAnnouncer
         before={
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="text-2xl font-semibold text-text-strong">Órdenes de trabajo</h1>
-              <p className="text-sm text-muted-foreground">
-                {orders.length === 1 ? "1 orden" : `${orders.length} órdenes`}
-              </p>
-            </div>
-            <WorkOrderFormDialog clients={options.clients} technicians={options.technicians} />
-          </header>
+          <ListHeader
+            title="Órdenes de trabajo"
+            summary={orders.length === 1 ? "1 orden" : `${orders.length} órdenes`}
+            action={<WorkOrderFormDialog clients={options.clients} technicians={options.technicians} />}
+          />
         }
       >
         <WorkOrdersFilters filters={filters} options={options} />

@@ -31,7 +31,7 @@ export function ServicesList({ services }: { services: ServiceRow[] }) {
         {services.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_minmax(0,7rem)_minmax(0,4.5rem)_6rem]"
+            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_7rem_minmax(0,4.5rem)_6rem]"
           >
             <div className="min-w-0">
               <RowTrigger text={item.name} onOpen={(trigger) => dialog.open(item.id, trigger)} />

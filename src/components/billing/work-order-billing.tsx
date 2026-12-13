@@ -25,7 +25,7 @@ export function WorkOrderBillingSection({
   const editable = order.status !== "completed" && order.status !== "cancelled";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border border-line bg-panel p-4">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-panel p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <h2 id={headingId} className="text-base font-semibold text-text-strong">
@@ -35,7 +35,7 @@ export function WorkOrderBillingSection({
             <p className="text-sm text-muted-foreground">
               Desde el presupuesto{" "}
               <Link
-                href={`/activity/quotes?status=accepted&client=${order.client_id}`}
+                href={`/activity/quotes?status=accepted&client=${order.client_id}&quote=${billing.quote.id}`}
                 className="font-mono text-struct underline-offset-2 hover:underline"
               >
                 {billing.quote.code}

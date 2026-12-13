@@ -82,20 +82,20 @@ export default async function MyOrderDetailPage({ params }: Props) {
           <h2 id="client-heading" className="text-base font-semibold text-text-strong">
             Cliente
           </h2>
-          <p className="text-sm font-medium text-text-strong">{order.client_name}</p>
+          <p className="text-sm font-medium break-words text-text-strong">{order.client_name}</p>
           {order.client_address ? (
             <p className="flex items-start gap-2 text-sm text-text-strong">
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>{order.client_address}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{order.client_address}</span>
             </p>
           ) : null}
           {order.client_phone ? (
             <a
               href={`tel:${order.client_phone.replace(/\s+/g, "")}`}
-              className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-struct hover:underline"
+              className="-my-3 inline-flex items-start gap-2 self-start py-3 text-sm text-text-strong tabular-nums underline decoration-line-strong underline-offset-4 hover:decoration-current"
             >
-              <Phone aria-hidden="true" className="size-4 shrink-0" />
-              {order.client_phone}
+              <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <span>{order.client_phone}</span>
             </a>
           ) : null}
         </section>
@@ -104,7 +104,7 @@ export default async function MyOrderDetailPage({ params }: Props) {
           <h2 id="order-heading" className="text-base font-semibold text-text-strong">
             Trabajo
           </h2>
-          <p className="text-sm whitespace-pre-line text-text-strong">
+          <p className="text-sm whitespace-pre-line text-text-strong [overflow-wrap:anywhere]">
             {order.description ?? <span className="text-muted-foreground">Sin descripción.</span>}
           </p>
           <dl className="grid gap-3 sm:grid-cols-2">
@@ -116,7 +116,7 @@ export default async function MyOrderDetailPage({ params }: Props) {
           {order.resolution_notes ? (
             <div className="flex flex-col gap-0.5">
               <h3 className="text-xs font-medium text-muted-foreground">Notas de resolución</h3>
-              <p className="text-sm whitespace-pre-line text-text-strong">{order.resolution_notes}</p>
+              <p className="text-sm whitespace-pre-line text-text-strong [overflow-wrap:anywhere]">{order.resolution_notes}</p>
             </div>
           ) : null}
         </section>

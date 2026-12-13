@@ -4,6 +4,7 @@ import { ClientFormDialog } from "@/components/clients/client-form-dialog";
 import { ClientsAnnouncer } from "@/components/clients/clients-announcer";
 import { ClientsFilters } from "@/components/clients/clients-filters";
 import { ClientsList } from "@/components/clients/clients-list";
+import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { requireRole } from "@/lib/auth/session";
 import { listClients } from "@/lib/clients/queries";
@@ -40,15 +41,11 @@ export default async function ClientsPage({
     <div className="flex flex-col gap-4">
       <ClientsAnnouncer
         before={
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="text-2xl font-semibold text-text-strong">Clientes</h1>
-              <p className="text-sm text-muted-foreground">
-                {clients.length === 1 ? "1 cliente" : `${clients.length} clientes`}
-              </p>
-            </div>
-            <ClientFormDialog />
-          </header>
+          <ListHeader
+            title="Clientes"
+            summary={clients.length === 1 ? "1 cliente" : `${clients.length} clientes`}
+            action={<ClientFormDialog />}
+          />
         }
       >
         <ClientsFilters filters={filters} />

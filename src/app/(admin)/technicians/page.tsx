@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ActionAnnouncer } from "@/components/flow/action-announcer";
 import { TechniciansFilters } from "@/components/technicians/technicians-filters";
+import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { TechniciansList } from "@/components/technicians/technicians-list";
 import { requireRole } from "@/lib/auth/session";
@@ -37,12 +38,7 @@ export default async function TechniciansPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold text-text-strong">Técnicos</h1>
-        <p className="text-sm text-muted-foreground">
-          {technicians.length === 1 ? "1 técnico" : `${technicians.length} técnicos`}
-        </p>
-      </header>
+      <ListHeader title="Técnicos" summary={technicians.length === 1 ? "1 técnico" : `${technicians.length} técnicos`} />
       <ActionAnnouncer>
         <TechniciansFilters filters={filters} />
         <TechniciansList technicians={list.items} />
