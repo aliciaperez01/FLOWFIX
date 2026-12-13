@@ -18,7 +18,7 @@
 -- Usuarios 1–3, clientes c000-1..3 y órdenes d000-1..5 conservan ids (los usan los tests).
 
 -- ---------------------------------------------------------------------------
--- Usuarios de auth (1 admin + 6 técnicos)
+-- Usuarios de auth (1 admin + 12 técnicos)
 -- ---------------------------------------------------------------------------
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -38,7 +38,13 @@ from (values
   ('00000000-0000-4000-a000-000000000004'::uuid, 'tecnico3@flow.local', 'Javier Moreno Díaz'),
   ('00000000-0000-4000-a000-000000000005'::uuid, 'tecnico4@flow.local', 'Lucía Romero Vega'),
   ('00000000-0000-4000-a000-000000000006'::uuid, 'tecnico5@flow.local', 'Manuel Jiménez Ortega'),
-  ('00000000-0000-4000-a000-000000000007'::uuid, 'tecnico6@flow.local', 'Carmen Navarro Ruiz')
+  ('00000000-0000-4000-a000-000000000007'::uuid, 'tecnico6@flow.local', 'Carmen Navarro Ruiz'),
+  ('00000000-0000-4000-a000-000000000008'::uuid, 'tecnico7@flow.local', 'Rocío Delgado Prieto'),
+  ('00000000-0000-4000-a000-000000000009'::uuid, 'tecnico8@flow.local', 'Antonio Gil Serrano'),
+  ('00000000-0000-4000-a000-000000000010'::uuid, 'tecnico9@flow.local', 'Pilar Castro Molina'),
+  ('00000000-0000-4000-a000-000000000011'::uuid, 'tecnico10@flow.local', 'Francisco Ramos León'),
+  ('00000000-0000-4000-a000-000000000012'::uuid, 'tecnico11@flow.local', 'Elena Ortiz Campos'),
+  ('00000000-0000-4000-a000-000000000013'::uuid, 'tecnico12@flow.local', 'David Márquez Rubio')
 ) as u(id, email, full_name);
 
 insert into auth.identities (
@@ -61,7 +67,13 @@ insert into public.profiles (id, full_name, role) values
   ('00000000-0000-4000-a000-000000000004', 'Javier Moreno Díaz',    'technician'),
   ('00000000-0000-4000-a000-000000000005', 'Lucía Romero Vega',     'technician'),
   ('00000000-0000-4000-a000-000000000006', 'Manuel Jiménez Ortega', 'technician'),
-  ('00000000-0000-4000-a000-000000000007', 'Carmen Navarro Ruiz',   'technician');
+  ('00000000-0000-4000-a000-000000000007', 'Carmen Navarro Ruiz',   'technician'),
+  ('00000000-0000-4000-a000-000000000008', 'Rocío Delgado Prieto',  'technician'),
+  ('00000000-0000-4000-a000-000000000009', 'Antonio Gil Serrano',   'technician'),
+  ('00000000-0000-4000-a000-000000000010', 'Pilar Castro Molina',   'technician'),
+  ('00000000-0000-4000-a000-000000000011', 'Francisco Ramos León',  'technician'),
+  ('00000000-0000-4000-a000-000000000012', 'Elena Ortiz Campos',    'technician'),
+  ('00000000-0000-4000-a000-000000000013', 'David Márquez Rubio',   'technician');
 
 insert into public.technicians (id, profile_id, phone, specialty) values
   ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000002', '600000001', 'Climatización'),
@@ -69,7 +81,54 @@ insert into public.technicians (id, profile_id, phone, specialty) values
   ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000004', '600000003', 'Fontanería'),
   ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000005', '600000004', 'Ascensores'),
   ('00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000006', '600000005', 'Calefacción'),
-  ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000007', '600000006', 'Telecomunicaciones');
+  ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000007', '600000006', 'Telecomunicaciones'),
+  ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000008', '600000007', 'Climatización'),
+  ('00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000009', '600000008', 'Electricidad'),
+  ('00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000010', '600000009', 'Fontanería'),
+  ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000011', '600000010', 'Mantenimiento general'),
+  ('00000000-0000-4000-b000-000000000011', '00000000-0000-4000-a000-000000000012', '600000011', 'Calefacción'),
+  ('00000000-0000-4000-b000-000000000012', '00000000-0000-4000-a000-000000000013', '600000012', 'Telecomunicaciones');
+
+-- ---------------------------------------------------------------------------
+-- Turnos (#63, F-TEC-3/4): semana tipo de 5 días (2 libres) por técnico.
+-- Técnicos 1–6: mañana de lunes a viernes (sus órdenes del seed son en días laborables).
+-- Técnicos 7–10: tarde con descansos rotados; 11–12: mañana con fin de semana.
+-- Cobertura: mañana y tarde los 7 días (al menos 2 técnicos por franja y día).
+-- ---------------------------------------------------------------------------
+insert into public.technician_shifts (technician_id, weekday, shift)
+select ('00000000-0000-4000-b000-' || lpad(p.tech::text, 12, '0'))::uuid, d.weekday, p.shift::public.shift_kind
+from (values
+  (1, 'morning', '{6,7}'::int[]),
+  (2, 'morning', '{6,7}'),
+  (3, 'morning', '{6,7}'),
+  (4, 'morning', '{6,7}'),
+  (5, 'morning', '{6,7}'),
+  (6, 'morning', '{6,7}'),
+  (7, 'afternoon', '{1,2}'),
+  (8, 'afternoon', '{3,4}'),
+  (9, 'afternoon', '{5,6}'),
+  (10, 'afternoon', '{7,1}'),
+  (11, 'morning', '{1,2}'),
+  (12, 'morning', '{4,5}')
+) as p(tech, shift, rest)
+cross join generate_series(1, 7) as d(weekday)
+where d.weekday <> all (p.rest);
+
+-- Excepciones de ejemplo (semana siguiente y la otra), en técnicos sin órdenes del seed.
+-- Técnica 11: permiso el miércoles y turno extra de mañana el lunes (sigue con 2 libres).
+-- Técnico 12: vacaciones lunes y martes de dentro de dos semanas.
+insert into public.shift_exceptions (technician_id, date, kind, shift, reason, created_by)
+select ('00000000-0000-4000-b000-' || lpad(e.tech::text, 12, '0'))::uuid,
+       date_trunc('week', now() at time zone 'Europe/Madrid')::date + e.day_offset,
+       e.kind::public.shift_exception_kind, e.shift::public.shift_kind, e.reason,
+       '00000000-0000-4000-a000-000000000001'
+from (values
+  (11, 9, 'off', null, 'Permiso'),
+  (11, 7, 'extra', 'morning', null),
+  (12, 14, 'off', null, 'Vacaciones'),
+  (12, 15, 'off', null, 'Vacaciones')
+) as e(tech, day_offset, kind, shift, reason)
+order by e.kind desc;
 
 -- ---------------------------------------------------------------------------
 -- Clientes (25)
@@ -171,7 +230,7 @@ insert into seed_orders values
   (14, 16, 1, 'Limpieza de filtros de splits', null, 'low', 'completed', -5, '09:00', 4, 0, null, 'Limpiados 18 equipos.'),
   (15, 21, 6, 'Ampliación de puntos de red', '8 puestos en planta 1', 'medium', 'completed', -5, '10:00', 4, 0, null, 'Instalados y certificados 8 puntos Cat6.'),
   (16, 15, 2, 'Prueba de carga del grupo electrógeno', null, 'medium', 'completed', -4, '09:00', 2, 0, null, 'Prueba correcta durante 45 minutos.'),
-  (17,  5, 1, 'Recarga de gas en aulas', 'Aulas 3 y 4 no enfrían', 'medium', 'completed', -3, '16:00', 3, 0, null, 'Localizada microfuga, reparada y recargado R32.'),
+  (17,  5, 1, 'Recarga de gas en aulas', 'Aulas 3 y 4 no enfrían', 'medium', 'completed', -3, '12:00', 3, 0, null, 'Localizada microfuga, reparada y recargado R32.'),
   (18, 14, 3, 'Sustitución de termo eléctrico', null, 'medium', 'completed', -2, '09:00', 2, 0, null, 'Instalado termo de 80 L.'),
   (19, 12, 2, 'Iluminación de emergencia sin batería', null, 'high', 'completed', -2, '12:00', 2, 0, null, 'Sustituidas 5 baterías de emergencia.'),
   (20, 23, 1, 'Instalación de bomba de calor', 'Obra de varios días en zona de huéspedes', 'medium', 'completed', -4, '08:00', 10, 2, null, 'Instalación terminada y puesta en marcha.'),
@@ -183,14 +242,14 @@ insert into seed_orders values
   (25, 20, 6, 'Antena colectiva sin señal', null, 'medium', 'in_progress', null, null, 2, 0, 1, null),
   (26, 24, 5, 'Caldera industrial con presión baja', 'Producción parada', 'urgent', 'in_progress', null, null, 4, 0, 3, null),
   -- Asignadas (hoy, próximas y dos vencidas sin iniciar)
-  (27,  2, 1, 'Revisión de climatización de quirófano', null, 'high', 'assigned', 0, '16:00', 2, 0, null, null),
+  (27,  2, 1, 'Revisión de climatización de quirófano', null, 'high', 'assigned', 0, '13:00', 2, 0, null, null),
   (28,  7, 2, 'Revisión de alumbrado del parking', null, 'medium', 'assigned', 1, '09:00', 3, 0, null, null),
   (29,  9, 1, 'Mantenimiento de fan-coils', null, 'medium', 'assigned', 1, '12:00', 3, 0, null, null),
   (30, 13, 4, 'Inspección periódica de ascensor', null, 'medium', 'assigned', 1, '10:00', 2, 0, null, null),
   (31,  6, 3, 'Revisión de grifería en cocina', null, 'low', 'assigned', 2, '09:00', 2, 0, null, null),
   (32, 17, 1, 'Revisión de climatización del comedor', null, 'medium', 'assigned', 2, '11:00', 2, 0, null, null),
   (33,  3, 2, 'Cuadro de habitaciones planta 4', 'Sin luz en 6 habitaciones', 'urgent', 'assigned', 0, '09:00', 2, 0, null, null),
-  (34,  8, 1, 'Split de recepción gotea', null, 'high', 'assigned', 2, '16:00', 2, 0, null, null),
+  (34,  8, 1, 'Split de recepción gotea', null, 'high', 'assigned', 2, '13:00', 2, 0, null, null),
   (35, 10, 3, 'Instalación de lavamanos en taller', null, 'low', 'assigned', 3, '09:00', 3, 0, null, null),
   (36, 11, 2, 'Toma de corriente del horno', 'Salta el diferencial al encender', 'high', 'assigned', 3, '08:00', 2, 0, null, null),
   (37, 15, 1, 'Mantenimiento preventivo de VRV', null, 'medium', 'assigned', 3, '10:00', 4, 0, null, null),
@@ -204,7 +263,7 @@ insert into seed_orders values
   (45, 22, 2, 'Conexión eléctrica de campana extractora', null, 'medium', 'assigned', 9, '09:00', 2, 0, null, null),
   (46, 23, 1, 'Revisión de bomba de calor', null, 'low', 'assigned', 12, '10:00', 2, 0, null, null),
   (47,  9, 5, 'Revisión anual de calderas', 'Dos días: edificio A y B', 'medium', 'assigned', 10, '08:00', 10, 1, null, null),
-  (48,  1, 3, 'Fuga en circuito de lavado de vehículos', null, 'urgent', 'assigned', -1, '16:00', 2, 0, null, null),
+  (48,  1, 3, 'Fuga en circuito de lavado de vehículos', null, 'urgent', 'assigned', -1, '13:00', 2, 0, null, null),
   (49, 25, 2, 'Luces del patio intermitentes', null, 'low', 'assigned', -2, '10:00', 1, 0, null, null),
   (50, 18, 3, 'Válvula de llenado del depósito de agua', null, 'medium', 'assigned', 15, '09:00', 2, 0, null, null),
   -- Pendientes (sin técnico)
@@ -245,7 +304,8 @@ update seed_orders set
 
 update seed_orders set s_end = case
   when s_start is null then null
-  when span > 0 then (pg_temp.wd(off + span) + time '18:00') at time zone 'Europe/Madrid'
+  -- Fin dentro del turno de mañana de los técnicos 1–6 (07:00–15:00, #63/#65).
+  when span > 0 then (pg_temp.wd(off + span) + time '15:00') at time zone 'Europe/Madrid'
   else s_start + dur * interval '1 hour'
 end;
 
