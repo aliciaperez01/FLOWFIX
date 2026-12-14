@@ -26,10 +26,13 @@ import { cn } from "@/lib/utils";
  */
 
 export function CompactList({
+  id,
   label,
   empty,
   children,
 }: {
+  /* Para aria-controls de un plegado (§6.4). */
+  id?: string;
   label: string;
   empty: string | null;
   children: ReactNode;
@@ -40,7 +43,7 @@ export function CompactList({
     );
   }
   return (
-    <ul className="flex flex-col gap-1.5" aria-label={label}>
+    <ul id={id} className="flex flex-col gap-1.5" aria-label={label}>
       {children}
     </ul>
   );

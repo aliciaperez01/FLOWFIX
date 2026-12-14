@@ -63,7 +63,7 @@ export default async function WorkOrdersPage({
         }
       >
         <WorkOrdersFilters filters={filters} options={options} />
-        <WorkOrdersList orders={list.items} technicians={options.technicians} />
+        <WorkOrdersList orders={list.items} />
         <ListPagination
           label="Paginación de órdenes"
           page={list.page}

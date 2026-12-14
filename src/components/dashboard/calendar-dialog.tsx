@@ -220,7 +220,7 @@ function OrderView({
     );
   }
 
-  const { order, history, technicians } = result;
+  const { order, history } = result;
 
   return (
     <div className={SWAP} aria-busy={loading || undefined}>
@@ -238,7 +238,7 @@ function OrderView({
       </DialogHeader>
 
       <AnnounceRelay onAnnounce={onChanged}>
-        <WorkOrderActions order={order} technicians={technicians} />
+        <WorkOrderActions order={order} />
       </AnnounceRelay>
 
       <WorkOrderDetailSections order={order} history={history} layout="dialog" idPrefix={`dialog-${id}`} />

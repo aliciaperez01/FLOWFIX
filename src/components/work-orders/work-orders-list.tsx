@@ -6,7 +6,7 @@ import { CompactList, CompactRow, RowActions, RowMeta, RowTrigger } from "@/comp
 import { PriorityChip } from "@/components/flow/priority";
 import { StatusBadge } from "@/components/flow/status-badge";
 import { formatDateTime } from "@/lib/work-orders/dates";
-import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
+import type { WorkOrderRow } from "@/lib/work-orders/queries";
 import { WorkOrderAssignDialog } from "./work-order-assign-dialog";
 
 /*
@@ -19,13 +19,7 @@ import { WorkOrderAssignDialog } from "./work-order-assign-dialog";
  * ≤ md: título a todo el ancho y debajo prioridad · fecha · estado.
  * ≥ md: prioridad | título | estado | fecha | acción.
  */
-export function WorkOrdersList({
-  orders,
-  technicians,
-}: {
-  orders: WorkOrderRow[];
-  technicians: WorkOrderOption[];
-}) {
+export function WorkOrdersList({ orders }: { orders: WorkOrderRow[] }) {
   return (
     <CalendarDialogProvider days={[]}>
       <CompactList
@@ -33,14 +27,14 @@ export function WorkOrdersList({
         empty={orders.length === 0 ? "No hay órdenes que coincidan con los filtros." : null}
       >
         {orders.map((order) => (
-          <OrderRow key={order.id} order={order} technicians={technicians} />
+          <OrderRow key={order.id} order={order} />
         ))}
       </CompactList>
     </CalendarDialogProvider>
   );
 }
 
-function OrderRow({ order, technicians }: { order: WorkOrderRow; technicians: WorkOrderOption[] }) {
+function OrderRow({ order }: { order: WorkOrderRow }) {
   const { openOrder } = useCalendarDialog();
   const canAssign = order.status === "pending" || order.status === "assigned";
   const scheduled = formatDateTime(order.scheduled_start);
@@ -72,7 +66,7 @@ function OrderRow({ order, technicians }: { order: WorkOrderRow; technicians: Wo
         )}
       </span>
       <RowActions className="hidden md:col-start-5 md:row-start-1 md:flex">
-        {canAssign ? <WorkOrderAssignDialog order={order} technicians={technicians} /> : null}
+        {canAssign ? <WorkOrderAssignDialog order={order} /> : null}
       </RowActions>
     </CompactRow>
   );

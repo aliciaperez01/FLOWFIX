@@ -13,6 +13,8 @@ import {
   createInProgressOrder,
   isoAhead,
   SEED,
+  serviceClient,
+  shiftSlot,
   signIn,
 } from "./helpers";
 
@@ -55,6 +57,22 @@ const form = (fields: Record<string, string>) => {
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
 };
+/* RN-09 (#64): con técnico y sin franja indicada, una hora dentro del turno de mañana. */
+const slotFor = (extra: Record<string, string>) => {
+  if (!extra.technician_id || "scheduled_start" in extra) return {};
+  const s = shiftSlot();
+  return { scheduled_start: s.localStart, scheduled_end: s.localEnd };
+};
+/*
+ * Técnico dado de baja que conserva su semana tipo (lun–vie de mañana): así la franja cabe en su
+ * turno y lo que se comprueba es RN-01 (inactivo), no RN-09 (#64).
+ */
+async function inactiveTechnicianWithShifts(): Promise<string> {
+  const id = await createInactiveTechnician(admin);
+  const rows = [1, 2, 3, 4, 5].map((weekday) => ({ technician_id: id, weekday, shift: "morning" }));
+  await serviceClient().from("technician_shifts").insert(rows).throwOnError();
+  return id;
+}
 const createForm = (title: string, extra: Record<string, string> = {}) =>
   form({
     client_id: clientId,
@@ -65,6 +83,7 @@ const createForm = (title: string, extra: Record<string, string> = {}) =>
     scheduled_start: "",
     scheduled_end: "",
     technician_id: "",
+    ...slotFor(extra),
     ...extra,
   });
 
@@ -158,7 +177,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
     expect(await logs(s.id)).toEqual([{ action: "create", entity_type: "work_order", actor_id: SEED.adminProfile }]);
 
     const inactiveClient = await createClientRow(admin, false);
-    const inactiveTech = await createInactiveTechnician(admin);
+    const inactiveTech = await inactiveTechnicianWithShifts();
     as(admin);
     const badClient = await createWorkOrderAction(idleForm, createForm(`Alta X ${id}`, { client_id: inactiveClient }));
     expect(badClient).toMatchObject({ status: "error", message: WORK_ORDER_ERRORS.inactiveClient });
@@ -213,7 +232,8 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
   });
 
   it("F-OT-2 / §4 / RN-04: asignar, reasignar y desasignar dejan historial y log; transiciones inválidas y sin cambio se rechazan", async () => {
-    const o = await createViaAction(`Asigna ${uid()}`);
+    const slot = shiftSlot(); // RN-09 (#64): franja en turno para poder asignar
+    const o = await createViaAction(`Asigna ${uid()}`, { scheduled_start: slot.localStart, scheduled_end: slot.localEnd });
     as(admin);
     const assign = (technician_id: string, target = o.id) => assignWorkOrderAction(idle, form({ id: target, technician_id }));
 
@@ -232,7 +252,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
     expect((await logs(o.id)).map((l) => l.action)).toEqual(["create", "assign", "assign", "assign"]);
 
     // Sin cambio (ASSIGN_NOOP), técnico inactivo, orden en curso o final: error legible y nada escrito.
-    const inactiveTech = await createInactiveTechnician(admin);
+    const inactiveTech = await inactiveTechnicianWithShifts();
     const inProg = await createInProgressOrder(admin, tech);
     as(admin);
     const hBefore = (await history(o.id)).length;
@@ -311,7 +331,7 @@ describe("Issue #21 · órdenes de trabajo (admin)", () => {
 
   it("atomicidad: una RPC que falla no deja orden, historial ni log; una que funciona deja exactamente uno de cada", async () => {
     const id = uid();
-    const inactiveTech = await createInactiveTechnician(admin);
+    const inactiveTech = await inactiveTechnicianWithShifts();
     // create: falla en el trigger (RN-01) → ni orden ni log.
     const { error } = await admin.rpc("create_work_order", {
       p_client_id: clientId,

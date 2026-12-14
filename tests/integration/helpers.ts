@@ -67,6 +67,52 @@ export function isoAhead(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
+/*
+ * Franja de 1 h dentro del turno de mañana (07:00–15:00 Madrid, lunes a viernes) de los técnicos
+ * 1–6 del seed (RN-09, #64). Cada llamada da la siguiente hora libre (7 por día, 35 h por semana,
+ * por debajo del límite de 40 h) en una semana lejana elegida al azar por archivo, así los
+ * archivos que corren en paralelo no se pisan y la fecha no depende de la hora del día.
+ * `local` = hora de pared para los formularios (datetime-local); `start`/`end` = ISO UTC.
+ */
+const SLOT_BASE_MONDAY = Date.UTC(2040, 0, 2); // lunes
+const slotWeek = 1 + Math.floor(Math.random() * 3000);
+let slotIndex = 0;
+
+export type ShiftSlot = { start: string; end: string; localStart: string; localEnd: string };
+
+export function shiftSlot(): ShiftSlot {
+  const i = slotIndex++;
+  const dayInWeek = Math.floor(i / 7) % 5;
+  const week = slotWeek + Math.floor(i / 35);
+  const hour = 7 + (i % 7);
+  const day = new Date(SLOT_BASE_MONDAY + (week * 7 + dayInWeek) * 86_400_000).toISOString().slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const localStart = `${day}T${pad(hour)}:00`;
+  const localEnd = `${day}T${pad(hour + 1)}:00`;
+  return { start: madridToIso(localStart), end: madridToIso(localEnd), localStart, localEnd };
+}
+
+/** Hora de pared de Madrid (YYYY-MM-DDTHH:mm) → ISO UTC (con horario de verano). */
+export function madridToIso(local: string): string {
+  const wall = new Date(`${local}:00Z`).getTime();
+  const offset = (ms: number) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Madrid", hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    }).formatToParts(new Date(ms));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+    return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - ms;
+  };
+  const first = wall - offset(wall);
+  return new Date(wall - offset(first)).toISOString();
+}
+
+/** Campos de franja dentro de turno para `createOrder` cuando la orden lleva técnico. */
+export function inShift(): { scheduled_start: string; scheduled_end: string } {
+  const s = shiftSlot();
+  return { scheduled_start: s.start, scheduled_end: s.end };
+}
+
 export async function createClientRow(admin: SupabaseClient, isActive = true): Promise<string> {
   const { data, error } = await admin
     .from("clients")
@@ -82,9 +128,12 @@ export async function createOrder(
   fields: Record<string, unknown> = {},
 ): Promise<string> {
   const clientId = (fields.client_id as string | undefined) ?? (await createClientRow(admin));
+  // RN-09 (#64): una orden con técnico necesita franja dentro de su turno; si el test no la fija,
+  // se le da una hora libre del turno de mañana (técnicos 1–6 del seed).
+  const slot = fields.technician_id && !("scheduled_start" in fields) ? inShift() : {};
   const { data, error } = await admin
     .from("work_orders")
-    .insert({ title: "Orden test", type: "other", created_by: SEED.adminProfile, ...fields, client_id: clientId })
+    .insert({ title: "Orden test", type: "other", created_by: SEED.adminProfile, ...slot, ...fields, client_id: clientId })
     .select("id")
     .single();
   if (error) throw new Error(`crear orden: ${error.message}`);

@@ -322,6 +322,14 @@ isOneToOne: false
 "assign_work_order":
 { Args: { "p_id": string,"p_technician_id": string }; Returns: string
                            },
+"assignable_technicians":
+{ Args: { "p_end": string,"p_exclude_order"?: string,"p_start": string }; Returns: {
+              "full_name": string,"id": string,"week_hours": number
+            }[]
+                           },
+"assignment_problem":
+{ Args: { "p_end": string,"p_exclude_order"?: string,"p_start": string,"p_technician_id": string }; Returns: string
+                           },
 "billing_lines_from_json":
 { Args: { "p_lines": Json }; Returns: {
               "description": string,"position": number,"quantity": number,"service_id": string,"unit_price_cents": number,"vat_rate": number
@@ -329,6 +337,9 @@ isOneToOne: false
                            },
 "cancel_work_order":
 { Args: { "p_id": string }; Returns: string
+                           },
+"check_assignment":
+{ Args: { "p_end": string,"p_exclude_order": string,"p_start": string,"p_technician_id": string }; Returns: undefined
                            },
 "create_client":
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: {
@@ -413,8 +424,16 @@ isOneToOne: false
               "end_time": string,"start_time": string
             }[]
                            },
+"technician_shift_intervals":
+{ Args: { "p_from": string,"p_technician_id": string,"p_to": string }; Returns: {
+              "day": string,"ends_at": string,"starts_at": string
+            }[]
+                           },
 "technician_shift_on":
 { Args: { "p_date": string,"p_technician_id": string }; Returns: Database["public"]['Enums']["shift_kind"]
+                           },
+"technician_week_hours":
+{ Args: { "p_end"?: string,"p_exclude_order"?: string,"p_monday": string,"p_start"?: string,"p_technician_id": string }; Returns: number
                            },
 "update_client":
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_id": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: string

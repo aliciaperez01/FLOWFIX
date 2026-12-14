@@ -1,5 +1,6 @@
 import { BentoCard } from "@/components/flow/bento";
 import { STATUS_LABEL } from "@/components/flow/status-badge";
+import { EXTRA_ROW_CLASS } from "@/components/planning/technician-card";
 import { WORKLOAD_STATUSES, type WorkloadChart, type WorkloadStatus } from "@/lib/planning/charts";
 import { formatDayLong, formatDayShort } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,9 @@ const STATUS_FILL: Record<WorkloadStatus, string> = {
 
 /* Apilado de abajo arriba: completadas, en curso, asignadas. */
 const STACK: readonly WorkloadStatus[] = ["completed", "in_progress", "assigned"];
+
+/* Columnas de la vista Día: las pliega el mismo «Ver todos» que las filas (aria-controls, #64). */
+export const WORKLOAD_LIST_ID = "planning-workload-list";
 
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 
@@ -34,8 +38,20 @@ function summaryOf(chart: WorkloadChart, rangeLabel: string) {
  * (asignada / en curso / completada). Día: una por técnico; Semana y Técnico:
  * una por día (lun–dom, #65). Las pendientes no tienen técnico y se citan en el
  * resumen. Columnas decorativas (aria-hidden); tabla para lectores de pantalla.
+ * Vista Día (#64): sigue el filtro `?status=`, el orden de las filas y su
+ * plegado a 6 (las columnas `collapsed` se ocultan con la lista plegada); la
+ * rejilla crece por columnas visibles, así no quedan huecos al plegar.
  */
-export function WorkloadChartCard({ chart, rangeLabel }: { chart: WorkloadChart; rangeLabel: string }) {
+export function WorkloadChartCard({
+  chart,
+  rangeLabel,
+  filtered = false,
+}: {
+  chart: WorkloadChart;
+  rangeLabel: string;
+  /* Hay un filtro de estado activo (solo cambia el texto de la lista vacía). */
+  filtered?: boolean;
+}) {
   const titleId = "planning-workload-title";
   const max = Math.max(1, ...chart.bars.map((bar) => bar.total));
   const summary = summaryOf(chart, rangeLabel);
@@ -51,10 +67,10 @@ export function WorkloadChartCard({ chart, rangeLabel }: { chart: WorkloadChart;
 
       {chart.bars.length === 0 ? (
         <p className="rounded-sm px-3 py-4 text-center text-xs text-muted-foreground neo-inset">
-          No hay técnicos activos.
+          {filtered ? "Ningún técnico con este estado." : "No hay técnicos activos."}
         </p>
       ) : (
-        <figure className="flex flex-col gap-2">
+        <figure id={chart.by === "technician" ? WORKLOAD_LIST_ID : undefined} className="flex flex-col gap-2">
           <ul aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem] text-muted-foreground">
             {WORKLOAD_STATUSES.map((status) => (
               <li key={status} className="inline-flex items-center gap-1">
@@ -66,14 +82,13 @@ export function WorkloadChartCard({ chart, rangeLabel }: { chart: WorkloadChart;
 
           <div
             aria-hidden="true"
-            className="grid items-end gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${chart.bars.length}, minmax(0, 1fr))` }}
+            className="grid auto-cols-[minmax(0,1fr)] grid-flow-col items-end gap-1.5"
           >
             {chart.bars.map((bar) => (
               <div
                 key={bar.key}
                 title={`${barName(chart, bar.label)}: ${countLabel(bar.total)}`}
-                className="flex min-w-0 flex-col items-center gap-0.5"
+                className={cn("flex min-w-0 flex-col items-center gap-0.5", bar.collapsed && EXTRA_ROW_CLASS)}
               >
                 <span className="text-[0.625rem] leading-3 text-text-strong tabular-nums">{bar.total}</span>
                 <span className="flex h-16 w-full max-w-7 flex-col justify-end overflow-hidden rounded-xs bg-line/50">
@@ -116,7 +131,7 @@ export function WorkloadChartCard({ chart, rangeLabel }: { chart: WorkloadChart;
               </thead>
               <tbody>
                 {chart.bars.map((bar) => (
-                  <tr key={bar.key}>
+                  <tr key={bar.key} className={bar.collapsed ? EXTRA_ROW_CLASS : undefined}>
                     <th scope="row">
                       {barName(chart, bar.label)}
                       {bar.inactive ? " (inactivo)" : ""}

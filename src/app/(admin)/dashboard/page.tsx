@@ -80,7 +80,7 @@ export default async function DashboardPage({
           {/* La última tarjeta de cada columna crece hasta igualar la otra: sin huecos. */}
           <div className="grid gap-5 @min-[54rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="flex min-w-0 flex-col gap-5 @min-[54rem]:[&>*:last-child]:flex-1">
-              <PendingQueueCard pending={summary.pending} technicians={summary.technicians} />
+              <PendingQueueCard pending={summary.pending} />
               <InProgressCard inProgress={summary.inProgress} />
             </div>
             <div className="flex min-w-0 flex-col gap-5 @min-[54rem]:[&>*:last-child]:flex-1">

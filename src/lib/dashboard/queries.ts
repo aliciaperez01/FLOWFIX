@@ -43,7 +43,7 @@ export type WeekBoardData = {
 
 export type PendingQueue = {
   total: number;
-  /* Las 5 siguientes: urgentes primero, luego por fecha (sin fecha al final). */
+  /* Las siguientes (hasta PENDING_LIMIT): urgentes primero, luego por fecha (sin fecha al final). */
   next: (DashboardOrder & { description: string | null })[];
 };
 
@@ -70,7 +70,8 @@ export type DashboardData = {
   technicians: WorkOrderOption[];
 };
 
-const PENDING_LIMIT = 5;
+/* El panel muestra 6 y despliega el resto (§6.4, #64). */
+const PENDING_LIMIT = 100;
 const ORDER_COLUMNS =
   "id, code, title, priority, status, scheduled_start, scheduled_end, client:clients!inner(name), technician:technicians(profile:profiles!inner(full_name))";
 

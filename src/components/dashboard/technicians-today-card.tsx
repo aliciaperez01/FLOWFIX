@@ -1,9 +1,11 @@
 "use client";
 
+import { useId, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, Clock, Coffee, type LucideIcon } from "lucide-react";
 
 import { BentoCard, BentoStat } from "@/components/flow/bento";
+import { CollapseToggle } from "@/components/flow/collapse-toggle";
 import {
   CompactList,
   CompactRow,
@@ -16,6 +18,7 @@ import { StatusBadge } from "@/components/flow/status-badge";
 import { TruncatedText } from "@/components/flow/truncated-text";
 import { entryTime, InProcessTag, orderDescription } from "@/components/planning/plan-items";
 import type { TechnicianDay, TechnicianDayState } from "@/lib/dashboard/queries";
+import { COLLAPSED_ROWS } from "@/lib/planning/board";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 
@@ -48,13 +51,17 @@ const ordersLabel = (count: number) => (count === 1 ? "1 orden" : `${count} órd
  * Técnicos en jornada hoy (§6.4, #51): una fila por técnico activo con turno hoy (#65; patrón
  * `compact-list`, #48) con nombre, estado y n.º de órdenes de hoy. La fila
  * abre un modal con sus órdenes del día; cada una enlaza con su detalle
- * (`/work-orders/[id]`).
+ * (`/work-orders/[id]`). Con más de 6, plegada a 6 con «Ver todos (n)» (§6.4, #64).
  */
 export function TechniciansTodayCard({ technicians, today }: { technicians: TechnicianDay[]; today: string }) {
   const labelId = "technicians-today-label";
   const dialog = useRowDialog(technicians);
   const selected = dialog.selected;
   const working = technicians.filter((technician) => technician.state !== "free").length;
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const collapsible = technicians.length > COLLAPSED_ROWS;
+  const visible = expanded || !collapsible ? technicians : technicians.slice(0, COLLAPSED_ROWS);
 
   return (
     <BentoCard aria-labelledby={labelId}>
@@ -68,8 +75,12 @@ export function TechniciansTodayCard({ technicians, today }: { technicians: Tech
           </>
         }
       />
-      <CompactList label="Técnicos activos hoy" empty={technicians.length === 0 ? "Ningún técnico tiene turno hoy." : null}>
-        {technicians.map((technician) => (
+      <CompactList
+        id={listId}
+        label="Técnicos activos hoy"
+        empty={technicians.length === 0 ? "Ningún técnico tiene turno hoy." : null}
+      >
+        {visible.map((technician) => (
           <CompactRow
             key={technician.id}
             data-technician-id={technician.id}
@@ -88,6 +99,14 @@ export function TechniciansTodayCard({ technicians, today }: { technicians: Tech
           </CompactRow>
         ))}
       </CompactList>
+      {collapsible ? (
+        <CollapseToggle
+          expanded={expanded}
+          total={technicians.length}
+          controls={listId}
+          onToggle={() => setExpanded((open) => !open)}
+        />
+      ) : null}
 
       <RowDialog
         open={selected !== null}

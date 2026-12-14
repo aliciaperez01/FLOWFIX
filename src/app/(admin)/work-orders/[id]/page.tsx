@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/flow/status-badge";
 import { WorkOrderActions, WorkOrderDetailSections } from "@/components/work-orders/work-order-detail";
 import { requireRole } from "@/lib/auth/session";
 import { getWorkOrderBilling, listServices } from "@/lib/billing/queries";
-import { getWorkOrder, listWorkOrderHistory, listWorkOrderOptions } from "@/lib/work-orders/queries";
+import { getWorkOrder, listWorkOrderHistory } from "@/lib/work-orders/queries";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -35,9 +35,8 @@ export default async function WorkOrderDetailPage({ params }: Props) {
   await requireRole("admin");
   const order = await getWorkOrder((await params).id);
   if (!order) notFound();
-  const [history, options, billing, services] = await Promise.all([
+  const [history, billing, services] = await Promise.all([
     listWorkOrderHistory(order.id),
-    listWorkOrderOptions(),
     getWorkOrderBilling(order.id),
     listServices("all"),
   ]);
@@ -62,7 +61,7 @@ export default async function WorkOrderDetailPage({ params }: Props) {
       </header>
 
       <ActionAnnouncer>
-        <WorkOrderActions order={order} technicians={options.technicians} />
+        <WorkOrderActions order={order} />
         <WorkOrderDetailSections
           order={order}
           history={history}

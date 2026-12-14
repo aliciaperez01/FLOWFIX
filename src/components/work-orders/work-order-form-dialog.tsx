@@ -26,7 +26,9 @@ import { isoToZonedLocalInput } from "@/lib/work-orders/dates";
 import type { WorkOrderOption, WorkOrderRow } from "@/lib/work-orders/queries";
 import type { WorkOrderField } from "@/lib/validation/work-orders";
 import { WORK_ORDER_PRIORITIES, WORK_ORDER_TYPES, WORK_ORDER_TYPE_LABEL } from "@/types/work-order";
+import { AssignableHint, technicianOptionLabel, UnavailableWarning } from "./assignable-notice";
 import { SELECT_CLASS, TEXTAREA_CLASS } from "./field-styles";
+import { useAssignableTechnicians } from "./use-assignable-technicians";
 
 const initialState: WorkOrderFormState = { status: "idle", message: null, fieldErrors: {}, values: {} };
 
@@ -38,6 +40,9 @@ type Props =
  * Alta y edición de orden (F-OT-1) en un diálogo. En la edición no se cambia
  * cliente, estado ni técnico (eso va en «Asignar»). La validación real es la de
  * la Server Action (zod) y la BD; `required` solo ayuda en el navegador.
+ * RN-09 (#64): en el alta, el selector de técnico solo ofrece los asignables en
+ * la franja elegida (sin inicio, ninguno); en la edición de una orden con
+ * técnico, si la franja nueva no le cabe, se avisa del motivo antes de guardar.
  */
 export function WorkOrderFormDialog(props: Props) {
   const [open, setOpen] = useState(false);
@@ -137,8 +142,40 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
   };
 
   const activeClients = clients?.filter((client) => client.is_active) ?? [];
-  const activeTechnicians = technicians?.filter((technician) => technician.is_active) ?? [];
   const errors = state.fieldErrors;
+
+  /* Franja y técnico que se están eligiendo: de ellos depende la lista de asignables (RN-09). */
+  const [start, setStart] = useState(() => value("scheduled_start"));
+  const [end, setEnd] = useState(() => value("scheduled_end"));
+  const [technicianId, setTechnicianId] = useState(() => value("technician_id"));
+  const keepsTechnician =
+    order !== undefined &&
+    order.technician_id !== null &&
+    (order.status === "assigned" || order.status === "in_progress") &&
+    (start !== isoToZonedLocalInput(order.scheduled_start) || end !== isoToZonedLocalInput(order.scheduled_end));
+  const assignable = useAssignableTechnicians(
+    order
+      ? keepsTechnician
+        ? { scheduled_start: start, scheduled_end: end, exclude_order_id: order.id, technician_id: order.technician_id ?? "" }
+        : null
+      : { scheduled_start: start, scheduled_end: end, exclude_order_id: "", technician_id: technicianId },
+  );
+  const options = assignable.data?.status === "ok" ? assignable.data.technicians : [];
+  const selectedTechnician = options.some((technician) => technician.id === technicianId) ? technicianId : "";
+  const unavailable = assignable.data?.status === "ok" ? assignable.data.unavailable : null;
+  const unavailableName = order
+    ? order.technician_name
+    : technicians?.find((technician) => technician.id === technicianId)?.name;
+  const technicianHintId = `${idOf("technician_id")}-hint`;
+  const warningId = `${idPrefix}-shift-warning`;
+  const warning =
+    order && keepsTechnician && assignable.data?.status === "no-date"
+      ? "La orden tiene técnico: indica el inicio planificado o no se podrá guardar."
+      : unavailable
+        ? `${unavailableName ? `«${unavailableName}» no está disponible: ` : ""}${unavailable}`
+        : null;
+  /* Con técnico (elegido o asignado) se espera a la comprobación antes de guardar. */
+  const waiting = assignable.loading && (order ? keepsTechnician : technicianId !== "");
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -237,18 +274,29 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
         {order ? null : (
           <FormField id={idOf("technician_id")} label="Técnico" wide error={errors.technician_id}>
             <select
-              key={`technician-${value("technician_id")}`}
               {...a11y("technician_id")}
-              defaultValue={value("technician_id")}
+              aria-describedby={
+                [errors.technician_id ? `${idOf("technician_id")}-error` : null, technicianHintId, warning ? warningId : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              value={selectedTechnician}
+              onChange={(event) => setTechnicianId(event.target.value)}
               className={SELECT_CLASS}
             >
               <option value="">Sin técnico (pendiente)</option>
-              {activeTechnicians.map((technician) => (
+              {options.map((technician) => (
                 <option key={technician.id} value={technician.id}>
-                  {technician.name}
+                  {technicianOptionLabel(technician)}
                 </option>
               ))}
             </select>
+            <AssignableHint
+              id={technicianHintId}
+              loading={assignable.loading}
+              data={assignable.data}
+              noDate="Indica el inicio planificado para ver los técnicos con turno en esa franja."
+            />
           </FormField>
         )}
 
@@ -258,6 +306,7 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
             {...a11y("scheduled_start")}
             type="datetime-local"
             defaultValue={value("scheduled_start")}
+            onChange={(event) => setStart(event.target.value)}
           />
         </FormField>
 
@@ -267,14 +316,16 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
             {...a11y("scheduled_end")}
             type="datetime-local"
             defaultValue={value("scheduled_end")}
+            onChange={(event) => setEnd(event.target.value)}
           />
         </FormField>
       </div>
 
       <p className="text-xs text-muted-foreground">Las fechas se indican en hora peninsular española (Madrid).</p>
+      {warning ? <UnavailableWarning id={warningId}>{warning}</UnavailableWarning> : null}
 
       <DialogFooter>
-        <Button type="submit" disabled={pending} aria-disabled={pending || undefined}>
+        <Button type="submit" disabled={pending || waiting} aria-disabled={pending || waiting || undefined}>
           {pending ? "Guardando…" : order ? "Guardar cambios" : "Crear orden"}
         </Button>
       </DialogFooter>

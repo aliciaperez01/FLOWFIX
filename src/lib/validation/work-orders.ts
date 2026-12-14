@@ -103,6 +103,22 @@ export const workOrderAssignSchema = z.object({
   technician_id: optionalId,
 });
 
+/*
+ * Consulta de técnicos asignables (F-OT-2, RN-09, #64): franja del formulario
+ * (hora de pared de Madrid o ISO; vacío → null), orden que se edita o reasigna
+ * (no cuenta dos veces) y técnico elegido (para explicar por qué no es asignable).
+ */
+export const assignableQuerySchema = z
+  .object({
+    scheduled_start: optionalDateTime,
+    scheduled_end: optionalDateTime,
+    exclude_order_id: optionalId,
+    technician_id: optionalId,
+  })
+  .refine(scheduleIsCoherent, { message: SCHEDULE_ERROR, path: ["scheduled_end"] });
+
+export type AssignableQuery = z.input<typeof assignableQuerySchema>;
+
 /* ------------------------------------------------------------------ */
 /* Filtros de la lista (F-OT-3): ?q=&status=&priority=&technician=&client=&from=&to= */
 /* ------------------------------------------------------------------ */

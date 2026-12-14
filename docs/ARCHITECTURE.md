@@ -201,6 +201,8 @@ Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
 
 ### 6.4 Patrones de interfaz
 
+- **Plegado a 6 (regla general, decisión de Alicia 14-dic, #64):** todo bloque de la página con **más de 6 elementos** (filas, tarjetas, columnas de un gráfico por técnico) se muestra plegado a 6 con un botón real «Ver todos (n)» / «Ver menos» (`aria-expanded`, `aria-controls`), misma constante `COLLAPSED_ROWS` y mismo patrón que Planificación. Aplica a: filas y Disponibilidad de Planificación, En curso ahora, Técnicos en jornada hoy, Pendientes de asignar y **Carga de trabajo** (vista Día, sigue además el filtro `?status=` y el orden de las filas). **Excepción:** las listas paginadas (órdenes, clientes, técnicos, actividad, servicios, presupuestos) siguen con 10 por página. «Inactivo» solo con el filtro «Todos».
+
 - **Navegación lateral** (`--nav-bg`): icono + texto por sección (Órdenes, Planificación, Clientes, Técnicos, Actividad). Botón para **plegarla en un carril de iconos** (224px ↔ 68px); plegada, cada icono muestra su nombre como etiqueta accesible y `title`. En pantallas ≤ 760px empieza plegada. Sección activa: fondo blanco al 8 % en tema claro (contraste ≈ 4.9:1) y al 14 % en oscuro (≈ 9.3:1), filete izquierdo lavanda y texto al 100 % (el resto al 82 %).
 - **Interruptor de tema**: botón píldora neo hundida con sol y luna y un mando neo que se desliza. `aria-pressed` = modo oscuro. Por defecto sigue `prefers-color-scheme`; la elección se guarda por usuario en el navegador.
 - **Panel de administración en bento** (neomorfismo), cada tarjeta con estructura propia:

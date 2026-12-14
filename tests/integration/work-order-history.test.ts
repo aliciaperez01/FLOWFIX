@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { anonClient, createClientRow, SEED, signIn } from "./helpers";
+import { anonClient, createClientRow, SEED, shiftSlot, signIn } from "./helpers";
 
 const session: { client?: SupabaseClient } = {};
 
@@ -49,11 +49,13 @@ const form = (fields: Record<string, string>) => {
 };
 
 async function create(technician_id = "") {
+  // RN-09 (#64): franja dentro del turno de mañana para poder asignar (técnicos 1 y 2 del seed).
+  const slot = shiftSlot();
   const title = `Historial ${randomUUID()}`;
   as(admin);
   const res = await actions.createWorkOrderAction(
     idleForm,
-    form({ client_id: clientId, title, description: "", priority: "medium", type: "other", scheduled_start: "", scheduled_end: "", technician_id }),
+    form({ client_id: clientId, title, description: "", priority: "medium", type: "other", scheduled_start: slot.localStart, scheduled_end: slot.localEnd, technician_id }),
   );
   expect(res.status, res.message ?? "").toBe("success");
   const { data } = await admin.from("work_orders").select("id").eq("title", title).single();

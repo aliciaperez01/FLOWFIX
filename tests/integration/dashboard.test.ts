@@ -3,11 +3,12 @@
 // `getDashboardData` sobre Supabase local; solo se sustituyen las piezas de Next.
 // Este archivo corre solo, después del resto (vitest.config.ts, groupOrder), porque
 // compara recuentos globales; aun así usa datos propios (semana lejana, técnico propio).
+import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { anonClient, createClientRow, createOrder, SEED, serviceClient, signIn } from "./helpers";
+import { anonClient, createClientRow, createOrder, madridToIso, SEED, serviceClient, shiftSlot, signIn } from "./helpers";
 
 const session: { client?: SupabaseClient } = {};
 
@@ -51,6 +52,26 @@ async function createTechnician(name: string): Promise<{ id: string; client: Sup
   const t = await admin.from("technicians").insert({ profile_id: user.user.id }).select("id").single();
   if (t.error) throw new Error(t.error.message);
   return { id: t.data.id, client: await signIn(email, password) };
+}
+
+/* Semana tipo del técnico: turno de mañana (07:00–15:00) los días ISO indicados (RN-09, #64). */
+async function setMornings(id: string, weekdays: number[]) {
+  const days = [...new Set(weekdays)].map((weekday) => ({ weekday, shift: "morning" }));
+  const { error } = await admin.rpc("set_technician_week", { p_technician_id: id, p_days: days });
+  if (error) throw new Error(`semana: ${error.message}`);
+}
+const isoWeekday = (day: string) => ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+
+/*
+ * Mueve la franja de una orden ya creada sin pasar por los triggers (session_replication_role =
+ * replica): simula un dato anterior a RN-09 que la consulta debe seguir tratando bien (p. ej.
+ * una orden que termina justo a las 00:00, imposible de asignar hoy dentro de un turno).
+ */
+function forceSchedule(id: string, start: string, end: string) {
+  const container = execSync('docker ps --filter "name=supabase_db_" --format "{{.Names}}"', { encoding: "utf8" })
+    .trim().split(/\r?\n/)[0];
+  const sql = `begin; set local session_replication_role = replica; update public.work_orders set scheduled_start = '${start}', scheduled_end = '${end}' where id = '${id}'; commit;`;
+  execSync(`docker exec ${container} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "${sql}"`, { stdio: "ignore" });
 }
 
 const cancel = async (id: string) => {
@@ -107,13 +128,14 @@ describe("Issue #31 · getDashboardData", () => {
     expect(after.week.days[5].items.map((o) => o.id)).not.toContain(ids.sat);
   });
 
-  it("Pendientes: total = pendientes reales, 5 siguientes con urgentes primero y por fecha (sin fecha al final)", async () => {
+  it("Pendientes: total = pendientes reales, siguientes (hasta 100; la tarjeta pliega a 6, #64) con urgentes primero y por fecha (sin fecha al final)", async () => {
     // Fechas muy antiguas para que las propias encabecen la cola.
     const urgentLate = await order({ priority: "urgent", scheduled_start: "2000-01-03T10:00:00Z" });
     const urgentEarly = await order({ priority: "urgent", scheduled_start: "2000-01-02T10:00:00Z" });
     const lowEarly = await order({ priority: "low", scheduled_start: "2000-01-01T10:00:00Z" });
     // Una asignada no cuenta como pendiente.
-    await order({ priority: "urgent", scheduled_start: "2000-01-01T09:00:00Z", status: "assigned", technician_id: SEED.tech1 });
+    // (RN-09, #64: con franja dentro de turno, la que da createOrder.)
+    await order({ priority: "urgent", status: "assigned", technician_id: SEED.tech1 });
     // Se cancelan al final para no encabezar la cola en la siguiente ejecución sin db reset.
     onTestFinished(async () => {
       for (const id of [urgentLate, urgentEarly, lowEarly]) await cancel(id);
@@ -133,7 +155,8 @@ describe("Issue #31 · getDashboardData", () => {
     expect(data.pending.total).toBe(before);
 
     const next = data.pending.next;
-    expect(next).toHaveLength(5);
+    // #64 (ARCHITECTURE §6.4): llegan todas hasta 100 y la tarjeta las pliega a 6 (se comprueba en E2E).
+    expect(next).toHaveLength(Math.min(before ?? 0, 100));
     // Las urgentes ordenadas por fecha van primero; antes que cualquier no urgente.
     const ids = next.map((o) => o.id);
     expect(ids.indexOf(urgentEarly)).toBeLessThan(ids.indexOf(urgentLate));
@@ -146,24 +169,26 @@ describe("Issue #31 · getDashboardData", () => {
     const urgents = next.filter((o) => o.priority === "urgent").map(keyOf);
     expect(urgents).toEqual([...urgents].sort());
     // lowEarly solo entra si hay hueco tras las urgentes.
-    if (next.filter((o) => o.priority === "urgent").length < 5) expect(ids).toContain(lowEarly);
+    if (next.filter((o) => o.priority === "urgent").length < next.length) expect(ids).toContain(lowEarly);
   });
 
   it("En curso hoy: completadas/total por técnico activo; un técnico desactivado desaparece", async () => {
     const name = `Zz Dash ${randomUUID().slice(0, 6)}`;
     const tech = await createTechnician(name);
     const today = zonedTodayKey();
-    const startOfToday = zonedMidnightToIso(today);
-    // Instantes de hoy en Madrid y no futuros: entre la medianoche y ahora.
-    const nowMs = Date.now();
-    const todayAt = (frac: number) =>
-      new Date(Date.parse(startOfToday) + (nowMs - Date.parse(startOfToday)) * frac).toISOString();
-    await order({ status: "assigned", technician_id: tech.id, scheduled_start: todayAt(0.5) });
-    await order({ status: "assigned", technician_id: tech.id, scheduled_start: todayAt(0.6) });
-    await complete(tech.client, await order({ status: "assigned", technician_id: tech.id, scheduled_start: todayAt(0.2) }));
-    await cancel(await order({ status: "assigned", technician_id: tech.id, scheduled_start: todayAt(0.7) }));
+    const tomorrow = addDaysToKey(today, 1);
+    // RN-09 (#64): turno de mañana hoy y mañana; franjas de 1 h dentro del turno (no dependen de la hora actual).
+    await setMornings(tech.id, [isoWeekday(today), isoWeekday(tomorrow)]);
+    const at = (day: string, hour: number) => ({
+      scheduled_start: madridToIso(`${day}T${String(hour).padStart(2, "0")}:00`),
+      scheduled_end: madridToIso(`${day}T${String(hour + 1).padStart(2, "0")}:00`),
+    });
+    await order({ status: "assigned", technician_id: tech.id, ...at(today, 9) });
+    await order({ status: "assigned", technician_id: tech.id, ...at(today, 10) });
+    await complete(tech.client, await order({ status: "assigned", technician_id: tech.id, ...at(today, 8) }));
+    await cancel(await order({ status: "assigned", technician_id: tech.id, ...at(today, 11) }));
     // Mañana no cuenta.
-    await order({ status: "assigned", technician_id: tech.id, scheduled_start: zonedMidnightToIso(today, 1) });
+    await order({ status: "assigned", technician_id: tech.id, ...at(tomorrow, 7) });
 
     const data = await getDashboardData(startOfWeekKey(today), today);
     expect(data.today.find((l) => l.id === tech.id)).toEqual({ id: tech.id, name, completed: 1, total: 3 });
@@ -217,9 +242,11 @@ describe("Issue #31 · getDashboardData", () => {
 
   it("En curso ahora (#41): total real de órdenes en curso, todas (la tarjeta muestra 6 y despliega el resto, F1) con técnico y cliente", async () => {
     const tech = await createTechnician(`Zz Curso ${randomUUID().slice(0, 6)}`);
+    await setMornings(tech.id, [1, 2, 3, 4, 5]); // RN-09 (#64)
     const mine: string[] = [];
     for (let i = 0; i < 7; i++) {
-      const id = await order({ status: "assigned", technician_id: tech.id, scheduled_start: `2094-01-0${1 + i}T09:00:00Z` });
+      const slot = shiftSlot();
+      const id = await order({ status: "assigned", technician_id: tech.id, scheduled_start: slot.start, scheduled_end: slot.end });
       const { error } = await tech.client.from("work_orders").update({ status: "in_progress" }).eq("id", id);
       if (error) throw new Error(error.message);
       mine.push(id);
@@ -384,8 +411,10 @@ describe("Issue #31 · getDashboardData", () => {
     const isoDay = ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
     const fiveDays = [0, 1, 2, 3, 4].map((n) => ({ weekday: ((isoDay - 1 + n) % 7) + 1, shift: "morning" }));
     const restDays = fiveDays.map((x) => ({ ...x, weekday: (x.weekday % 7) + 1 })).filter((x) => x.weekday !== isoDay);
+    // B y D tienen órdenes que empiezan ayer: su semana empieza ayer (RN-09, #64; cada día que abarca, con turno).
+    const fromYesterday = [-1, 0, 1, 2, 3].map((n) => ({ weekday: ((isoDay - 1 + n + 7) % 7) + 1, shift: "morning" }));
     const e = await createTechnician(`Dash E ${tag}`);
-    for (const [tech, week] of [[a, fiveDays], [b, fiveDays], [c, fiveDays], [d, fiveDays], [e, restDays]] as const) {
+    for (const [tech, week] of [[a, fiveDays], [b, fromYesterday], [c, fiveDays], [d, fromYesterday], [e, restDays]] as const) {
       const w = await admin.rpc("set_technician_week", { p_technician_id: tech.id, p_days: week });
       if (w.error) throw new Error(`semana: ${w.error.message}`);
     }
@@ -394,18 +423,20 @@ describe("Issue #31 · getDashboardData", () => {
     const aNext = await order({ status: "assigned", technician_id: a.id, scheduled_start: at(12), scheduled_end: at(13) });
     const r = await a.client.from("work_orders").update({ status: "in_progress" }).eq("id", aRun);
     if (r.error) throw new Error(r.error.message);
-    // D: una de varios días (ayer → mañana) ya iniciada que abarca hoy → «En curso».
-    const dSpan = await order({ status: "assigned", technician_id: d.id, scheduled_start: at(-16), scheduled_end: at(40) });
+    // D: una de varios días (ayer 08:00 → mañana 14:00, dentro de turno) ya iniciada que abarca hoy → «En curso».
+    const dSpan = await order({ status: "assigned", technician_id: d.id, scheduled_start: at(-16), scheduled_end: at(38) });
     const rd = await d.client.from("work_orders").update({ status: "in_progress" }).eq("id", dSpan);
     if (rd.error) throw new Error(rd.error.message);
     // B: una que viene de ayer y acaba hoy (solape), sin iniciar → «Asignada»; fuera: termina justo a las 00:00, cancelada, mañana.
     const bSpan = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(-14), scheduled_end: at(10) });
-    const bEdge = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(-3), scheduled_end: at(0) });
+    // bEdge: ayer 21:00 → hoy 00:00 no cabe en ningún turno; se crea en turno y se mueve como dato previo a RN-09.
+    const bEdge = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(-14), scheduled_end: at(-13) });
+    forceSchedule(bEdge, at(-3), at(0));
     const bCancelled = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(11), scheduled_end: at(12) });
     await cancel(bCancelled);
-    const bTomorrow = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(24), scheduled_end: at(25) });
+    const bTomorrow = await order({ status: "assigned", technician_id: b.id, scheduled_start: at(32), scheduled_end: at(33) }); // mañana 08:00
     // C: solo una de otro día → «Libre».
-    await order({ status: "assigned", technician_id: c.id, scheduled_start: at(48), scheduled_end: at(49) });
+    await order({ status: "assigned", technician_id: c.id, scheduled_start: at(57), scheduled_end: at(58) }); // pasado mañana 09:00
 
     const rows = await getTechniciansToday(day);
     const row = (id: string) => rows.find((t) => t.id === id)!;

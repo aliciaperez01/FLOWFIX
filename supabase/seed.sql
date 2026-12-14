@@ -208,6 +208,60 @@ begin
 end;
 $$;
 
+-- Primer día de un bloque de 1 + span días laborables seguidos dentro de una misma semana
+-- (lunes a viernes), a partir de wd(n): si el bloque cruzaría el fin de semana, se adelanta
+-- dentro de esa semana. Así las órdenes de varios días caen todas en días con turno (RN-09, #64).
+create function pg_temp.wd_block(n int, span int) returns date
+language sql
+as $$
+  select d - greatest(extract(isodow from d)::int + span - 5, 0)
+  from (select pg_temp.wd(n) as d) x
+$$;
+
+-- Inicio de una orden en curso «hace rel horas», ajustado al turno de mañana (07:00–15:00) del
+-- día laborable de hoy (wd(0)) para que quepa con su duración aunque el seed se cargue de
+-- noche o en fin de semana (RN-09, #64).
+create function pg_temp.in_shift_ago(rel numeric, dur numeric) returns timestamptz
+language sql
+as $$
+  select least(
+    greatest(date_trunc('minute', now()) - rel * interval '1 hour',
+             (pg_temp.wd(0) + time '07:00') at time zone 'Europe/Madrid'),
+    (pg_temp.wd(0) + time '15:00') at time zone 'Europe/Madrid' - dur * interval '1 hour')
+$$;
+
+-- Día de la orden 4 (completada por la técnica 2, turno de mañana lunes–viernes): el día
+-- laborable más reciente de la semana en curso (lunes–domingo, Europe/Madrid) cuya franja
+-- 09:00–12:00 ya terminó. Si no hay ninguno (lunes antes de las 12:00), el propio lunes: se
+-- completa antes de lo previsto (pg_temp.done_started), así el gráfico «Ganancias vs
+-- completadas» tiene al menos una completada en la semana a cualquier hora (#64).
+create function pg_temp.done_day() returns date
+language plpgsql
+as $$
+declare
+  today date := (now() at time zone 'Europe/Madrid')::date;
+  mon date := today - (extract(isodow from today)::int - 1);
+  d date := today;
+begin
+  while d >= mon loop
+    if extract(isodow from d) <= 5 and (d + time '12:00') at time zone 'Europe/Madrid' <= now() then
+      return d;
+    end if;
+    d := d - 1;
+  end loop;
+  return mon;
+end;
+$$;
+
+-- Inicio real de la orden 4: 5 min tras lo previsto, nunca futuro ni anterior al lunes.
+create function pg_temp.done_started(p_start timestamptz) returns timestamptz
+language sql
+as $$
+  select least(p_start + interval '5 minutes',
+               greatest(now() - interval '20 minutes',
+                        date_trunc('week', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'))
+$$;
+
 -- Plan de órdenes 6–60. off = día laborable relativo (null = sin fecha); rel = horas antes de
 -- now() para las que están en curso hoy; span = días laborables extra (órdenes de varios días).
 -- tech = n.º de técnico (b000-…), null = sin asignar. status = estado final.
@@ -238,7 +292,7 @@ insert into seed_orders values
   (22, 22, 3, 'Sifón de fregadero industrial', null, 'low', 'completed', -1, '13:00', 1, 0, null, 'Cambiado sifón.'),
   -- En curso
   (23, 25, 1, 'Climatizador de aulas no arranca', null, 'high', 'in_progress', null, null, 3, 0, 2, null),
-  (24, 18, 2, 'Cableado de nave de embotellado', 'Obra de varios días', 'medium', 'in_progress', -1, '08:00', 10, 2, null, null),
+  (24, 18, 2, 'Cableado de nave de embotellado', 'Obra de varios días', 'medium', 'in_progress', 0, '08:00', 10, 2, null, null),
   (25, 20, 6, 'Antena colectiva sin señal', null, 'medium', 'in_progress', null, null, 2, 0, 1, null),
   (26, 24, 5, 'Caldera industrial con presión baja', 'Producción parada', 'urgent', 'in_progress', null, null, 4, 0, 3, null),
   -- Asignadas (hoy, próximas y dos vencidas sin iniciar)
@@ -257,7 +311,7 @@ insert into seed_orders values
   (39,  4, 1, 'Extractores de garaje ruidosos', null, 'medium', 'assigned', 4, '09:00', 2, 0, null, null),
   (40, 12, 3, 'Fuga en vestuarios', null, 'high', 'assigned', 4, '12:00', 2, 0, null, null),
   (41, 16, 2, 'Revisión de instalación eléctrica (OCA)', null, 'medium', 'assigned', 5, '09:00', 4, 0, null, null),
-  (42,  5, 1, 'Renovación de climatización de biblioteca', 'Obra de varios días', 'medium', 'assigned', 6, '08:00', 10, 3, null, null),
+  (42,  5, 1, 'Renovación de climatización de biblioteca', 'Obra de varios días', 'medium', 'assigned', 6, '08:00', 10, 2, null, null),
   (43, 14, 4, 'Mantenimiento de ascensor de carga', null, 'low', 'assigned', 7, '09:00', 3, 0, null, null),
   (44, 19, 3, 'Revisión de acometida de agua', null, 'low', 'assigned', 8, '11:00', 2, 0, null, null),
   (45, 22, 2, 'Conexión eléctrica de campana extractora', null, 'medium', 'assigned', 9, '09:00', 2, 0, null, null),
@@ -298,14 +352,16 @@ update seed_orders set
   tech_id = case when tech is null then null
                  else ('00000000-0000-4000-b000-' || lpad(tech::text, 12, '0'))::uuid end,
   s_start = case
-    when rel is not null then date_trunc('minute', now()) - rel * interval '1 hour'
+    when rel is not null then pg_temp.in_shift_ago(rel, dur)
+    when off is not null and span > 0 then (pg_temp.wd_block(off, span) + hh) at time zone 'Europe/Madrid'
     when off is not null then (pg_temp.wd(off) + hh) at time zone 'Europe/Madrid'
   end;
 
 update seed_orders set s_end = case
   when s_start is null then null
   -- Fin dentro del turno de mañana de los técnicos 1–6 (07:00–15:00, #63/#65).
-  when span > 0 then (pg_temp.wd(off + span) + time '15:00') at time zone 'Europe/Madrid'
+  -- Varios días: del primer día del bloque al último (mismo lunes–viernes, sin fin de semana).
+  when span > 0 then (pg_temp.wd_block(off, span) + span + time '15:00') at time zone 'Europe/Madrid'
   else s_start + dur * interval '1 hour'
 end;
 
@@ -322,7 +378,8 @@ begin
   perform set_config('request.jwt.claims',
     '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}', true);
 
-  -- Órdenes originales 1–5 (ids estables para los tests)
+  -- Órdenes originales 1–5 (ids estables para los tests). Las que tienen técnico caen dentro de su
+  -- turno de mañana (07:00–15:00, lunes a viernes; RN-09, #64).
   insert into public.work_orders
     (id, client_id, technician_id, title, description, priority, type, status,
      scheduled_start, scheduled_end, created_by)
@@ -332,15 +389,17 @@ begin
      now() + interval '1 day', now() + interval '1 day 2 hours', v_admin),
     ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-c000-000000000002', null,
      'Avería de aire acondicionado', 'No enfría en consulta 3', 'high', 'hvac', 'pending',
-     now() + interval '2 hours', now() + interval '4 hours', v_admin),
+     (pg_temp.wd(1) + time '09:00') at time zone 'Europe/Madrid',
+     (pg_temp.wd(1) + time '11:00') at time zone 'Europe/Madrid', v_admin),
     ('00000000-0000-4000-d000-000000000003', '00000000-0000-4000-c000-000000000001',
      '00000000-0000-4000-b000-000000000001',
      'Mantenimiento de climatización', null, 'low', 'hvac', 'assigned',
-     now() - interval '1 hour', now() + interval '1 hour', v_admin),
+     pg_temp.in_shift_ago(1, 2), pg_temp.in_shift_ago(1, 2) + interval '2 hours', v_admin),
     ('00000000-0000-4000-d000-000000000004', '00000000-0000-4000-c000-000000000003',
      '00000000-0000-4000-b000-000000000002',
      'Cuadro eléctrico saltando', 'Planta 2', 'urgent', 'electrical', 'assigned',
-     now() - interval '4 hours', now() - interval '1 hour', v_admin),
+     (pg_temp.done_day() + time '09:00') at time zone 'Europe/Madrid',
+     (pg_temp.done_day() + time '12:00') at time zone 'Europe/Madrid', v_admin),
     ('00000000-0000-4000-d000-000000000005', '00000000-0000-4000-c000-000000000003', null,
      'Instalación de enchufes', null, 'medium', 'electrical', 'pending',
      null, null, v_admin);
@@ -392,13 +451,13 @@ begin
 
     -- Originales: orden 3 en curso (técnico 1); orden 4 completada (técnica 2).
     update public.work_orders
-      set status = 'in_progress', started_at = now() - interval '30 minutes'
+      set status = 'in_progress', started_at = least(scheduled_start + interval '30 minutes', now())
       where id = '00000000-0000-4000-d000-000000000003' and technician_id = t.tech_id;
     update public.work_orders
-      set status = 'in_progress', started_at = now() - interval '3 hours'
+      set status = 'in_progress', started_at = pg_temp.done_started(scheduled_start)
       where id = '00000000-0000-4000-d000-000000000004' and technician_id = t.tech_id;
     update public.work_orders
-      set status = 'completed', completed_at = now() - interval '1 hour',
+      set status = 'completed', completed_at = least(scheduled_end - interval '10 minutes', now()),
           resolution_notes = 'Sustituido diferencial defectuoso.'
       where id = '00000000-0000-4000-d000-000000000004' and technician_id = t.tech_id;
 
@@ -618,3 +677,5 @@ drop table seed_quotes;
 
 drop table seed_orders;
 drop function pg_temp.wd(int);
+drop function pg_temp.done_day();
+drop function pg_temp.done_started(timestamptz);
