@@ -6,7 +6,7 @@ import { WorkOrderCancelDialog } from "@/components/work-orders/work-order-cance
 import { WorkOrderFormDialog } from "@/components/work-orders/work-order-form-dialog";
 import { WorkOrderHistory } from "@/components/work-orders/work-order-history";
 import { formatDateTime } from "@/lib/work-orders/dates";
-import type { WorkOrderDetail, WorkOrderOption } from "@/lib/work-orders/queries";
+import type { WorkOrderDetail } from "@/lib/work-orders/queries";
 import { cn } from "@/lib/utils";
 import { WORK_ORDER_TYPE_LABEL, type WorkOrderHistoryEntry } from "@/types/work-order";
 
@@ -29,20 +29,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /* Editar, asignar/reasignar y cancelar según el estado (SPEC §4); nada en estados finales. */
-export function WorkOrderActions({
-  order,
-  technicians,
-}: {
-  order: WorkOrderDetail;
-  technicians: WorkOrderOption[];
-}) {
+export function WorkOrderActions({ order }: { order: WorkOrderDetail }) {
   if (order.status === "completed" || order.status === "cancelled") return null;
   const canAssign = order.status === "pending" || order.status === "assigned";
 
   return (
     <div className="flex flex-wrap gap-2">
       <WorkOrderFormDialog order={order} />
-      {canAssign ? <WorkOrderAssignDialog order={order} technicians={technicians} /> : null}
+      {canAssign ? <WorkOrderAssignDialog order={order} /> : null}
       <WorkOrderCancelDialog order={order} />
     </div>
   );
