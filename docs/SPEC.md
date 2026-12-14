@@ -43,7 +43,7 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 
 ### 3.5 Planificación (solo admin)
 - F-PLAN-1 Vista de órdenes planificadas por fecha y técnico (agenda/lista por días) para ver la carga de trabajo.
-- F-PLAN-3 La planificación, los huecos libres, los gráficos de F-PLAN-2 y «Técnicos en jornada hoy» del panel usan los **turnos reales** (F-TEC-3/4) en lugar de la jornada fija lun–vie 8:00–18:00; se muestran los 7 días.
+- F-PLAN-3 La planificación, los huecos libres, los gráficos de F-PLAN-2 y «Técnicos en jornada hoy» del panel usan los **turnos reales** (F-TEC-3/4) en lugar de la jornada fija lun–vie 8:00–18:00; se muestran los 7 días. En las vistas Día y Técnico cada fila empieza con una **tarjeta de técnico** (nombre; debajo teléfono y especialidad; a la derecha su estado **Trabajando**, **Disponible** o **Descanso**), con **filtro** Todos · Trabajando · Disponible · Descanso y la **lista plegada a 6** técnicos con «Ver todos (n)» (decisión de Alicia, 13-dic).
 - F-PLAN-2 Gráficos de **carga de trabajo** (órdenes por estado) y **disponibilidad** (ocupado/libre en la jornada 8:00–18:00 lun–vie) del mismo rango que la vista elegida (Día, Semana o Técnico), con los mismos datos que el calendario y sin contar las canceladas.
 
 ### 3.6 Historial de actividad (solo admin)

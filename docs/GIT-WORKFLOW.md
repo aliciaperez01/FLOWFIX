@@ -12,6 +12,12 @@ GitHub Issue → Rama → Implementación (Develop) → Testing → Pull Request
 - No se desarrolla ni se hacen commits directamente sobre `main`.
 - Los cambios llegan a `main` únicamente mediante Pull Requests aprobados.
 
+## 1.1 Issues y sub-issues (decisión de Alicia, 13-dic)
+
+- Cada bloque de trabajo es una **Issue padre** (título `epic: …`) con el objetivo y el orden; cada unidad es una **sub-issue** suya (sub-issues de GitHub: `gh api -X POST repos/<owner>/<repo>/issues/<padre>/sub_issues -F sub_issue_id=<id>`, donde `id` es el id interno de la Issue, no su número).
+- Rama, Testing y PR van por sub-issue (`Closes #<sub-issue>`). La Issue padre se cierra cuando todas sus sub-issues están cerradas.
+- Si una sub-issue se adelanta dentro de otra rama, su PR la cierra también (`Closes #a, Closes #b`).
+
 ## 2. Ramas de trabajo
 
 Cada Issue tiene su propia rama, creada desde `main` actualizado: `tipo/numero-issue-descripcion` (breve, descriptiva, kebab-case, vinculada a su Issue).
