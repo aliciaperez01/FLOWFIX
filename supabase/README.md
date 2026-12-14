@@ -45,6 +45,14 @@ Creados por `seed.sql`. Contraseña de todos: **`flow-dev-123`**. Nunca en produ
 | tecnico4@flow.local | technician | Lucía Romero Vega · Ascensores | `…-a000-000000000005` | `…-b000-000000000004` |
 | tecnico5@flow.local | technician | Manuel Jiménez Ortega · Calefacción | `…-a000-000000000006` | `…-b000-000000000005` |
 | tecnico6@flow.local | technician | Carmen Navarro Ruiz · Telecomunicaciones | `…-a000-000000000007` | `…-b000-000000000006` |
+| tecnico7@flow.local | technician | Rocío Delgado Prieto · Climatización | `…-a000-000000000008` | `…-b000-000000000007` |
+| tecnico8@flow.local | technician | Antonio Gil Serrano · Electricidad | `…-a000-000000000009` | `…-b000-000000000008` |
+| tecnico9@flow.local | technician | Pilar Castro Molina · Fontanería | `…-a000-000000000010` | `…-b000-000000000009` |
+| tecnico10@flow.local | technician | Francisco Ramos León · Mantenimiento general | `…-a000-000000000011` | `…-b000-000000000010` |
+| tecnico11@flow.local | technician | Elena Ortiz Campos · Calefacción | `…-a000-000000000012` | `…-b000-000000000011` |
+| tecnico12@flow.local | technician | David Márquez Rubio · Telecomunicaciones | `…-a000-000000000013` | `…-b000-000000000012` |
+
+Turnos (#63): técnicos 1–6 mañana lunes–viernes; 7–10 tarde y 11–12 mañana con descansos rotados (cubren los 7 días en mañana y tarde). Excepciones de ejemplo en los técnicos 11 y 12.
 
 Datos de ejemplo inventados (empresas de Sevilla y alrededores; CIF con formato válido y
 numeración ficticia, teléfonos 954 000 xxx, emails `@example.com`):

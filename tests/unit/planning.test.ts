@@ -1,15 +1,27 @@
 // Issue #32 · Planificación (ARCHITECTURE §6.4 «Planificación», §4 Europe/Madrid).
-// Funciones puras de huecos y reparto; independientes de la zona del proceso
-// (se fuerza TZ=UTC antes de cualquier cálculo de fechas).
+// Desde #65 (SPEC F-PLAN-3): huecos = turno real del técnico (mañana 07–15, tarde 14–22) menos
+// sus órdenes; sin turno, sin huecos; 7 días siempre; estado Trabajando/Disponible/Descanso.
+// Funciones puras, independientes de la zona del proceso (TZ=UTC antes de calcular fechas).
 process.env.TZ = "UTC";
 
 import { describe, expect, it } from "vitest";
 
-import { buildDayPlan, buildTechnicianPlan, buildWeekPlan, parseViewParam, type PlanningOrder } from "@/lib/planning/board";
+import { filterRows } from "@/components/planning/day-plan";
+import {
+  buildDayPlan,
+  buildTechnicianPlan,
+  buildWeekPlan,
+  parseStateParam,
+  parseViewParam,
+  type PlanningOrder,
+  type PlanningTechnician,
+} from "@/lib/planning/board";
 import { freeSlots } from "@/lib/planning/slots";
+import type { WeekShift } from "@/lib/shifts/shifts";
 import { parseDateParam, parseWeekParam, zonedLocalToIso } from "@/lib/work-orders/dates";
 
 const at = (local: string) => zonedLocalToIso(local) as string; // hora de Madrid → ISO UTC
+const ms = (local: string) => new Date(at(local)).getTime();
 const o = (start: string | null, end: string | null = null) => ({
   scheduled_start: start ? at(start) : null,
   scheduled_end: end ? at(end) : null,
@@ -21,51 +33,62 @@ const asLocal = (slots: { start: string; end: string }[]) =>
     return `${fmt(s.start)}-${fmt(s.end)}`;
   });
 
-// 2027-01-11 lunes (CET, UTC+1) · 2027-03-26 viernes (CET) · 2027-03-28 domingo cambio de hora · 2027-03-29 lunes (CEST, UTC+2)
+// 2027-01-11 lunes (CET, UTC+1) · 2027-03-28 domingo cambio de hora · 2027-03-29 lunes (CEST, UTC+2)
 const MON = "2027-01-11";
+const SAT = "2027-01-16";
 
-describe("Issue #32 · freeSlots (criterio 2)", () => {
-  it("jornada vacía 8:00–18:00 Madrid, también tras el cambio de hora", () => {
-    expect(freeSlots(MON, [])).toEqual([{ start: "2027-01-11T07:00:00.000Z", end: "2027-01-11T17:00:00.000Z" }]);
-    expect(freeSlots("2027-03-26", [])[0].start).toBe("2027-03-26T07:00:00.000Z");
-    expect(freeSlots("2027-03-29", [])).toEqual([{ start: "2027-03-29T06:00:00.000Z", end: "2027-03-29T16:00:00.000Z" }]);
+describe("Issue #32/#65 · freeSlots dentro del turno (criterio 2)", () => {
+  it("turno vacío mañana 07–15 / tarde 14–22 Madrid, también con el cambio de hora; sin turno, sin huecos", () => {
+    expect(freeSlots(MON, [], "morning")).toEqual([{ start: "2027-01-11T06:00:00.000Z", end: "2027-01-11T14:00:00.000Z" }]);
+    expect(freeSlots("2027-03-29", [], "morning")).toEqual([{ start: "2027-03-29T05:00:00.000Z", end: "2027-03-29T13:00:00.000Z" }]);
+    expect(freeSlots("2027-03-28", [], "afternoon")).toEqual([{ start: "2027-03-28T12:00:00.000Z", end: "2027-03-28T20:00:00.000Z" }]);
+    expect(freeSlots(MON, [], null)).toEqual([]);
+    expect(freeSlots(SAT, [])).toEqual([]);
   });
 
   it("[start, end), 1 h sin fin, solapes fundidos, hueco ≥ 1 h exacto y < 1 h descartado", () => {
     const slots = freeSlots(MON, [
-      o(`${MON}T09:00`), // sin fin → 9–10; deja 8–9 (justo 1 h)
-      o(`${MON}T11:00`, `${MON}T12:30`),
-      o(`${MON}T12:00`, `${MON}T13:00`), // solapa → 11–13
-      o(`${MON}T13:45`, `${MON}T15:00`), // deja 13:00–13:45 (< 1 h)
+      o(`${MON}T08:00`), // sin fin → 8–9; deja 7–8 (justo 1 h)
+      o(`${MON}T10:00`, `${MON}T11:30`),
+      o(`${MON}T11:00`, `${MON}T12:00`), // solapa → 10–12
+      o(`${MON}T12:45`, `${MON}T14:00`), // deja 12:00–12:45 (< 1 h)
       o(null), // sin fecha: no cuenta
-    ]);
-    expect(asLocal(slots)).toEqual(["08:00-09:00", "10:00-11:00", "15:00-18:00"]);
+    ], "morning");
+    expect(asLocal(slots)).toEqual(["07:00-08:00", "09:00-10:00", "14:00-15:00"]);
   });
 
-  it("recorta a la jornada y fin ≤ inicio cuenta como 1 h", () => {
-    expect(asLocal(freeSlots(MON, [o(`${MON}T06:00`, `${MON}T09:00`), o(`${MON}T17:30`, `${MON}T21:00`)]))).toEqual([
-      "09:00-17:30",
+  it("recorta al turno y fin ≤ inicio cuenta como 1 h", () => {
+    expect(asLocal(freeSlots(MON, [o(`${MON}T05:00`, `${MON}T08:00`), o(`${MON}T14:30`, `${MON}T18:00`)], "morning"))).toEqual([
+      "08:00-14:30",
     ]);
-    expect(asLocal(freeSlots(MON, [o(`${MON}T12:00`, `${MON}T11:00`)]))).toEqual(["08:00-12:00", "13:00-18:00"]);
-    // Orden de la víspera hasta las 10:00 ocupa el inicio de la jornada.
-    expect(asLocal(freeSlots(MON, [o("2027-01-10T20:00", `${MON}T10:00`)]))).toEqual(["10:00-18:00"]);
-  });
-
-  it("fin de semana (incluido el domingo del cambio de hora): sin huecos", () => {
-    expect(freeSlots("2027-01-16", [])).toEqual([]);
-    expect(freeSlots("2027-03-28", [])).toEqual([]);
+    expect(asLocal(freeSlots(MON, [o(`${MON}T12:00`, `${MON}T11:00`)], "morning"))).toEqual(["07:00-12:00", "13:00-15:00"]);
+    expect(asLocal(freeSlots(MON, [o(`${MON}T13:00`, `${MON}T15:00`)], "afternoon"))).toEqual(["15:00-22:00"]);
+    // Orden de la víspera hasta las 10:00 ocupa el inicio del turno.
+    expect(asLocal(freeSlots(MON, [o("2027-01-10T20:00", `${MON}T10:00`)], "morning"))).toEqual(["10:00-15:00"]);
   });
 });
 
-const T = { ana: { id: "t-ana", name: "Ana" }, beto: { id: "t-beto", name: "Beto" } };
+const LV: WeekShift[] = ([1, 2, 3, 4, 5] as const).map((weekday) => ({ weekday, shift: "morning" }));
+const T: Record<string, PlanningTechnician> = {
+  ana: { id: "t-ana", name: "Ana", phone: "600", specialty: "Gas", week: LV, exceptions: [] },
+  beto: { id: "t-beto", name: "Beto", week: LV, exceptions: [] },
+  // Solo fines de semana por la tarde: el lunes descansa.
+  cris: { id: "t-cris", name: "Cris", week: [{ weekday: 6, shift: "afternoon" }, { weekday: 7, shift: "afternoon" }], exceptions: [] },
+};
 let seq = 0;
-const order = (start: string, technician: string | null, name: string | null = null, end: string | null = null): PlanningOrder =>
+const order = (
+  start: string,
+  technician: string | null,
+  name: string | null = null,
+  end: string | null = null,
+  status: PlanningOrder["status"] = "assigned",
+): PlanningOrder =>
   ({
     id: `o${++seq}`,
     code: `OT-${seq}`,
     title: "t",
     priority: "medium",
-    status: "pending",
+    status: technician ? status : "pending",
     client_name: "C",
     technician_name: name,
     technician_id: technician,
@@ -73,48 +96,85 @@ const order = (start: string, technician: string | null, name: string | null = n
     scheduled_end: end ? at(end) : null,
   }) as PlanningOrder;
 
-describe("Issue #32 · board (criterios 1, 2, 5)", () => {
-  it("Día: filas activas por nombre, «Inactivo» y «Sin asignar» al final; huecos solo de activos; día por fecha de Madrid", () => {
+describe("Issue #32/#65 · board (criterios 1, 2, 5)", () => {
+  it("Día: orden Trabajando→Disponible→Descanso, luego «Inactivo» y «Sin asignar»; huecos por turno; día por fecha de Madrid", () => {
     const orders = [
       order(`${MON}T09:00`, T.beto.id, "Beto", `${MON}T10:00`),
       order(`${MON}T10:00`, "t-old", "Zoe"), // técnico que ya no está activo
       order(`${MON}T11:00`, null),
       order("2027-01-12T00:30", T.ana.id, "Ana"), // 23:30Z del 11 → día 12 en Madrid
     ];
-    const plan = buildDayPlan(MON, MON, [T.beto, T.ana], orders);
-    expect(plan.rows.map((r) => [r.row.name, r.row.inactive])).toEqual([
-      ["Ana", false],
-      ["Beto", false],
-      ["Zoe", true],
-      ["Sin asignar", false],
+    const plan = buildDayPlan(MON, MON, [T.cris, T.ana, T.beto], orders, ms(`${MON}T09:30`));
+    expect(plan.rows.map((r) => [r.row.name, r.row.state, r.row.inactive])).toEqual([
+      ["Beto", "working", false],
+      ["Ana", "available", false],
+      ["Cris", "rest", false],
+      ["Zoe", null, true],
+      ["Sin asignar", null, false],
     ]);
-    const [ana, beto, zoe, none] = plan.rows;
+    const [beto, ana, cris, zoe, none] = plan.rows;
+    expect(ana.row).toMatchObject({ phone: "600", specialty: "Gas" });
     expect(ana.orders).toHaveLength(0);
-    expect(asLocal(ana.slots)).toEqual(["08:00-18:00"]);
+    expect(asLocal(ana.slots)).toEqual(["07:00-15:00"]);
     expect(beto.orders.map((x) => x.id)).toEqual([orders[0].id]);
-    expect(asLocal(beto.slots)).toEqual(["08:00-09:00", "10:00-18:00"]);
+    expect(asLocal(beto.slots)).toEqual(["07:00-09:00", "10:00-15:00"]);
+    expect(cris).toMatchObject({ shift: null, slots: [] });
     expect(zoe.orders).toHaveLength(1);
     expect(zoe.slots).toEqual([]);
     expect(none.orders).toHaveLength(1);
     expect(none.slots).toEqual([]);
   });
 
-  it("Técnico: lun–vie siempre, sábado solo con órdenes; sin huecos en fin de semana, «Sin asignar» ni inactivos", () => {
-    const empty = buildTechnicianPlan(MON, MON, [T.ana], []);
-    expect(empty.days.map((d) => d.date)).toEqual(["2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15"]);
+  it("estado: hoy solo cuenta in_progress o assigned en curso; otro día, cualquier orden no cancelada", () => {
+    const later = order(`${MON}T11:00`, T.beto.id, "Beto", `${MON}T12:00`);
+    const running = order(`${MON}T07:00`, T.ana.id, "Ana", `${MON}T08:00`, "in_progress");
+    const today = buildDayPlan(MON, MON, [T.ana, T.beto], [later, running], ms(`${MON}T10:30`));
+    expect(Object.fromEntries(today.rows.map((r) => [r.row.name, r.row.state]))).toMatchObject({ Ana: "working", Beto: "available" });
+
+    const tue = "2027-01-12";
+    const cancelled = order(`${tue}T09:00`, T.ana.id, "Ana", null, "cancelled");
+    const assigned = order(`${tue}T13:00`, T.beto.id, "Beto");
+    const other = buildDayPlan(tue, MON, [T.ana, T.beto], [cancelled, assigned], ms(`${MON}T10:30`));
+    expect(Object.fromEntries(other.rows.map((r) => [r.row.name, r.row.state]))).toMatchObject({ Ana: "available", Beto: "working" });
+  });
+
+  it("filtro por estado (?status=): técnicos del estado; «Sin asignar» siempre; parámetro inválido = Todos", () => {
+    const plan = buildDayPlan(MON, MON, [T.ana, T.beto, T.cris], [order(`${MON}T09:00`, T.beto.id, "Beto", `${MON}T10:00`)], ms(`${MON}T09:30`));
+    const names = (state: Parameters<typeof filterRows>[1]) => {
+      const { technicians, unassigned } = filterRows(plan.rows, state);
+      return [technicians.map((r) => r.row.name), unassigned.map((r) => r.row.name)];
+    };
+    expect(names(null)).toEqual([["Beto", "Ana", "Cris"], ["Sin asignar"]]);
+    expect(names("working")).toEqual([["Beto"], ["Sin asignar"]]);
+    expect(names("available")).toEqual([["Ana"], ["Sin asignar"]]);
+    expect(names("rest")).toEqual([["Cris"], ["Sin asignar"]]);
+    expect(parseStateParam("rest")).toBe("rest");
+    expect(parseStateParam("all")).toBeNull();
+    expect(parseStateParam(["working", "rest"])).toBe("working");
+    expect(parseStateParam(undefined)).toBeNull();
+  });
+
+  it("Técnico: 7 días siempre; día de referencia = hoy en la semana, si no el lunes; descanso sin huecos", () => {
+    const empty = buildTechnicianPlan(MON, "2027-01-13", [T.ana], []);
+    expect(empty.days.map((d) => d.date)).toEqual(["2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15", "2027-01-16", "2027-01-17"]);
+    expect(empty.reference).toBe("2027-01-13");
+    expect(buildTechnicianPlan(MON, "2027-02-01", [T.ana], []).reference).toBe(MON);
     expect(empty.rows.map((r) => r.row.name)).toEqual(["Ana", "Sin asignar"]);
-    expect(empty.rows[0].cells.every((c) => c.slots.length === 1)).toBe(true);
+    expect(empty.rows[0].cells.map((c) => c.slots.length)).toEqual([1, 1, 1, 1, 1, 0, 0]);
+    expect(empty.rows[0].cells.map((c) => c.shift)).toEqual(["morning", "morning", "morning", "morning", "morning", null, null]);
+
+    // Fuera de la semana de hoy, el estado se calcula el lunes: orden del lunes → Trabajando.
+    const mondayOrder = buildTechnicianPlan(MON, "2027-02-01", [T.ana, T.cris], [order(`${MON}T09:00`, T.ana.id, "Ana")]);
+    expect(mondayOrder.rows.map((r) => r.row.state)).toEqual(["working", "rest", null]);
 
     const plan = buildTechnicianPlan(MON, MON, [T.ana], [
-      order("2027-01-16T10:00", T.ana.id, "Ana"),
+      order(`${SAT}T10:00`, T.ana.id, "Ana"),
       order("2027-01-13T10:00", "t-old", "Zoe"),
       order("2027-01-13T12:00", null),
     ]);
-    expect(plan.days.map((d) => d.date)).toContain("2027-01-16");
-    expect(plan.days).toHaveLength(6);
     const ana = plan.rows.find((r) => r.row.name === "Ana")!;
-    expect(ana.cells.find((c) => c.date === "2027-01-16")).toMatchObject({ slots: [] });
-    expect(ana.cells.find((c) => c.date === "2027-01-16")!.orders).toHaveLength(1);
+    expect(ana.cells.find((c) => c.date === SAT)).toMatchObject({ slots: [], shift: null });
+    expect(ana.cells.find((c) => c.date === SAT)!.orders).toHaveLength(1);
     const zoe = plan.rows.find((r) => r.row.name === "Zoe")!;
     expect(zoe.row.inactive).toBe(true);
     for (const row of [zoe, plan.rows.at(-1)!]) expect(row.cells.every((c) => c.slots.length === 0)).toBe(true);
@@ -123,31 +183,31 @@ describe("Issue #32 · board (criterios 1, 2, 5)", () => {
 });
 
 describe("Issue #32 · órdenes de varios días (criterio 7)", () => {
-  // Lunes 15:00 → miércoles 11:00 (Madrid), asignada a Ana.
-  const multi = () => order(`${MON}T15:00`, T.ana.id, "Ana", "2027-01-13T11:00");
+  // Lunes 13:00 → miércoles 10:00 (Madrid), asignada a Ana (mañana L–V).
+  const multi = () => order(`${MON}T13:00`, T.ana.id, "Ana", "2027-01-13T10:00");
   const span = (e: { dayStart: string | null; dayEnd: string | null }) =>
     asLocal([{ start: e.dayStart!, end: e.dayEnd! }])[0];
 
-  it("Día: inicio hasta las 18:00, intermedio jornada entera sin huecos, final 8:00→fin y hueco después; «En proceso» en continuación", () => {
+  it("Día: inicio hasta las 22:00, intermedio eje entero sin huecos, final 7:00→fin y hueco después; «En proceso» en continuación", () => {
     const m = multi();
     const day = (date: string) => buildDayPlan(date, MON, [T.ana], [m]).rows[0];
     const mon = day(MON);
     expect(mon.orders).toHaveLength(1);
     expect(mon.orders[0].continued).toBe(false);
-    expect(span(mon.orders[0])).toBe("15:00-18:00");
-    expect(asLocal(mon.slots)).toEqual(["08:00-15:00"]);
+    expect(span(mon.orders[0])).toBe("13:00-22:00");
+    expect(asLocal(mon.slots)).toEqual(["07:00-13:00"]);
     const tue = day("2027-01-12");
     expect(tue.orders[0].continued).toBe(true);
-    expect(span(tue.orders[0])).toBe("08:00-18:00");
+    expect(span(tue.orders[0])).toBe("07:00-22:00");
     expect(tue.slots).toEqual([]);
     const wed = day("2027-01-13");
     expect(wed.orders[0].continued).toBe(true);
-    expect(span(wed.orders[0])).toBe("08:00-11:00");
-    expect(asLocal(wed.slots)).toEqual(["11:00-18:00"]);
+    expect(span(wed.orders[0])).toBe("07:00-10:00");
+    expect(asLocal(wed.slots)).toEqual(["10:00-15:00"]);
     expect(day("2027-01-14").orders).toHaveLength(0);
-    // Termina a las 08:30 del último día: hueco 08:30–18:00. Termina a medianoche: no aparece el día siguiente.
+    // Termina a las 08:30 del último día: hueco 08:30–15:00. Termina a medianoche: no aparece el día siguiente.
     const early = order(`${MON}T15:00`, T.ana.id, "Ana", "2027-01-12T08:30");
-    expect(asLocal(buildDayPlan("2027-01-12", MON, [T.ana], [early]).rows[0].slots)).toEqual(["08:30-18:00"]);
+    expect(asLocal(buildDayPlan("2027-01-12", MON, [T.ana], [early]).rows[0].slots)).toEqual(["08:30-15:00"]);
     const midnight = order(`${MON}T15:00`, T.ana.id, "Ana", "2027-01-12T00:00");
     expect(buildDayPlan("2027-01-12", MON, [T.ana], [midnight]).rows[0].orders).toHaveLength(0);
   });
@@ -155,13 +215,13 @@ describe("Issue #32 · órdenes de varios días (criterio 7)", () => {
   it("Semana y Técnico: la orden aparece en cada día que abarca, «En proceso» solo en los de continuación", () => {
     const m = multi();
     const week = buildWeekPlan(MON, MON, [m]);
-    expect(week.days.map((d) => d.items.map((i) => i.continued))).toEqual([[false], [true], [true], [], []]);
+    expect(week.days.map((d) => d.items.map((i) => i.continued))).toEqual([[false], [true], [true], [], [], [], []]);
     const tech = buildTechnicianPlan(MON, MON, [T.ana], [m]);
-    expect(tech.days.map((d) => d.count)).toEqual([1, 1, 1, 0, 0]);
+    expect(tech.days.map((d) => d.count)).toEqual([1, 1, 1, 0, 0, 0, 0]);
     const ana = tech.rows[0];
-    expect(ana.cells.map((c) => c.orders.length)).toEqual([1, 1, 1, 0, 0]);
+    expect(ana.cells.map((c) => c.orders.length)).toEqual([1, 1, 1, 0, 0, 0, 0]);
     expect(ana.cells[1].slots).toEqual([]);
-    expect(asLocal(ana.cells[2].slots)).toEqual(["11:00-18:00"]);
+    expect(asLocal(ana.cells[2].slots)).toEqual(["10:00-15:00"]);
     // Empieza la semana anterior (viernes) y continúa el lunes: en el lunes, como continuación.
     const prev = order("2027-01-08T10:00", null, null, `${MON}T12:00`);
     expect(buildWeekPlan(MON, MON, [prev]).days[0].items[0]).toMatchObject({ continued: true });

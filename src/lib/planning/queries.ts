@@ -3,7 +3,8 @@ import { logServerError } from "@/lib/errors/log";
 import type { PlanningOrder, PlanningTechnician } from "@/lib/planning/board";
 import { DEFAULT_DURATION_MS } from "@/lib/planning/slots";
 import { createClient } from "@/lib/supabase/server";
-import { zonedMidnightToIso } from "@/lib/work-orders/dates";
+import type { ShiftException, Weekday, WeekShift } from "@/lib/shifts/shifts";
+import { addDaysToKey, zonedMidnightToIso } from "@/lib/work-orders/dates";
 
 /*
  * Lecturas de Planificación (§6.4), con la sesión y la RLS. Las órdenes se
@@ -41,7 +42,7 @@ export async function getPlanningSource(from: string, days: number): Promise<Pla
   const rangeEnd = zonedMidnightToIso(from, days);
   const openStart = new Date(Date.parse(rangeStart) - DEFAULT_DURATION_MS).toISOString();
 
-  const [orders, technicians] = await Promise.all([
+  const [orders, technicians, shifts, exceptions] = await Promise.all([
     supabase
       .from("work_orders")
       .select(ORDER_COLUMNS)
@@ -56,18 +57,44 @@ export async function getPlanningSource(from: string, days: number): Promise<Pla
     /* Técnicos activos: ficha y acceso (como «En curso hoy» del panel). */
     supabase
       .from("technicians")
-      .select("id, profile:profiles!inner(full_name, is_active)")
+      .select("id, phone, specialty, profile:profiles!inner(full_name, is_active)")
       .eq("is_active", true)
       .limit(1000),
+    /* Turnos (#65): semana tipo y excepciones del rango [from, from + days). */
+    supabase.from("technician_shifts").select("technician_id, weekday, shift").limit(10000),
+    supabase
+      .from("shift_exceptions")
+      .select("technician_id, date, kind, shift")
+      .gte("date", from)
+      .lt("date", addDaysToKey(from, days))
+      .limit(10000),
   ]);
 
   if (orders.error) fail("planning.orders", orders.error);
   if (technicians.error) fail("planning.technicians", technicians.error);
+  if (shifts.error) fail("planning.shifts", shifts.error);
+  if (exceptions.error) fail("planning.shift_exceptions", exceptions.error);
+
+  const weeks = new Map<string, WeekShift[]>();
+  for (const { technician_id, weekday, shift } of shifts.data) {
+    weeks.set(technician_id, [...(weeks.get(technician_id) ?? []), { weekday: weekday as Weekday, shift }]);
+  }
+  const exceptionsBy = new Map<string, ShiftException[]>();
+  for (const { technician_id, date, kind, shift } of exceptions.data) {
+    exceptionsBy.set(technician_id, [...(exceptionsBy.get(technician_id) ?? []), { date, kind, shift }]);
+  }
 
   return {
     orders: orders.data.map(toOrder),
     technicians: technicians.data
       .filter(({ profile }) => profile.is_active)
-      .map(({ id, profile }) => ({ id, name: profile.full_name })),
+      .map(({ id, phone, specialty, profile }) => ({
+        id,
+        name: profile.full_name,
+        phone,
+        specialty,
+        week: weeks.get(id) ?? [],
+        exceptions: exceptionsBy.get(id) ?? [],
+      })),
   };
 }

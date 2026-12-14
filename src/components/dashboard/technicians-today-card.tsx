@@ -45,7 +45,7 @@ function StateBadge({ state }: { state: TechnicianDayState }) {
 const ordersLabel = (count: number) => (count === 1 ? "1 orden" : `${count} órdenes`);
 
 /*
- * Técnicos en jornada hoy (§6.4, #51): una fila por técnico activo (patrón
+ * Técnicos en jornada hoy (§6.4, #51): una fila por técnico activo con turno hoy (#65; patrón
  * `compact-list`, #48) con nombre, estado y n.º de órdenes de hoy. La fila
  * abre un modal con sus órdenes del día; cada una enlaza con su detalle
  * (`/work-orders/[id]`).
@@ -68,7 +68,7 @@ export function TechniciansTodayCard({ technicians, today }: { technicians: Tech
           </>
         }
       />
-      <CompactList label="Técnicos activos hoy" empty={technicians.length === 0 ? "No hay técnicos activos." : null}>
+      <CompactList label="Técnicos activos hoy" empty={technicians.length === 0 ? "Ningún técnico tiene turno hoy." : null}>
         {technicians.map((technician) => (
           <CompactRow
             key={technician.id}

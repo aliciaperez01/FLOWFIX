@@ -1,24 +1,25 @@
 import { BentoCard } from "@/components/flow/bento";
-import { PlanTimeline } from "@/components/planning/plan-items";
-import { PlanningToolbar } from "@/components/planning/planning-toolbar";
-import type { TechnicianCell, TechnicianPlan } from "@/lib/planning/board";
-import { workdayBounds } from "@/lib/planning/slots";
+import { ExpandableRows } from "@/components/planning/planning-rows";
+import { TechnicianDayCell } from "@/components/planning/technician-day-cell";
+import { PlanningLegend, PlanningNote, PlanningToolbar } from "@/components/planning/planning-toolbar";
+import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
+import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
+import { COLLAPSED_ROWS, filterRows, type TechnicianPlan, type TechnicianState } from "@/lib/planning/board";
 import { formatDayLong, formatDayShort, formatWeekRange, startOfWeekKey } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
-import { TruncatedText } from "@/components/flow/truncated-text";
 
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 const STICKY = "sticky left-0 z-10 bg-surface";
-/* Ancho mínimo de cada día y alto de cada carril de la línea de tiempo. */
-const DAY_MIN_REM = 8.5;
-const LANE_REM = 1.125;
+/* Ancho mínimo de cada día (7 días, #65). */
+const DAY_MIN_REM = 6;
 
 /*
- * Vista Técnico (§6.4): tabla con una fila por técnico activo + «Sin asignar»
- * y una columna por día (lun–vie; sáb/dom solo con órdenes). Disposición
- * compacta (#53): el nombre va encima de sus celdas (sin columna de nombres) y
- * cada celda es la carga del día y una línea de tiempo 8:00–18:00 con barras
- * de una línea y huecos ≥ 1 h. Si no cabe, scroll horizontal propio.
+ * Vista Técnico (§6.4, F-PLAN-3): tabla con una fila por técnico + «Sin
+ * asignar» y una columna por día (los 7, #65). Disposición compacta (#53): la
+ * tarjeta del técnico (contacto y estado en el día de referencia, #65) va
+ * encima de sus celdas; cada celda es compacta (n.º de órdenes o «Descanso» y
+ * ocupación del turno) y abre el detalle del día (TechnicianDayCell). Filtro por estado y lista
+ * plegada a 6 técnicos. Si no cabe, scroll horizontal propio.
  */
 export function TechnicianPlanView({
   plan,
@@ -26,20 +27,23 @@ export function TechnicianPlanView({
   nextHref,
   currentHref,
   tools,
+  state,
+  filter,
 }: {
   plan: TechnicianPlan;
   prevHref: string;
   nextHref: string;
   currentHref: string;
   tools: React.ReactNode;
+  state: TechnicianState | null;
+  filter: React.ReactNode;
 }) {
   const titleId = "planning-technician-title";
+  const regionId = "planning-technician-rows";
+  const { technicians, inactive, unassigned, activeLimit } = filterRows(plan.rows, state);
+  const reference = plan.reference === plan.today ? "hoy" : `el ${formatDayLong(plan.reference)}`;
   const isCurrent = startOfWeekKey(plan.today) === plan.monday;
   const total = plan.days.reduce((sum, day) => sum + day.count, 0);
-  const max = Math.max(
-    1,
-    ...plan.rows.flatMap((row) => row.cells.map((cell) => cell.orders.length)),
-  );
   const columns = { gridTemplateColumns: `repeat(${plan.days.length}, minmax(0, 1fr))` };
 
   return (
@@ -54,11 +58,21 @@ export function TechnicianPlanView({
         tools={tools}
       />
 
-      {total === 0 ? (
-        <p className="text-sm text-muted-foreground">No hay órdenes programadas esta semana.</p>
-      ) : null}
-
+      <ExpandableRows
+        controls={`${regionId} ${AVAILABILITY_LIST_ID}`}
+        toolbar={
+          <>
+            {filter}
+            <PlanningNote>
+              {total === 0 ? "No hay órdenes programadas esta semana. " : ""}
+              {plan.reference === plan.today ? "Estado de hoy." : `Estado del ${formatDayLong(plan.reference)}.`}
+            </PlanningNote>
+            <PlanningLegend />
+          </>
+        }
+      >
       <div
+        id={regionId}
         role="region"
         aria-label={`Planificación por técnico de la ${formatWeekRange(plan.monday).toLowerCase()}`}
         tabIndex={0}
@@ -87,12 +101,14 @@ export function TechnicianPlanView({
                   )}
                 >
                   <span className="sr-only">{formatDayLong(day.date)}{day.isToday ? " (hoy)" : ""}</span>
-                  <span aria-hidden="true" className="flex flex-wrap items-baseline justify-between gap-x-2">
-                    <span className="text-xs font-bold text-text-strong">{formatDayShort(day.date)}</span>
-                    <span className="text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
+                  <span aria-hidden="true" className="flex flex-col">
+                    <span className="flex items-baseline gap-1.5 text-xs font-bold whitespace-nowrap text-text-strong">
+                      {formatDayShort(day.date)}
                       {day.isToday ? (
-                        <span className="mr-1.5 font-bold tracking-widest text-struct uppercase">Hoy</span>
+                        <span className="text-[0.625rem] tracking-widest text-struct uppercase">Hoy</span>
                       ) : null}
+                    </span>
+                    <span className="text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
                       {countLabel(day.count)}
                     </span>
                   </span>
@@ -101,51 +117,45 @@ export function TechnicianPlanView({
             </div>
           </div>
           <div role="rowgroup" className="flex flex-col gap-0.5">
-            {plan.rows.map(({ row, cells }) => (
-              <div key={row.id ?? "unassigned"} role="row" className="grid gap-x-1.5 gap-y-0.5" style={columns}>
-                <div role="rowheader" className={cn(STICKY, "col-span-full flex w-fit max-w-[min(100%,20rem)] items-baseline gap-2 pr-2 leading-4")}>
-                  <TruncatedText
-                    text={row.name}
-                    className={cn("text-xs font-bold", row.id === null ? "text-err-fg" : "text-text-strong")}
+            {technicians.length === 0 ? (
+              <div role="row">
+                <span role="cell" className="block py-2 text-sm text-muted-foreground">
+                  {state ? `Ningún técnico en estado «${TECHNICIAN_STATE[state].label}» ${reference}.` : "No hay técnicos activos."}
+                </span>
+              </div>
+            ) : null}
+            {[
+              ...technicians.map((item, index) => ({ ...item, hidden: index >= activeLimit })),
+              ...inactive.map((item, index) => ({ ...item, hidden: index >= COLLAPSED_ROWS })),
+              ...unassigned.map((item) => ({ ...item, hidden: false })),
+            ].map(({ row, cells, hidden }) => (
+              <div
+                key={row.id ?? "unassigned"}
+                role="row"
+                className={cn(
+                  "grid gap-x-1.5 gap-y-0.5",
+                  hidden && EXTRA_ROW_CLASS,
+                )}
+                style={columns}
+              >
+                {/* w-fit + máximo: más estrecha que la fila, para que sticky la deje fija al desplazar en horizontal. */}
+                <div role="rowheader" className={cn(STICKY, "col-span-full w-fit max-w-[min(100%,22rem)]")}>
+                  <TechnicianCard
+                    row={row}
+                    count={countLabel(cells.reduce((sum, cell) => sum + cell.orders.length, 0))}
                   />
-                  <span className="shrink-0 text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
-                    {row.inactive ? "Inactivo · " : ""}
-                    {countLabel(cells.reduce((sum, cell) => sum + cell.orders.length, 0))}
-                  </span>
                 </div>
                 {cells.map((cell) => (
-                  <CellView key={cell.date} cell={cell} max={max} />
+                  <div key={cell.date} role="cell" className="min-w-0">
+                    <TechnicianDayCell cell={cell} name={row.name} showShift={row.state !== null} />
+                  </div>
                 ))}
               </div>
             ))}
           </div>
         </div>
       </div>
+      </ExpandableRows>
     </BentoCard>
-  );
-}
-
-/* Celda: carga del día (n.º + barra) y la jornada en una línea de tiempo compacta. */
-function CellView({ cell, max }: { cell: TechnicianCell; max: number }) {
-  return (
-    <div role="cell" className="flex min-w-0 flex-col gap-0.5">
-      <span className="flex items-center gap-1.5 px-0.5 text-[0.625rem] leading-3.5 text-muted-foreground tabular-nums">
-        {countLabel(cell.orders.length)}
-        <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-          <span
-            className="block h-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"
-            style={{ width: `${(cell.orders.length / max) * 100}%` }}
-          />
-        </span>
-      </span>
-      <PlanTimeline
-        orders={cell.orders}
-        slots={cell.slots}
-        bounds={workdayBounds(cell.date)}
-        laneRem={LANE_REM}
-        dense
-        className="flex-1"
-      />
-    </div>
   );
 }

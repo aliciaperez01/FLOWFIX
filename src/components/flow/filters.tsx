@@ -248,17 +248,26 @@ export function SegmentedLinks({
   items,
   size = "md",
   fullWidth = false,
+  listClassName,
 }: {
   label: string;
   items: readonly { key: string; href: string; label: string; current: boolean }[];
-  /* lg: 44px de alto (objetivo táctil en móvil). */
-  size?: "md" | "lg";
+  /* Ajustes del contenedor (p. ej. rejilla 2×2 en móvil, #65). */
+  listClassName?: string;
+  /* lg: 44px de alto (objetivo táctil en móvil); sm: 32px y texto xs (filas de filtros secundarias, #65). */
+  size?: "sm" | "md" | "lg";
   /* A todo el ancho en móvil (≥ 640px vuelve a su ancho). */
   fullWidth?: boolean;
 }) {
   return (
     <nav aria-label={label}>
-      <ul className={cn("gap-1 rounded-md p-1 neo-inset", fullWidth ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex")}>
+      <ul
+        className={cn(
+          "gap-1 rounded-md p-1 neo-inset",
+          fullWidth ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex",
+          listClassName,
+        )}
+      >
         {items.map((item) => (
           <li key={item.key} className={cn(fullWidth && "flex-1 sm:flex-none")}>
             <Link
@@ -266,9 +275,9 @@ export function SegmentedLinks({
               aria-current={item.current ? "page" : undefined}
               className={cn(
                 "flex items-center justify-center rounded-sm text-sm text-muted-foreground transition-[color,background-color,box-shadow,transform] duration-150 ease-out hover:text-text-strong active:scale-[0.97]",
-                size === "lg" ? "min-h-11" : "min-h-9",
+                size === "lg" ? "min-h-11" : size === "sm" ? "min-h-8 text-xs" : "min-h-9",
                 /* A todo el ancho los segmentos se reparten el espacio: menos padding en móvil para que quepan. */
-                fullWidth ? "px-2 sm:px-3.5" : size === "lg" ? "px-4" : "px-3.5",
+                fullWidth ? "px-2 sm:px-3.5" : size === "lg" ? "px-4" : size === "sm" ? "px-2.5" : "px-3.5",
                 item.current && "bg-surface font-medium text-text-strong neo-soft",
               )}
             >

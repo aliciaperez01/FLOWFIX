@@ -3,21 +3,14 @@ import Link from "next/link";
 import { PRIORITY_LABEL, PRIORITY_VAR } from "@/components/flow/priority";
 import { STATUS_LABEL } from "@/components/flow/status-badge";
 import type { PlanningEntry } from "@/lib/planning/board";
-import {
-  assignLanes,
-  clipInterval,
-  occupiedInterval,
-  WORKDAY,
-  type Interval,
-  type Slot,
-} from "@/lib/planning/slots";
+import { assignLanes, AXIS, clipInterval, occupiedInterval, type Interval, type Slot } from "@/lib/planning/slots";
 import { formatTime } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 
 /*
  * Piezas compartidas de las vistas Día y Técnico (§6.4, disposición compacta
  * de #53): barra de orden de una línea, hueco libre y línea de tiempo de la
- * jornada. El detalle completo va en el `title` (tooltip) y en el texto para
+ * eje (7:00–22:00, #65). El detalle completo va en el `title` (tooltip) y en el texto para
  * lectores de pantalla; al pulsar, el detalle de la orden.
  */
 
@@ -25,7 +18,7 @@ export const timeRange = (start: string, end: string | null) =>
   end ? `${formatTime(start)}–${formatTime(end)}` : formatTime(start);
 
 /*
- * Hora visible: lo que ocupa la orden ese día dentro de la jornada (en las de
+ * Hora visible: lo que ocupa la orden ese día dentro del eje (en las de
  * varios días, cada día su tramo); si queda fuera, su hora real.
  */
 export function entryTime(order: PlanningEntry) {
@@ -116,15 +109,62 @@ export function FreeSlot({ slot, className }: { slot: Slot; className?: string }
   );
 }
 
-export const WORKDAY_HOURS = Array.from(
-  { length: WORKDAY.endHour - WORKDAY.startHour + 1 },
-  (_, index) => WORKDAY.startHour + index,
+export const AXIS_HOURS = Array.from(
+  { length: AXIS.endHour - AXIS.startHour + 1 },
+  (_, index) => AXIS.startHour + index,
 );
 
+/* Órdenes de `orders` que no ocupan nada del eje `bounds` (de madrugada o de noche). */
+export function outsideOrders(orders: readonly PlanningEntry[], bounds: Interval): PlanningEntry[] {
+  return orders.filter((order) => {
+    const interval = occupiedInterval(order);
+    return !interval || clipInterval(interval, bounds) === null;
+  });
+}
+
 /*
- * Línea de tiempo de una jornada (8:00–18:00): órdenes solapadas en carriles
- * de `laneRem` de alto, huecos libres a toda la altura y líneas de cada hora.
- * Las órdenes fuera de la jornada se listan debajo («Fuera de jornada»).
+ * Órdenes fuera del eje en una sola línea (#65), junto a la tarjeta del
+ * técnico en la vista Día: así no añaden altura a la fila. Se ven las
+ * primeras `max`; el resto, «+N» con su detalle en el title y para lectores
+ * de pantalla (cada orden sigue en Órdenes y en el modal de la vista Técnico).
+ */
+export function OutsideOrders({
+  orders,
+  bounds,
+  max = 2,
+}: {
+  orders: readonly PlanningEntry[];
+  bounds: Interval;
+  max?: number;
+}) {
+  const outside = outsideOrders(orders, bounds);
+  if (outside.length === 0) return null;
+  const rest = outside.slice(max);
+  const restText = rest.map(orderDescription).join("\n");
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      <span className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground">Fuera de horario:</span>
+      <ul className="flex min-w-0 gap-1">
+        {outside.slice(0, max).map((order) => (
+          <li key={order.id} className="h-5 w-36 min-w-0 shrink">
+            <PlanOrderCard order={order} className="h-full" />
+          </li>
+        ))}
+      </ul>
+      {rest.length > 0 ? (
+        <span title={restText} className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground tabular-nums">
+          +{rest.length}
+          <span className="sr-only"> más: {restText}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/*
+ * Línea de tiempo del eje 7:00–22:00 (#65): órdenes solapadas en carriles de
+ * `laneRem` de alto, huecos libres (dentro del turno) a toda la altura y
+ * líneas de cada hora. Las órdenes fuera del eje se listan debajo («Fuera de horario»).
  * `dense` (celdas de la vista Técnico): esas órdenes, solo con su hora y en
  * fichas que se reparten en la línea; la etiqueta queda para lectores de pantalla.
  */
@@ -134,6 +174,7 @@ export function PlanTimeline({
   bounds,
   laneRem,
   dense = false,
+  showOutside = true,
   className,
 }: {
   orders: PlanningEntry[];
@@ -141,6 +182,8 @@ export function PlanTimeline({
   bounds: Interval;
   laneRem: number;
   dense?: boolean;
+  /* false: las de fuera del eje las pinta quien llama (OutsideOrders en la cabecera de la fila, #65). */
+  showOutside?: boolean;
   className?: string;
 }) {
   const span = bounds.end - bounds.start;
@@ -165,14 +208,17 @@ export function PlanTimeline({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1 rounded-sm p-1 neo-inset", className)}>
       <div className="relative" style={{ height: `${count * laneRem}rem` }}>
-        {WORKDAY_HOURS.slice(1, -1).map((hour, index) => (
-          <span
-            key={hour}
-            aria-hidden="true"
-            className="absolute inset-y-0 w-px bg-line"
-            style={{ left: `${((index + 1) / (WORKDAY_HOURS.length - 1)) * 100}%` }}
-          />
-        ))}
+        {/* Una línea por hora; en las celdas estrechas (`dense`), cada 3 h. */}
+        {AXIS_HOURS.slice(1, -1)
+          .filter((hour) => !dense || (hour - AXIS.startHour) % 3 === 0)
+          .map((hour) => (
+            <span
+              key={hour}
+              aria-hidden="true"
+              className="absolute inset-y-0 w-px bg-line"
+              style={{ left: `${((hour - AXIS.startHour) / (AXIS.endHour - AXIS.startHour)) * 100}%` }}
+            />
+          ))}
         <ol className="contents">
           {entries.map((entry) =>
             entry.kind === "order" ? (
@@ -200,10 +246,10 @@ export function PlanTimeline({
         </ol>
       </div>
 
-      {outside.length > 0 ? (
+      {showOutside && outside.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
           <span className={cn("text-[0.625rem] font-semibold text-muted-foreground", dense && "sr-only")}>
-            Fuera de jornada:
+            Fuera de horario:
           </span>
           <ul className="flex min-w-0 flex-wrap gap-1">
             {outside.map((order) => (

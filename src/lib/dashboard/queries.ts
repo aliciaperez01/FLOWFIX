@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/auth/session";
 import { logServerError } from "@/lib/errors/log";
-import { entriesForDay, type PlanningEntry } from "@/lib/planning/board";
+import { entriesForDay, technicianShiftOn, type PlanningEntry } from "@/lib/planning/board";
 import { getPlanningSource } from "@/lib/planning/queries";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -207,6 +207,8 @@ export async function getWeekBoard(monday: string, today: string): Promise<WeekB
  * tiene en curso una orden de hoy (o de varios días que abarca hoy);
  * «Asignada» si tiene órdenes hoy y aún no ha iniciado ninguna; «Libre» si
  * no tiene. Guard en `getPlanningSource` (RN-05).
+ * Desde #65 (F-PLAN-3) solo cuentan los técnicos con turno hoy (semana tipo +
+ * excepciones); los que descansan no aparecen.
  */
 export type TechnicianDayState = "in_progress" | "assigned" | "free";
 
@@ -222,6 +224,7 @@ export async function getTechniciansToday(today: string): Promise<TechnicianDay[
   const { orders, technicians } = await getPlanningSource(today, 1);
   const entries = entriesForDay(today, orders);
   return technicians
+    .filter((technician) => technicianShiftOn(technician, today) !== null)
     .map(({ id, name }) => {
       const own = entries.filter((order) => order.technician_id === id);
       const state: TechnicianDayState = own.some((order) => order.status === "in_progress")
