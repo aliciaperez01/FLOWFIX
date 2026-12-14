@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { orderAmounts } from "@/lib/billing/money";
 import type { ServiceRow, WorkOrderBilling } from "@/lib/billing/queries";
 import { QuoteLinesTable, TotalsList } from "./quote-totals";
 import { WorkOrderLinesDialog } from "./work-order-lines-dialog";
@@ -8,7 +9,9 @@ import { WorkOrderLinesDialog } from "./work-order-lines-dialog";
  * «Servicios e importe» del detalle de orden del admin (F-OT-7). Solo admin
  * (RN-07): la página la monta tras requireRole('admin') y getWorkOrderBilling
  * vuelve a comprobarlo. Editable mientras la orden no esté completada ni
- * cancelada; en esas, solo lectura (la BD lo garantiza, #56).
+ * cancelada; en esas, solo lectura (la BD lo garantiza, #56). Si la orden es de
+ * sábado o domingo (scheduled_start leído de la BD por getWorkOrder), el recargo
+ * (RN-10) va como línea calculada y entra en el total, igual que en earnings_series.
  */
 export function WorkOrderBillingSection({
   order,
@@ -16,13 +19,14 @@ export function WorkOrderBillingSection({
   services,
   idPrefix = "work-order",
 }: {
-  order: { id: string; code: string; status: string; client_id: string };
+  order: { id: string; code: string; status: string; client_id: string; scheduled_start?: string | null };
   billing: WorkOrderBilling;
   services: ServiceRow[];
   idPrefix?: string;
 }) {
   const headingId = `${idPrefix}-billing-heading`;
   const editable = order.status !== "completed" && order.status !== "cancelled";
+  const amounts = orderAmounts(billing.lines, order.scheduled_start);
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-panel p-4">
@@ -47,8 +51,12 @@ export function WorkOrderBillingSection({
           <WorkOrderLinesDialog orderId={order.id} orderCode={order.code} lines={billing.lines} services={services} />
         ) : null}
       </div>
-      <QuoteLinesTable lines={billing.lines} label={`Servicios de la orden ${order.code}`} />
-      {billing.lines.length > 0 ? <TotalsList amounts={billing.amounts} /> : null}
+      <QuoteLinesTable
+        lines={billing.lines}
+        label={`Servicios de la orden ${order.code}`}
+        surcharge={amounts.surcharge}
+      />
+      {billing.lines.length > 0 ? <TotalsList amounts={amounts.total} /> : null}
       {editable ? null : (
         <p className="text-xs text-muted-foreground">
           La orden está {order.status === "completed" ? "completada" : "cancelada"}: sus servicios ya no se pueden

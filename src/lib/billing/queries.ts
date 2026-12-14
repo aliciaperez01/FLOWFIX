@@ -103,6 +103,7 @@ export async function listQuotes(filters: QuoteFilters): Promise<QuoteRow[]> {
 
 export type WorkOrderBilling = {
   lines: QuoteLineRow[];
+  /* Suma de las líneas de servicio (sin el recargo de fin de semana: ver orderAmounts). */
   amounts: BillingAmounts;
   /* Presupuesto aceptado del que nace la orden (F-PRE-3), si existe. */
   quote: { id: string; code: string } | null;

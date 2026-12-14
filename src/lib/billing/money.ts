@@ -43,6 +43,57 @@ export function totalAmounts(lines: readonly BillingLineInput[]): BillingAmounts
   );
 }
 
+/*
+ * Recargo de fin de semana (RN-10, F-PRE-5). Única constante en código; en la BD,
+ * weekend_surcharge_rate(). Orden programada en sábado o domingo (Europe/Madrid):
+ * recargo = round(base × 25 / 100) y su IVA = round(IVA × 25 / 100), sobre los
+ * totales de las líneas (misma fórmula que earnings_series).
+ */
+export const WEEKEND_SURCHARGE_RATE = 25;
+
+const MADRID_WEEKDAY = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Madrid", weekday: "short" });
+
+/* ¿`scheduled_start` (ISO) cae en sábado o domingo en Europe/Madrid? Sin fecha → false. */
+export function isWeekendOrder(scheduledStart: string | null | undefined): boolean {
+  if (!scheduledStart) return false;
+  const ms = new Date(scheduledStart).getTime();
+  if (Number.isNaN(ms)) return false;
+  const weekday = MADRID_WEEKDAY.format(ms);
+  return weekday === "Sat" || weekday === "Sun";
+}
+
+/* Recargo de unos totales (siempre calculado: la vista decide si aplica). */
+export function weekendSurchargeAmounts(amounts: BillingAmounts): BillingAmounts {
+  const base = roundDiv(amounts.base_cents * WEEKEND_SURCHARGE_RATE, 100);
+  const vat = roundDiv(amounts.vat_cents * WEEKEND_SURCHARGE_RATE, 100);
+  return { base_cents: base, vat_cents: vat, total_cents: base + vat };
+}
+
+export type OrderAmounts = {
+  /* Suma de las líneas de servicio. */
+  lines: BillingAmounts;
+  /* Recargo de fin de semana; null si la orden no es de fin de semana. */
+  surcharge: BillingAmounts | null;
+  /* Líneas + recargo. */
+  total: BillingAmounts;
+};
+
+/* Importe de una orden: líneas + recargo de fin de semana (RN-10). */
+export function orderAmounts(lines: readonly BillingLineInput[], scheduledStart: string | null | undefined): OrderAmounts {
+  const linesTotal = totalAmounts(lines);
+  if (!isWeekendOrder(scheduledStart)) return { lines: linesTotal, surcharge: null, total: linesTotal };
+  const surcharge = weekendSurchargeAmounts(linesTotal);
+  return {
+    lines: linesTotal,
+    surcharge,
+    total: {
+      base_cents: linesTotal.base_cents + surcharge.base_cents,
+      vat_cents: linesTotal.vat_cents + surcharge.vat_cents,
+      total_cents: linesTotal.total_cents + surcharge.total_cents,
+    },
+  };
+}
+
 const EUR = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" });
 const PERCENT = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 const QUANTITY = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2, useGrouping: "always" });

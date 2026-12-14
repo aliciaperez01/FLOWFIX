@@ -1,4 +1,11 @@
-import { formatMoney, formatQuantity, formatVat, lineAmounts, type BillingAmounts } from "@/lib/billing/money";
+import {
+  WEEKEND_SURCHARGE_RATE,
+  formatMoney,
+  formatQuantity,
+  formatVat,
+  lineAmounts,
+  type BillingAmounts,
+} from "@/lib/billing/money";
 import type { QuoteLineRow } from "@/lib/billing/queries";
 
 /* Base imponible, IVA y total (cifras tabulares). */
@@ -17,13 +24,21 @@ export function TotalsList({ amounts }: { amounts: BillingAmounts }) {
   );
 }
 
-/* Líneas congeladas de un presupuesto o una orden (solo lectura, RN-08). */
+/* Rótulo de la línea calculada del recargo (RN-10): «Recargo fin de semana (25 %)». */
+export const WEEKEND_SURCHARGE_LABEL = `Recargo fin de semana (${formatVat(WEEKEND_SURCHARGE_RATE)})`;
+
+/*
+ * Líneas congeladas de un presupuesto o una orden (solo lectura, RN-08).
+ * `surcharge`: recargo de fin de semana de la orden (RN-10), como línea calculada al final.
+ */
 export function QuoteLinesTable({
   lines,
   label = "Líneas del presupuesto",
+  surcharge = null,
 }: {
   lines: QuoteLineRow[];
   label?: string;
+  surcharge?: BillingAmounts | null;
 }) {
   if (lines.length === 0) {
     return <p className="text-sm text-muted-foreground">Sin líneas.</p>;
@@ -59,6 +74,29 @@ export function QuoteLinesTable({
               <td className="px-3 py-2 text-right text-text-strong">{formatMoney(lineAmounts(line).base_cents)}</td>
             </tr>
           ))}
+          {surcharge ? (
+            <tr className="bg-surface">
+              <th scope="row" className="px-3 py-2 text-left font-normal break-words text-text-strong">
+                {WEEKEND_SURCHARGE_LABEL}
+                <span className="block text-xs text-muted-foreground">
+                  Calculado automáticamente · IVA del recargo {formatMoney(surcharge.vat_cents)}
+                </span>
+              </th>
+              <td className="px-3 py-2 text-right text-muted-foreground">
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">No aplica</span>
+              </td>
+              <td className="px-3 py-2 text-right text-muted-foreground">
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">No aplica</span>
+              </td>
+              <td className="px-3 py-2 text-right text-muted-foreground">
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">No aplica</span>
+              </td>
+              <td className="px-3 py-2 text-right text-text-strong">{formatMoney(surcharge.base_cents)}</td>
+            </tr>
+          ) : null}
         </tbody>
       </table>
     </div>
