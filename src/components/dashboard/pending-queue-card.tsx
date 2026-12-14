@@ -1,33 +1,34 @@
 "use client";
 
+import { useId, useState } from "react";
 
 import { BentoCard, BentoStat } from "@/components/flow/bento";
+import { CollapseToggle } from "@/components/flow/collapse-toggle";
 import { PriorityChip } from "@/components/flow/priority";
 import { WorkOrderAssignDialog } from "@/components/work-orders/work-order-assign-dialog";
 import type { PendingQueue } from "@/lib/dashboard/queries";
+import { COLLAPSED_ROWS } from "@/lib/planning/board";
 import { useCalendarDialog } from "./calendar-context";
 import { CalendarDialogProvider } from "./calendar-dialog";
 import { formatDateTime } from "@/lib/work-orders/dates";
-import type { WorkOrderOption } from "@/lib/work-orders/queries";
 import { cn } from "@/lib/utils";
 import { TruncatedText } from "@/components/flow/truncated-text";
 
 /*
- * Pendientes de asignar (§6.4): total y las 5 siguientes (urgentes primero,
+ * Pendientes de asignar (§6.4): total y las siguientes (urgentes primero,
  * luego por fecha) con «Asignar» (diálogo existente; la acción revalida el panel).
+ * Con más de 6, plegada a 6 con «Ver todos (n)» / «Ver menos» (§6.4, #64).
  * Al pasar el ratón o con el foco dentro (#41), la fila se eleva, su borde se
  * ilumina y aparece la descripción breve (sin movimiento con reduced-motion).
  * Toda la fila abre el detalle en el modal (botón con superposición, patrón
  * «stretched»); «Asignar» es un control hermano por encima y no abre el modal.
  */
-export function PendingQueueCard({
-  pending,
-  technicians,
-}: {
-  pending: PendingQueue;
-  technicians: WorkOrderOption[];
-}) {
+export function PendingQueueCard({ pending }: { pending: PendingQueue }) {
   const labelId = "pending-queue-label";
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const collapsible = pending.next.length > COLLAPSED_ROWS;
+  const visible = expanded || !collapsible ? pending.next : pending.next.slice(0, COLLAPSED_ROWS);
 
   return (
     <BentoCard aria-labelledby={labelId}>
@@ -36,8 +37,8 @@ export function PendingQueueCard({
       {pending.next.length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay órdenes pendientes de asignar.</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Siguientes órdenes pendientes">
-          {pending.next.map((order) => (
+        <ul id={listId} className="flex flex-col gap-2" aria-label="Siguientes órdenes pendientes">
+          {visible.map((order) => (
             <li
               key={order.id}
               className={cn(
@@ -60,10 +61,7 @@ export function PendingQueueCard({
                 {formatDateTime(order.scheduled_start) ?? "Sin fecha"}
               </p>
               <div className="relative z-10 col-start-3 row-start-2 justify-self-end min-[561px]:row-span-2 min-[561px]:row-start-1">
-                <WorkOrderAssignDialog
-                  order={{ ...order, technician_id: null }}
-                  technicians={technicians}
-                />
+                <WorkOrderAssignDialog order={{ ...order, technician_id: null }} />
               </div>
               {order.description ? (
                 <div className="col-span-3 grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-out group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-hover:grid-rows-[1fr] group-hover:opacity-100">
@@ -76,6 +74,14 @@ export function PendingQueueCard({
           ))}
         </ul>
       )}
+      {collapsible ? (
+        <CollapseToggle
+          expanded={expanded}
+          total={pending.next.length}
+          controls={listId}
+          onToggle={() => setExpanded((open) => !open)}
+        />
+      ) : null}
       </CalendarDialogProvider>
     </BentoCard>
   );

@@ -1,4 +1,11 @@
-import type { DayPlan, PlanningEntry, TechnicianPlan, TechnicianState } from "@/lib/planning/board";
+import {
+  COLLAPSED_ROWS,
+  filterRows,
+  type DayPlan,
+  type PlanningEntry,
+  type TechnicianPlan,
+  type TechnicianState,
+} from "@/lib/planning/board";
 import { occupiedOnDay, shiftBounds, type Interval } from "@/lib/planning/slots";
 import type { ShiftKind } from "@/lib/shifts/shifts";
 
@@ -20,6 +27,8 @@ export type WorkloadBar = {
   inactive: boolean;
   counts: Record<WorkloadStatus, number>;
   total: number;
+  /* Vista Día (#64): la columna se oculta con la lista plegada (mismo plegado que las filas). */
+  collapsed?: boolean;
 };
 
 export type WorkloadChart = {
@@ -45,16 +54,22 @@ function countStatuses(orders: readonly PlanningEntry[]) {
   return { counts, pending, total: counts.assigned + counts.in_progress + counts.completed };
 }
 
-/* Vista Día: una columna por técnico (activos e inactivos con órdenes). */
-export function dayWorkload(plan: DayPlan): WorkloadChart {
-  let pending = 0;
-  const bars: WorkloadBar[] = [];
-  for (const { row, orders } of plan.rows) {
-    const { counts, pending: rowPending, total } = countStatuses(orders);
-    pending += rowPending;
-    if (row.id === null) continue;
-    bars.push({ key: row.id, label: row.name, isToday: false, inactive: row.inactive, counts, total });
-  }
+/*
+ * Vista Día: una columna por técnico (activos e inactivos con órdenes). Desde #64
+ * sigue el filtro `?status=` (`state`), el orden y el plegado a 6 de las filas del
+ * calendario (`filterRows`): activos primero, luego inactivos (solo con «Todos»).
+ */
+export function dayWorkload(plan: DayPlan, state: TechnicianState | null = null): WorkloadChart {
+  const pending = plan.rows.reduce((acc, { orders }) => acc + countStatuses(orders).pending, 0);
+  const { technicians, inactive, activeLimit } = filterRows(plan.rows, state);
+  const bar = ({ row, orders }: DayPlan["rows"][number], collapsed: boolean): WorkloadBar => {
+    const { counts, total } = countStatuses(orders);
+    return { key: row.id ?? "", label: row.name, isToday: false, inactive: row.inactive, counts, total, collapsed };
+  };
+  const bars = [
+    ...technicians.map((row, index) => bar(row, index >= activeLimit)),
+    ...inactive.map((row, index) => bar(row, index >= COLLAPSED_ROWS)),
+  ];
   return { by: "technician", bars, total: sum(bars), pending, weekend: 0 };
 }
 

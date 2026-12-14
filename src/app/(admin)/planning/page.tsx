@@ -113,7 +113,7 @@ export default async function PlanningPage({
     );
     charts = (
       <>
-        <WorkloadChartCard chart={dayWorkload(plan)} rangeLabel="este día" />
+        <WorkloadChartCard chart={dayWorkload(plan, state)} rangeLabel="este día" filtered={state !== null} />
         <DayAvailabilityCard data={dayAvailability(plan)} state={state} limit={filterRows(plan.rows, state).activeLimit} />
       </>
     );
