@@ -262,7 +262,7 @@ as $$
                         date_trunc('week', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'))
 $$;
 
--- Plan de órdenes 6–60. off = día laborable relativo (null = sin fecha); rel = horas antes de
+-- Plan de órdenes 6–62. off = día laborable relativo (null = sin fecha); rel = horas antes de
 -- now() para las que están en curso hoy; span = días laborables extra (órdenes de varios días).
 -- tech = n.º de técnico (b000-…), null = sin asignar. status = estado final.
 create temp table seed_orders (
@@ -331,12 +331,16 @@ insert into seed_orders values
   (57, 11, null, 'Revisión de horno de convección', 'El cliente lo resuelve con el fabricante', 'low', 'cancelled', 2, '09:00', 2, 0, null, null),
   (58,  7, 4, 'Revisión de montacargas', 'Aplazada por el cliente', 'medium', 'cancelled', 3, '12:00', 2, 0, null, null),
   (59, 21, null, 'Cableado de sala de reuniones', null, 'low', 'cancelled', null, null, null, 0, null, null),
-  (60, 10, 5, 'Purgado de circuito de calefacción', null, 'low', 'cancelled', -3, '09:00', 2, 0, null, null);
+  (60, 10, 5, 'Purgado de circuito de calefacción', null, 'low', 'cancelled', -3, '09:00', 2, 0, null, null),
+  -- Fin de semana (recargo del 25 %, RN-10, #66). Fechas fijadas abajo (sábado anterior y siguiente);
+  -- técnicos de tarde que trabajan el sábado (8: libra mié–jue; 7: libra lun–mar).
+  (61, 22, 8, 'Avería de cámara frigorífica en sábado', 'Servicio de urgencia en fin de semana', 'urgent', 'completed', null, '16:00', 3, 0, null, 'Sustituido presostato y recuperada la temperatura.'),
+  (62,  3, 7, 'Revisión de climatización del salón de eventos', 'Antes de un evento del domingo', 'high', 'assigned', null, '16:00', 2, 0, null, null);
 
 -- Tipo de cada orden (#53), coherente con el título.
 alter table seed_orders add column type public.work_order_type not null default 'other';
 update seed_orders set type = case
-  when n in (6, 10, 12, 14, 17, 20, 23, 26, 27, 29, 32, 34, 37, 42, 46, 47, 52, 54, 56, 60) then 'hvac'
+  when n in (6, 10, 12, 14, 17, 20, 23, 26, 27, 29, 32, 34, 37, 42, 46, 47, 52, 54, 56, 60, 61, 62) then 'hvac'
   when n in (7, 11, 16, 19, 24, 28, 33, 36, 41, 45, 49, 53) then 'electrical'
   when n in (9, 13, 18, 22, 31, 35, 40, 44, 48, 50) then 'plumbing'
   when n in (15, 25, 38, 51, 55, 59) then 'telecom'
@@ -364,6 +368,17 @@ update seed_orders set s_end = case
   when span > 0 then (pg_temp.wd_block(off, span) + span + time '15:00') at time zone 'Europe/Madrid'
   else s_start + dur * interval '1 hour'
 end;
+
+-- Órdenes de fin de semana (#66): sábado de la semana anterior (61, ya completada) y sábado de la
+-- semana siguiente (62), en el turno de tarde (14:00–22:00) de su técnico (RN-09).
+update seed_orders s set
+  s_start = (d.day + s.hh) at time zone 'Europe/Madrid',
+  s_end   = (d.day + s.hh) at time zone 'Europe/Madrid' + s.dur * interval '1 hour'
+from (values
+  (61, date_trunc('week', now() at time zone 'Europe/Madrid')::date - 2),
+  (62, date_trunc('week', now() at time zone 'Europe/Madrid')::date + 12)
+) as d(n, day)
+where s.n = d.n;
 
 -- ---------------------------------------------------------------------------
 -- Órdenes de trabajo
@@ -404,7 +419,7 @@ begin
      'Instalación de enchufes', null, 'medium', 'electrical', 'pending',
      null, null, v_admin);
 
-  -- Órdenes 6–60. created_at: unos días antes de la fecha prevista (o de hoy).
+  -- Órdenes 6–62. created_at: unos días antes de la fecha prevista (o de hoy).
   insert into public.work_orders
     (id, client_id, technician_id, title, description, priority, type, status,
      scheduled_start, scheduled_end, created_by, created_at)
@@ -550,7 +565,9 @@ insert into seed_wo_lines values
   (42, 1, 1, 1), (42, 2, 24, 2), (42, 3, 24, 3), (42, 4, 6, 4),
   (47, 1, 1, 1), (47, 2, 8, 2),
   (51, 1, 1, 1),
-  (53, 2, 3, 1);
+  (53, 2, 3, 1),
+  (61, 1, 1, 1), (61, 2, 2, 2),
+  (62, 4, 3, 1), (62, 2, 1, 2);
 
 insert into public.work_order_lines
   (work_order_id, service_id, description, quantity, unit_price_cents, vat_rate, position, created_at)

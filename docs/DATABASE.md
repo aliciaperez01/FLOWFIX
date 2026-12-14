@@ -242,6 +242,7 @@ Trigger BEFORE INSERT/DELETE: la orden debe estar `in_progress` y asignada a qui
 
 ### Recargo de fin de semana (RN-10)
 Sin columna nueva: `weekend_surcharge_rate()` (función inmutable, devuelve 25) y `is_weekend_order(scheduled_start)` (sábado/domingo en Europe/Madrid). Recargo de la orden = `round(base × 25 / 100)` y su IVA = `round(iva × 25 / 100)`, calculados en la misma fórmula de BD y de `src/lib/billing`. `earnings_series` lo incluye. Como las órdenes `completed` no cambian de fecha, el recargo queda congelado al completarse (RN-08).
+Detalles (#66): `is_weekend_order` es STABLE (depende de la zona horaria); la fórmula vive en la auxiliar `weekend_surcharge_cents(importe, scheduled_start)` (0 si no es fin de semana), y en código en `src/lib/billing/money.ts` (`WEEKEND_SURCHARGE_RATE`, `orderAmounts`). En «Servicios e importe» el recargo es una línea calculada sobre los totales de la orden (base en Base; su IVA en el texto secundario y en el total). Migración `20261214200000_weekend_surcharge.sql`.
 
 ## 4. Lógica en base de datos (prevista)
 

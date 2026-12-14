@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { getDashboardData, getDashboardSummary, getTechniciansToday, getEarningsChart, getOrdersByType } = await import("@/lib/dashboard/queries");
-const { lineAmounts } = await import("@/lib/billing/money");
+const { orderAmounts, weekendSurchargeAmounts } = await import("@/lib/billing/money");
 const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
 const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
   "@/lib/work-orders/dates"
@@ -277,7 +277,7 @@ describe("Issue #31 · getDashboardData", () => {
     expect(Object.keys(summary).sort()).toEqual(["inProgress", "pending", "technicians"]); // F2: «Completadas · semana» ya no está en el panel
   });
 
-  it("E3 (#49 F-PAN-1): ganancias (base sin IVA de completadas por completed_at) y completadas por Día/Semana/Mes en Madrid = earnings_series = BD", async () => {
+  it("E3 (#49 F-PAN-1, #66 RN-10): ganancias (base sin IVA + recargo de fin de semana de completadas por completed_at) y completadas por Día/Semana/Mes en Madrid = earnings_series = BD", async () => {
     const today = zonedTodayKey();
     const monday = startOfWeekKey(today);
     // Propia: orden con líneas (2 × 33,33 € al 21 %, base 66,66 €) completada ahora; otra con líneas cancelada no cuenta.
@@ -291,6 +291,12 @@ describe("Issue #31 · getDashboardData", () => {
     };
     await complete(await signIn("tecnico1@flow.local"), await withLines({ status: "assigned", technician_id: SEED.tech1 }));
     await cancel(await withLines({}));
+    // #66: otra completada ahora, programada el sábado anterior (Madrid): base 6666 + recargo round(6666×25/100) = 1667.
+    const weekendId = await withLines({ status: "assigned", technician_id: SEED.tech1 });
+    await complete(await signIn("tecnico1@flow.local"), weekendId);
+    const saturday = addDaysToKey(monday, -2);
+    forceSchedule(weekendId, madridToIso(`${saturday}T10:00`), madridToIso(`${saturday}T12:00`));
+    expect(weekendSurchargeAmounts({ base_cents: 6666, vat_cents: 0, total_cents: 6666 }).base_cents).toBe(1667);
 
     const add = (m: string, n: number) => {
       const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
@@ -308,15 +314,17 @@ describe("Issue #31 · getDashboardData", () => {
       const to = zonedMidnightToIso(buckets[buckets.length - 1][1]);
       // Cálculo independiente desde las tablas (fórmula DATABASE §3, base sin IVA) y la RPC de referencia.
       const direct = async () => {
-        const { data: done } = await admin.from("work_orders").select("id, completed_at").eq("status", "completed").gte("completed_at", from).lt("completed_at", to).limit(10000);
+        const { data: done } = await admin.from("work_orders").select("id, completed_at, scheduled_start").eq("status", "completed").gte("completed_at", from).lt("completed_at", to).limit(10000);
         const ids = (done ?? []).map((o) => o.id);
         const lines: { work_order_id: string; quantity: number; unit_price_cents: number; vat_rate: number }[] = [];
         for (let i = 0; i < ids.length; i += 200) {
           const { data } = await admin.from("work_order_lines").select("work_order_id, quantity, unit_price_cents, vat_rate").in("work_order_id", ids.slice(i, i + 200));
           lines.push(...(data ?? []));
         }
-        const baseOf = new Map<string, number>();
-        for (const l of lines) baseOf.set(l.work_order_id, (baseOf.get(l.work_order_id) ?? 0) + lineAmounts({ quantity: Number(l.quantity), unit_price_cents: l.unit_price_cents, vat_rate: Number(l.vat_rate) }).base_cents);
+        const linesOf = new Map<string, { quantity: number; unit_price_cents: number; vat_rate: number }[]>();
+        for (const l of lines) linesOf.set(l.work_order_id, [...(linesOf.get(l.work_order_id) ?? []), { quantity: Number(l.quantity), unit_price_cents: l.unit_price_cents, vat_rate: Number(l.vat_rate) }]);
+        // Base de la orden + recargo de fin de semana (RN-10) según su scheduled_start.
+        const baseOf = new Map((done ?? []).map((o) => [o.id, orderAmounts(linesOf.get(o.id) ?? [], o.scheduled_start).total.base_cents]));
         const inBucket = (o: { completed_at: string | null }, [a, b]: readonly string[]) => { const k = zonedDateKey(o.completed_at as string)!; return k >= a && k < b; };
         const { data: rpc, error } = await admin.rpc("earnings_series", { p_from: from, p_to: to, p_bucket: range });
         if (error) throw new Error(error.message);
@@ -343,9 +351,9 @@ describe("Issue #31 · getDashboardData", () => {
       expect(chart.periods.map((p) => p.earningsCents), `${range} ganancias = BD (sin IVA)`).toEqual(after.earnings);
       expect(chart.periods.map((p) => p.completed), `${range} completadas = BD`).toEqual(after.completed);
       if (range !== "day") expect(chart.periods.at(-1)!.isCurrent, "el último periodo es el actual").toBe(true);
-      // La propia (base 6666 c, no 8066 con IVA) entra en el periodo actual.
+      // Las propias (6666 c, no 8066 con IVA; y 6666 + 1667 de recargo) entran en el periodo actual.
       const current = chart.periods.find((p) => p.isCurrent);
-      if (current) expect(current.earningsCents).toBeGreaterThanOrEqual(6666);
+      if (current) expect(current.earningsCents).toBeGreaterThanOrEqual(6666 + 6666 + 1667);
     }
   });
 
