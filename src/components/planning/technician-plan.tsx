@@ -1,27 +1,24 @@
 import { BentoCard } from "@/components/flow/bento";
-import { filterRows } from "@/components/planning/day-plan";
-import { PlanTimeline } from "@/components/planning/plan-items";
 import { ExpandableRows } from "@/components/planning/planning-rows";
+import { TechnicianDayCell } from "@/components/planning/technician-day-cell";
 import { PlanningToolbar } from "@/components/planning/planning-toolbar";
 import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
-import { COLLAPSED_ROWS, type TechnicianCell, type TechnicianPlan, type TechnicianState } from "@/lib/planning/board";
-import { axisBounds } from "@/lib/planning/slots";
-import { SHIFT_LABEL } from "@/lib/shifts/shifts";
+import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
+import { COLLAPSED_ROWS, filterRows, type TechnicianPlan, type TechnicianState } from "@/lib/planning/board";
 import { formatDayLong, formatDayShort, formatWeekRange, startOfWeekKey } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
 
 const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 const STICKY = "sticky left-0 z-10 bg-surface";
-/* Ancho mínimo de cada día (7 días, #65) y alto de cada carril de la línea de tiempo. */
+/* Ancho mínimo de cada día (7 días, #65). */
 const DAY_MIN_REM = 6;
-const LANE_REM = 1;
 
 /*
  * Vista Técnico (§6.4, F-PLAN-3): tabla con una fila por técnico + «Sin
  * asignar» y una columna por día (los 7, #65). Disposición compacta (#53): la
  * tarjeta del técnico (contacto y estado en el día de referencia, #65) va
- * encima de sus celdas; cada celda es la carga del día y una línea de tiempo
- * 7:00–22:00 con huecos ≥ 1 h dentro del turno. Filtro por estado y lista
+ * encima de sus celdas; cada celda es compacta (n.º de órdenes o «Descanso» y
+ * ocupación del turno) y abre el detalle del día (TechnicianDayCell). Filtro por estado y lista
  * plegada a 6 técnicos. Si no cabe, scroll horizontal propio.
  */
 export function TechnicianPlanView({
@@ -47,10 +44,6 @@ export function TechnicianPlanView({
   const reference = plan.reference === plan.today ? "hoy" : `el ${formatDayLong(plan.reference)}`;
   const isCurrent = startOfWeekKey(plan.today) === plan.monday;
   const total = plan.days.reduce((sum, day) => sum + day.count, 0);
-  const max = Math.max(
-    1,
-    ...plan.rows.flatMap((row) => row.cells.map((cell) => cell.orders.length)),
-  );
   const columns = { gridTemplateColumns: `repeat(${plan.days.length}, minmax(0, 1fr))` };
 
   return (
@@ -66,8 +59,7 @@ export function TechnicianPlanView({
       />
 
       <ExpandableRows
-        total={technicians.length}
-        controls={regionId}
+        controls={`${regionId} ${AVAILABILITY_LIST_ID}`}
         toolbar={
           <>
             {filter}
@@ -141,14 +133,17 @@ export function TechnicianPlanView({
                 )}
                 style={columns}
               >
-                <div role="rowheader" className={cn(STICKY, "col-span-full")}>
+                {/* w-fit + máximo: más estrecha que la fila, para que sticky la deje fija al desplazar en horizontal. */}
+                <div role="rowheader" className={cn(STICKY, "col-span-full w-fit max-w-[min(100%,22rem)]")}>
                   <TechnicianCard
                     row={row}
                     count={countLabel(cells.reduce((sum, cell) => sum + cell.orders.length, 0))}
                   />
                 </div>
                 {cells.map((cell) => (
-                  <CellView key={cell.date} cell={cell} max={max} showShift={row.state !== null} />
+                  <div key={cell.date} role="cell" className="min-w-0">
+                    <TechnicianDayCell cell={cell} name={row.name} showShift={row.state !== null} />
+                  </div>
                 ))}
               </div>
             ))}
@@ -157,32 +152,5 @@ export function TechnicianPlanView({
       </div>
       </ExpandableRows>
     </BentoCard>
-  );
-}
-
-/* Celda: carga del día (n.º + barra) y el eje 7–22 en una línea de tiempo compacta; turno o descanso. */
-function CellView({ cell, max, showShift }: { cell: TechnicianCell; max: number; showShift: boolean }) {
-  const shiftText = showShift ? (cell.shift ? `Turno de ${SHIFT_LABEL[cell.shift].toLowerCase()}` : "Descanso") : null;
-  return (
-    <div role="cell" className="flex min-w-0 flex-col gap-0.5" title={shiftText ?? undefined}>
-      <span className="flex items-center gap-1.5 px-0.5 text-[0.625rem] leading-3.5 text-muted-foreground tabular-nums">
-        {shiftText ? <span className="sr-only">{shiftText}. </span> : null}
-        {showShift && !cell.shift && cell.orders.length === 0 ? "Descanso" : countLabel(cell.orders.length)}
-        <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-          <span
-            className="block h-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"
-            style={{ width: `${(cell.orders.length / max) * 100}%` }}
-          />
-        </span>
-      </span>
-      <PlanTimeline
-        orders={cell.orders}
-        slots={cell.slots}
-        bounds={axisBounds(cell.date)}
-        laneRem={LANE_REM}
-        dense
-        className="flex-1"
-      />
-    </div>
   );
 }

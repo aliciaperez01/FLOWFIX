@@ -3,11 +3,15 @@ import { AXIS_HOURS as HOURS, PlanTimeline } from "@/components/planning/plan-it
 import { ExpandableRows } from "@/components/planning/planning-rows";
 import { PlanningToolbar } from "@/components/planning/planning-toolbar";
 import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
-import { COLLAPSED_ROWS, type DayPlan, type DayRow, type TechnicianState } from "@/lib/planning/board";
+import { COLLAPSED_ROWS, filterRows, type DayPlan, type DayRow, type TechnicianState } from "@/lib/planning/board";
 import { axisBounds, type Interval } from "@/lib/planning/slots";
 import { SHIFT_LABEL } from "@/lib/shifts/shifts";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
+
+/* Se mantiene la exportación desde aquí (la usan los tests de #65). */
+export { filterRows };
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -21,16 +25,6 @@ const countLabel = (n: number) => (n === 1 ? "1 orden" : `${n} órdenes`);
 const MIN_WIDTH = "min-w-[36rem]";
 const STICKY = "sticky left-0 z-10 bg-surface";
 
-/*
- * Filas visibles con el filtro de estado: técnicos activos (filtrados y
- * plegables a 6) y filas fijas, siempre visibles porque tienen órdenes que
- * reasignar: inactivos con órdenes (solo en «Todos») y «Sin asignar».
- */
-export function filterRows<T extends { row: DayRow["row"] }>(rows: readonly T[], state: TechnicianState | null) {
-  const technicians = rows.filter(({ row }) => row.state !== null && (state === null || row.state === state));
-  const unassigned = rows.filter(({ row }) => row.id === null || (row.inactive && state === null));
-  return { technicians, unassigned };
-}
 
 /*
  * Vista Día (§6.4, F-PLAN-3): una franja por técnico + «Sin asignar» sobre el
@@ -74,8 +68,7 @@ export function DayPlanView({
       />
 
       <ExpandableRows
-        total={technicians.length}
-        controls={regionId}
+        controls={`${regionId} ${AVAILABILITY_LIST_ID}`}
         toolbar={
           <>
             {filter}
@@ -95,14 +88,15 @@ export function DayPlanView({
       >
         <div className={cn(MIN_WIDTH, "px-1 pb-0.5")} aria-hidden="true">
           <div className="relative h-4">
-            {HOURS.map((hour, index) => (
+            {/* Eje de 15 h (#65): una etiqueta cada 2 h para que no se solapen; las líneas siguen siendo horarias. */}
+            {HOURS.filter((_, index) => index % 2 === 0).map((hour) => (
               <span
                 key={hour}
                 className={cn(
                   "absolute top-0 font-mono text-[0.625rem] text-muted-foreground tabular-nums",
-                  index === 0 ? "" : index === HOURS.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
+                  hour === HOURS[0] ? "" : hour === HOURS[HOURS.length - 1] ? "-translate-x-full" : "-translate-x-1/2",
                 )}
-                style={{ left: `${(index / (HOURS.length - 1)) * 100}%` }}
+                style={{ left: `${((hour - HOURS[0]) / (HOURS[HOURS.length - 1] - HOURS[0])) * 100}%` }}
               >
                 {pad(hour)}:00
               </span>

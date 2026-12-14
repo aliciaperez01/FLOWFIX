@@ -1,4 +1,4 @@
-import type { DayPlan, PlanningEntry, TechnicianPlan } from "@/lib/planning/board";
+import type { DayPlan, PlanningEntry, TechnicianPlan, TechnicianState } from "@/lib/planning/board";
 import { occupiedOnDay, shiftBounds, type Interval } from "@/lib/planning/slots";
 import type { ShiftKind } from "@/lib/shifts/shifts";
 
@@ -119,14 +119,18 @@ export type DayAvailability = {
   rows: DayAvailabilityRow[];
   /* Técnicos activos sin turno ese día (descanso): libres de turno. */
   rest: { id: string; name: string }[];
+  /* Todos los técnicos activos en el orden de las filas del plan, con su estado (filtro y plegado, #65). */
+  order: { id: string; state: TechnicianState }[];
 };
 
 /* Vista Día: franja del turno de cada técnico activo con ocupado/libre; los que descansan, aparte. */
 export function dayAvailability(plan: DayPlan): DayAvailability {
   const rows: DayAvailabilityRow[] = [];
   const rest: { id: string; name: string }[] = [];
+  const order: { id: string; state: TechnicianState }[] = [];
   for (const { row, orders, shift } of plan.rows) {
-    if (row.id === null || row.inactive) continue;
+    if (row.id === null || row.inactive || row.state === null) continue;
+    order.push({ id: row.id, state: row.state });
     const day = shift ? busyOnDay(plan.date, orders, shift) : null;
     if (!shift || !day) {
       rest.push({ id: row.id, name: row.name });
@@ -145,12 +149,13 @@ export function dayAvailability(plan: DayPlan): DayAvailability {
       freeMinutes: day.shiftMinutes - day.busyMinutes,
     });
   }
-  return { date: plan.date, rows, rest };
+  return { date: plan.date, rows, rest, order };
 }
 
 /* `percent` = ocupado / horas de turno; null si ese día descansa. */
 export type WeekAvailabilityCell = { date: string; busyMinutes: number; percent: number | null };
-export type WeekAvailabilityRow = { id: string; name: string; cells: WeekAvailabilityCell[] };
+/* `state`: estado del técnico en el día de referencia (filtro y plegado, #65). */
+export type WeekAvailabilityRow = { id: string; name: string; state: TechnicianState; cells: WeekAvailabilityCell[] };
 export type WeekAvailability = {
   days: { date: string; isToday: boolean }[];
   rows: WeekAvailabilityRow[];
@@ -162,10 +167,11 @@ export function weekAvailability(plan: TechnicianPlan): WeekAvailability {
   return {
     days: columns.map(({ date, isToday }) => ({ date, isToday })),
     rows: plan.rows
-      .filter(({ row }) => row.id !== null && !row.inactive)
+      .filter(({ row }) => row.id !== null && !row.inactive && row.state !== null)
       .map(({ row, cells }) => ({
         id: row.id as string,
         name: row.name,
+        state: row.state as TechnicianState,
         cells: columns.map(({ date, index }) => {
           const day = busyOnDay(date, cells[index].orders, cells[index].shift);
           return day

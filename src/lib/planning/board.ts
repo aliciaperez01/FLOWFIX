@@ -203,6 +203,17 @@ function buildRows(
   ] satisfies PlanningRow[];
 }
 
+/*
+ * Filas visibles con el filtro de estado: técnicos activos (filtrados y
+ * plegables a 6) y filas fijas, siempre visibles porque tienen órdenes que
+ * reasignar: inactivos con órdenes (solo en «Todos») y «Sin asignar».
+ */
+export function filterRows<T extends { row: PlanningRow }>(rows: readonly T[], state: TechnicianState | null) {
+  const technicians = rows.filter(({ row }) => row.state !== null && (state === null || row.state === state));
+  const unassigned = rows.filter(({ row }) => row.id === null || (row.inactive && state === null));
+  return { technicians, unassigned };
+}
+
 const ofRow = (row: PlanningRow) => (order: PlanningOrder) => order.technician_id === row.id;
 
 /* Turno de la fila en `date` (solo técnicos activos). */

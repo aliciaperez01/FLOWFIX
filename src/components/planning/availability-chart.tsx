@@ -1,4 +1,6 @@
 import { BentoCard } from "@/components/flow/bento";
+import { EXTRA_ROW_CLASS } from "@/components/planning/technician-card";
+import { COLLAPSED_ROWS, type TechnicianState } from "@/lib/planning/board";
 import {
   formatMinutes,
   type DayAvailability,
@@ -7,6 +9,9 @@ import {
 import { SHIFT_LABEL } from "@/lib/shifts/shifts";
 import { formatDayLong, formatDayShort } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
+
+/* Lista de la Disponibilidad: la pliega el mismo «Ver todos» que las filas (aria-controls). */
+export const AVAILABILITY_LIST_ID = "planning-availability-list";
 
 /* Nombre de pila para la rejilla estrecha de 7 días (el completo va en el title y en la tabla). */
 const DAY_LETTER = ["L", "M", "X", "J", "V", "S", "D"];
@@ -39,39 +44,55 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 /*
  * Disponibilidad, vista Día (#42, §6.4, F-PLAN-3): franja del turno de cada
- * técnico con turno ese día, con lo ocupado y lo libre, y las horas libres.
- * Los que descansan se listan aparte como libres de turno. Franjas
+ * técnico con turno ese día, con lo ocupado y lo libre, y las horas libres;
+ * los que descansan, con franja vacía y «Descanso». Mismo orden, filtro
+ * `?status=` y plegado a 6 que las filas del calendario (#65). Franjas
  * decorativas (aria-hidden); tabla para lectores de pantalla.
  */
-export function DayAvailabilityCard({ data }: { data: DayAvailability }) {
+export function DayAvailabilityCard({ data, state }: { data: DayAvailability; state: TechnicianState | null }) {
   const titleId = "planning-availability-title";
-  const free = data.rows.reduce((acc, row) => acc + row.freeMinutes, 0);
+  const byId = new Map(data.rows.map((row) => [row.id, row]));
+  const names = new Map(data.rest.map((technician) => [technician.id, technician.name]));
+  /* Mismo orden, filtro y plegado que las filas del calendario (#65). */
+  const items = data.order
+    .filter((item) => state === null || item.state === state)
+    .map((item) => ({ ...item, row: byId.get(item.id) ?? null, name: byId.get(item.id)?.name ?? names.get(item.id) ?? "" }));
+  const free = items.reduce((acc, item) => acc + (item.row?.freeMinutes ?? 0), 0);
   const summary =
     data.rows.length === 0 ? "Nadie tiene turno este día." : `${formatMinutes(free)} libres en total dentro de los turnos.`;
-  const rest = data.rest.length > 0 ? (
-    <p className="text-[0.6875rem] leading-3.5 text-muted-foreground">
-      <span className="font-medium text-text-strong">Descanso: </span>
-      {data.rest.map((technician) => technician.name).join(", ")}
-    </p>
-  ) : null;
 
   return (
     <BentoCard aria-labelledby={titleId} className="gap-2.5 px-4 py-3.5">
       <Header titleId={titleId} summary={summary} />
-      {data.rows.length === 0 ? (
-        data.rest.length === 0 ? <Empty>No hay técnicos activos.</Empty> : rest
+      {items.length === 0 ? (
+        <Empty>{data.order.length === 0 ? "No hay técnicos activos." : "Ningún técnico con este estado."}</Empty>
       ) : (
-        <figure className="flex flex-col gap-2">
+        <figure id={AVAILABILITY_LIST_ID} className="flex flex-col gap-2">
           <Legend />
           <ul aria-hidden="true" className="flex flex-col gap-1.5">
-            {data.rows.map((row) => (
-              <li key={row.id} className="flex flex-col gap-0.5" title={`${row.name} (${SHIFT_LABEL[row.shift].toLowerCase()}): ${formatMinutes(row.freeMinutes)} libres`}>
+            {items.map((item, index) => (
+              <li
+                key={item.id}
+                className={cn("flex flex-col gap-0.5", index >= COLLAPSED_ROWS && EXTRA_ROW_CLASS)}
+                title={
+                  item.row
+                    ? `${item.name} (${SHIFT_LABEL[item.row.shift].toLowerCase()}): ${formatMinutes(item.row.freeMinutes)} libres`
+                    : `${item.name}: descanso`
+                }
+              >
                 <span className="flex items-baseline justify-between gap-2 text-[0.6875rem] leading-3.5">
-                  <span className="min-w-0 truncate font-medium text-text-strong">{row.name}</span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">{formatMinutes(row.freeMinutes)} libres</span>
+                  <span className="min-w-0 truncate font-medium text-text-strong">{item.name}</span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {item.row ? `${formatMinutes(item.row.freeMinutes)} libres` : "Descanso"}
+                  </span>
                 </span>
-                <span className="relative block h-2 overflow-hidden rounded-full bg-line/60">
-                  {row.busy.map((segment) => (
+                <span
+                  className={cn(
+                    "relative block h-2 overflow-hidden rounded-full",
+                    item.row ? "bg-line/60" : "border border-dashed border-line-strong",
+                  )}
+                >
+                  {item.row?.busy.map((segment) => (
                     <span
                       key={segment.from}
                       className="absolute inset-y-0 block bg-struct"
@@ -83,7 +104,6 @@ export function DayAvailabilityCard({ data }: { data: DayAvailability }) {
             ))}
           </ul>
 
-          {rest}
           <figcaption className="sr-only">{`Ocupación del turno de cada técnico, ${formatDayLong(data.date)}.`}</figcaption>
           <div className="sr-only">
             <table>
@@ -97,12 +117,12 @@ export function DayAvailabilityCard({ data }: { data: DayAvailability }) {
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((row) => (
-                  <tr key={row.id}>
-                    <th scope="row">{row.name}</th>
-                    <td>{SHIFT_LABEL[row.shift]}</td>
-                    <td>{formatMinutes(row.busyMinutes)}</td>
-                    <td>{formatMinutes(row.freeMinutes)}</td>
+                {items.map((item, index) => (
+                  <tr key={item.id} className={index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined}>
+                    <th scope="row">{item.name}</th>
+                    <td>{item.row ? SHIFT_LABEL[item.row.shift] : "Descanso"}</td>
+                    <td>{item.row ? formatMinutes(item.row.busyMinutes) : "—"}</td>
+                    <td>{item.row ? formatMinutes(item.row.freeMinutes) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -135,19 +155,30 @@ function Legend() {
  * cuanto más carga); «–» si ese día descansa. Rejilla decorativa
  * (aria-hidden); tabla para lectores de pantalla.
  */
-export function WeekAvailabilityCard({ data }: { data: WeekAvailability }) {
+export function WeekAvailabilityCard({
+  data,
+  state = null,
+  collapsible = false,
+}: {
+  data: WeekAvailability;
+  /* Vista Técnico (#65): mismo filtro y plegado que sus filas; en Semana, todos. */
+  state?: TechnicianState | null;
+  collapsible?: boolean;
+}) {
   const titleId = "planning-availability-title";
-  const percents = data.rows.flatMap((row) => row.cells).flatMap((cell) => (cell.percent === null ? [] : [cell.percent]));
+  const rows = data.rows.filter((row) => state === null || row.state === state);
+  const extra = (index: number) => (collapsible && index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined);
+  const percents = rows.flatMap((row) => row.cells).flatMap((cell) => (cell.percent === null ? [] : [cell.percent]));
   const average = percents.length ? Math.round(percents.reduce((acc, percent) => acc + percent, 0) / percents.length) : 0;
   const columns = { gridTemplateColumns: `minmax(0, 1fr) repeat(${data.days.length}, 1.25rem)` };
 
   return (
     <BentoCard aria-labelledby={titleId} className="gap-2.5 px-4 py-3.5">
       <Header titleId={titleId} summary={`${average} % ocupado de media en los turnos.`} />
-      {data.rows.length === 0 ? (
-        <Empty>No hay técnicos activos.</Empty>
+      {rows.length === 0 ? (
+        <Empty>{data.rows.length === 0 ? "No hay técnicos activos." : "Ningún técnico con este estado."}</Empty>
       ) : (
-        <figure className="flex flex-col gap-1">
+        <figure id={AVAILABILITY_LIST_ID} className="flex flex-col gap-1">
           <div aria-hidden="true" className="flex flex-col gap-0.5 text-[0.625rem] leading-3.5">
             <div className="grid gap-0.5" style={columns}>
               <span className="truncate text-muted-foreground">%</span>
@@ -160,8 +191,8 @@ export function WeekAvailabilityCard({ data }: { data: WeekAvailability }) {
                 </span>
               ))}
             </div>
-            {data.rows.map((row) => (
-              <div key={row.id} className="grid items-center gap-0.5" style={columns}>
+            {rows.map((row, index) => (
+              <div key={row.id} className={cn("grid items-center gap-0.5", extra(index))} style={columns}>
                 <span className="min-w-0 truncate pr-1 font-medium text-text-strong" title={row.name}>
                   {firstName(row.name)}
                 </span>
@@ -199,8 +230,8 @@ export function WeekAvailabilityCard({ data }: { data: WeekAvailability }) {
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((row) => (
-                  <tr key={row.id}>
+                {rows.map((row, index) => (
+                  <tr key={row.id} className={extra(index)}>
                     <th scope="row">{row.name}</th>
                     {row.cells.map((cell) => (
                       <td key={cell.date}>{cell.percent === null ? "Descanso" : `${cell.percent} %`}</td>

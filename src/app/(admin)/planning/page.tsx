@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { WeekBoard } from "@/components/dashboard/week-board";
 import { DayAvailabilityCard, WeekAvailabilityCard } from "@/components/planning/availability-chart";
 import { DayPlanView } from "@/components/planning/day-plan";
+import { ExpandableRowsProvider } from "@/components/planning/planning-rows";
 import { PlanningStateFilter, PlanningViewSwitch } from "@/components/planning/planning-toolbar";
 import { TechnicianPlanView } from "@/components/planning/technician-plan";
 import { WorkloadChartCard } from "@/components/planning/workload-chart";
@@ -11,6 +12,7 @@ import {
   buildDayPlan,
   buildTechnicianPlan,
   buildWeekPlan,
+  filterRows,
   parseStateParam,
   parseViewParam,
   TECHNICIAN_STATES,
@@ -37,6 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const instant = false;
 
 /* `?status=` (filtro de técnicos, #65) se conserva al cambiar de vista o de fecha. */
+const GRID = "grid gap-5 @min-[61.5rem]:grid-cols-[minmax(0,1fr)_15rem]";
 const withState = (href: string, state: TechnicianState | null) => (state ? `${href}&status=${state}` : href);
 
 /*
@@ -92,8 +95,11 @@ export default async function PlanningPage({
 
   let calendar: React.ReactNode;
   let charts: React.ReactNode;
+  /* Técnicos de la lista filtrada (Día y Técnico): el «Ver todos» pliega filas y Disponibilidad a la vez. */
+  let collapsibleTotal: number | null = null;
   if (date) {
     const plan = buildDayPlan(date, today, source.technicians, source.orders);
+    collapsibleTotal = filterRows(plan.rows, state).technicians.length;
     calendar = (
       <DayPlanView
         plan={plan}
@@ -108,12 +114,13 @@ export default async function PlanningPage({
     charts = (
       <>
         <WorkloadChartCard chart={dayWorkload(plan)} rangeLabel="este día" />
-        <DayAvailabilityCard data={dayAvailability(plan)} />
+        <DayAvailabilityCard data={dayAvailability(plan)} state={state} />
       </>
     );
   } else {
     /* Semana y Técnico comparten los gráficos: se resumen sobre el plan por técnico. */
     const plan = buildTechnicianPlan(monday, today, source.technicians, source.orders);
+    if (view === "technician") collapsibleTotal = filterRows(plan.rows, state).technicians.length;
     calendar =
       view === "technician" ? (
         <TechnicianPlanView
@@ -131,10 +138,23 @@ export default async function PlanningPage({
     charts = (
       <>
         <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="esta semana" />
-        <WeekAvailabilityCard data={weekAvailability(plan)} />
+        {view === "technician" ? (
+          <WeekAvailabilityCard data={weekAvailability(plan)} state={state} collapsible />
+        ) : (
+          <WeekAvailabilityCard data={weekAvailability(plan)} />
+        )}
       </>
     );
   }
+
+  const content = (
+    <>
+      <div className="flex min-w-0 flex-col">{calendar}</div>
+      <aside aria-label="Gráficos de la planificación" className="flex min-w-0 flex-col gap-5">
+        {charts}
+      </aside>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -152,12 +172,13 @@ export default async function PlanningPage({
         calendario va envuelto para que su `span` del bento no cree columnas.
       */}
       <div className="@container">
-        <div className="grid gap-5 @min-[61.5rem]:grid-cols-[minmax(0,1fr)_15rem]">
-          <div className="flex min-w-0 flex-col">{calendar}</div>
-          <aside aria-label="Gráficos de la planificación" className="flex min-w-0 flex-col gap-5">
-            {charts}
-          </aside>
-        </div>
+        {collapsibleTotal === null ? (
+          <div className={GRID}>{content}</div>
+        ) : (
+          <ExpandableRowsProvider total={collapsibleTotal} className={GRID}>
+            {content}
+          </ExpandableRowsProvider>
+        )}
       </div>
     </div>
   );
