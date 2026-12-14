@@ -1,7 +1,7 @@
 import { BentoCard } from "@/components/flow/bento";
-import { AXIS_HOURS as HOURS, PlanTimeline } from "@/components/planning/plan-items";
+import { AXIS_HOURS as HOURS, OutsideOrders, PlanTimeline } from "@/components/planning/plan-items";
 import { ExpandableRows } from "@/components/planning/planning-rows";
-import { PlanningToolbar } from "@/components/planning/planning-toolbar";
+import { PlanningLegend, PlanningNote, PlanningToolbar } from "@/components/planning/planning-toolbar";
 import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
 import { COLLAPSED_ROWS, filterRows, type DayPlan, type DayRow, type TechnicianState } from "@/lib/planning/board";
 import { axisBounds, type Interval } from "@/lib/planning/slots";
@@ -53,7 +53,7 @@ export function DayPlanView({
   const regionId = "planning-day-rows";
   const bounds = axisBounds(plan.date);
   const total = plan.rows.reduce((sum, row) => sum + row.orders.length, 0);
-  const { technicians, unassigned } = filterRows(plan.rows, state);
+  const { technicians, inactive, unassigned, activeLimit } = filterRows(plan.rows, state);
 
   return (
     <BentoCard span={4} featured aria-labelledby={titleId}>
@@ -72,10 +72,11 @@ export function DayPlanView({
         toolbar={
           <>
             {filter}
-            <p className="text-xs text-muted-foreground">
+            <PlanningNote>
               {total === 0 ? "No hay órdenes programadas este día. " : `${countLabel(total)}. `}
               Huecos libres de al menos 1 h dentro del turno.
-            </p>
+            </PlanningNote>
+            <PlanningLegend />
           </>
         }
       >
@@ -115,6 +116,14 @@ export function DayPlanView({
               key={row.row.id}
               row={row}
               bounds={bounds}
+              className={index >= activeLimit ? EXTRA_ROW_CLASS : undefined}
+            />
+          ))}
+          {inactive.map((row, index) => (
+            <DayRowView
+              key={row.row.id}
+              row={row}
+              bounds={bounds}
               className={index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined}
             />
           ))}
@@ -142,8 +151,12 @@ function DayRowView({ row, bounds, className }: { row: DayRow; bounds: Interval;
 
   return (
     <li aria-label={summary} className={cn("flex flex-col gap-0.5", className)}>
-      <TechnicianCard row={row.row} count={countLabel(row.orders.length)} className={STICKY} />
-      <PlanTimeline orders={row.orders} slots={row.slots} bounds={bounds} laneRem={LANE_REM} />
+      {/* Cabecera: tarjeta fija a la izquierda y, a su lado, las órdenes fuera del eje (sin añadir altura). */}
+      <div className="flex min-w-0 items-center gap-2">
+        <TechnicianCard row={row.row} count={countLabel(row.orders.length)} className={cn(STICKY, "shrink-0")} />
+        <OutsideOrders orders={row.orders} bounds={bounds} />
+      </div>
+      <PlanTimeline orders={row.orders} slots={row.slots} bounds={bounds} laneRem={LANE_REM} showOutside={false} />
     </li>
   );
 }

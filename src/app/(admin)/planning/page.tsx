@@ -96,10 +96,10 @@ export default async function PlanningPage({
   let calendar: React.ReactNode;
   let charts: React.ReactNode;
   /* Técnicos de la lista filtrada (Día y Técnico): el «Ver todos» pliega filas y Disponibilidad a la vez. */
-  let collapsibleTotal: number | null = null;
+  let rows: { total: number; activeLimit: number } | null = null;
   if (date) {
     const plan = buildDayPlan(date, today, source.technicians, source.orders);
-    collapsibleTotal = filterRows(plan.rows, state).technicians.length;
+    rows = filterRows(plan.rows, state);
     calendar = (
       <DayPlanView
         plan={plan}
@@ -114,13 +114,13 @@ export default async function PlanningPage({
     charts = (
       <>
         <WorkloadChartCard chart={dayWorkload(plan)} rangeLabel="este día" />
-        <DayAvailabilityCard data={dayAvailability(plan)} state={state} />
+        <DayAvailabilityCard data={dayAvailability(plan)} state={state} limit={filterRows(plan.rows, state).activeLimit} />
       </>
     );
   } else {
     /* Semana y Técnico comparten los gráficos: se resumen sobre el plan por técnico. */
     const plan = buildTechnicianPlan(monday, today, source.technicians, source.orders);
-    if (view === "technician") collapsibleTotal = filterRows(plan.rows, state).technicians.length;
+    if (view === "technician") rows = filterRows(plan.rows, state);
     calendar =
       view === "technician" ? (
         <TechnicianPlanView
@@ -139,7 +139,7 @@ export default async function PlanningPage({
       <>
         <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="esta semana" />
         {view === "technician" ? (
-          <WeekAvailabilityCard data={weekAvailability(plan)} state={state} collapsible />
+          <WeekAvailabilityCard data={weekAvailability(plan)} state={state} limit={filterRows(plan.rows, state).activeLimit} />
         ) : (
           <WeekAvailabilityCard data={weekAvailability(plan)} />
         )}
@@ -172,10 +172,10 @@ export default async function PlanningPage({
         calendario va envuelto para que su `span` del bento no cree columnas.
       */}
       <div className="@container">
-        {collapsibleTotal === null ? (
+        {rows === null ? (
           <div className={GRID}>{content}</div>
         ) : (
-          <ExpandableRowsProvider total={collapsibleTotal} className={GRID}>
+          <ExpandableRowsProvider total={rows.total} className={GRID}>
             {content}
           </ExpandableRowsProvider>
         )}

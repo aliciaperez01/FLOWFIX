@@ -114,6 +114,53 @@ export const AXIS_HOURS = Array.from(
   (_, index) => AXIS.startHour + index,
 );
 
+/* Órdenes de `orders` que no ocupan nada del eje `bounds` (de madrugada o de noche). */
+export function outsideOrders(orders: readonly PlanningEntry[], bounds: Interval): PlanningEntry[] {
+  return orders.filter((order) => {
+    const interval = occupiedInterval(order);
+    return !interval || clipInterval(interval, bounds) === null;
+  });
+}
+
+/*
+ * Órdenes fuera del eje en una sola línea (#65), junto a la tarjeta del
+ * técnico en la vista Día: así no añaden altura a la fila. Se ven las
+ * primeras `max`; el resto, «+N» con su detalle en el title y para lectores
+ * de pantalla (cada orden sigue en Órdenes y en el modal de la vista Técnico).
+ */
+export function OutsideOrders({
+  orders,
+  bounds,
+  max = 2,
+}: {
+  orders: readonly PlanningEntry[];
+  bounds: Interval;
+  max?: number;
+}) {
+  const outside = outsideOrders(orders, bounds);
+  if (outside.length === 0) return null;
+  const rest = outside.slice(max);
+  const restText = rest.map(orderDescription).join("\n");
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      <span className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground">Fuera de horario:</span>
+      <ul className="flex min-w-0 gap-1">
+        {outside.slice(0, max).map((order) => (
+          <li key={order.id} className="h-5 w-36 min-w-0 shrink">
+            <PlanOrderCard order={order} className="h-full" />
+          </li>
+        ))}
+      </ul>
+      {rest.length > 0 ? (
+        <span title={restText} className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground tabular-nums">
+          +{rest.length}
+          <span className="sr-only"> más: {restText}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /*
  * Línea de tiempo del eje 7:00–22:00 (#65): órdenes solapadas en carriles de
  * `laneRem` de alto, huecos libres (dentro del turno) a toda la altura y
@@ -127,6 +174,7 @@ export function PlanTimeline({
   bounds,
   laneRem,
   dense = false,
+  showOutside = true,
   className,
 }: {
   orders: PlanningEntry[];
@@ -134,6 +182,8 @@ export function PlanTimeline({
   bounds: Interval;
   laneRem: number;
   dense?: boolean;
+  /* false: las de fuera del eje las pinta quien llama (OutsideOrders en la cabecera de la fila, #65). */
+  showOutside?: boolean;
   className?: string;
 }) {
   const span = bounds.end - bounds.start;
@@ -196,7 +246,7 @@ export function PlanTimeline({
         </ol>
       </div>
 
-      {outside.length > 0 ? (
+      {showOutside && outside.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
           <span className={cn("text-[0.625rem] font-semibold text-muted-foreground", dense && "sr-only")}>
             Fuera de horario:

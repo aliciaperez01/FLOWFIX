@@ -41,6 +41,24 @@ const STATE_FILTER_LABEL: Record<TechnicianState | "all", string> = {
 };
 
 /*
+ * Nota de la fila del filtro: una sola línea que se recorta con «…» (texto
+ * completo en title y para lectores de pantalla), para que la fila no crezca.
+ */
+export function PlanningNote({ children }: { children: React.ReactNode }) {
+  const text = (Array.isArray(children) ? children : [children]).filter((part) => typeof part === "string").join("");
+  return (
+    <p title={text} className="min-w-0 flex-1 basis-0 truncate text-xs text-muted-foreground max-sm:basis-full">
+      {children}
+    </p>
+  );
+}
+
+/* Escala de prioridad de las vistas Día y Técnico, en la fila del filtro (#65). */
+export function PlanningLegend() {
+  return <PriorityScale className="shrink-0 [&>span:nth-child(2)]:w-12" />;
+}
+
+/*
  * Filtro de técnicos por estado (#65) de las vistas Día y Técnico, como enlaces
  * (`?status=`): se conserva al cambiar de vista o de fecha.
  */
@@ -54,6 +72,7 @@ export function PlanningStateFilter({
   return (
     <SegmentedLinks
       label="Filtrar técnicos por estado"
+      size="sm"
       /* En móvil, rejilla 2×2: los cuatro segmentos no caben en una fila a 390. */
       listClassName="grid grid-cols-2 min-[480px]:inline-flex"
       items={(Object.keys(STATE_FILTER_LABEL) as (TechnicianState | "all")[]).map((option) => ({
@@ -114,11 +133,9 @@ export function PlanningToolbar({
           </Button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* Escala más corta (#42): así la cabecera cabe en una línea junto a la columna de gráficos. */}
-        <PriorityScale className="[&>span:nth-child(2)]:w-14" />
-        {tools}
-      </div>
+      {/* Solo el selector de vista (#65): la escala de prioridad baja a la fila del filtro
+          (PlanningLegend) para dejar margen y que la cabecera no se parta con títulos largos. */}
+      <div className="flex items-center">{tools}</div>
     </div>
   );
 }

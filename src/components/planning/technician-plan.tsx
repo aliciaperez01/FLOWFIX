@@ -1,7 +1,7 @@
 import { BentoCard } from "@/components/flow/bento";
 import { ExpandableRows } from "@/components/planning/planning-rows";
 import { TechnicianDayCell } from "@/components/planning/technician-day-cell";
-import { PlanningToolbar } from "@/components/planning/planning-toolbar";
+import { PlanningLegend, PlanningNote, PlanningToolbar } from "@/components/planning/planning-toolbar";
 import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
 import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
 import { COLLAPSED_ROWS, filterRows, type TechnicianPlan, type TechnicianState } from "@/lib/planning/board";
@@ -40,7 +40,7 @@ export function TechnicianPlanView({
 }) {
   const titleId = "planning-technician-title";
   const regionId = "planning-technician-rows";
-  const { technicians, unassigned } = filterRows(plan.rows, state);
+  const { technicians, inactive, unassigned, activeLimit } = filterRows(plan.rows, state);
   const reference = plan.reference === plan.today ? "hoy" : `el ${formatDayLong(plan.reference)}`;
   const isCurrent = startOfWeekKey(plan.today) === plan.monday;
   const total = plan.days.reduce((sum, day) => sum + day.count, 0);
@@ -63,10 +63,11 @@ export function TechnicianPlanView({
         toolbar={
           <>
             {filter}
-            <p className="text-xs text-muted-foreground">
+            <PlanningNote>
               {total === 0 ? "No hay órdenes programadas esta semana. " : ""}
-              Estado de cada técnico {reference}.
-            </p>
+              {plan.reference === plan.today ? "Estado de hoy." : `Estado del ${formatDayLong(plan.reference)}.`}
+            </PlanningNote>
+            <PlanningLegend />
           </>
         }
       >
@@ -123,13 +124,17 @@ export function TechnicianPlanView({
                 </span>
               </div>
             ) : null}
-            {[...technicians, ...unassigned].map(({ row, cells }, index) => (
+            {[
+              ...technicians.map((item, index) => ({ ...item, hidden: index >= activeLimit })),
+              ...inactive.map((item, index) => ({ ...item, hidden: index >= COLLAPSED_ROWS })),
+              ...unassigned.map((item) => ({ ...item, hidden: false })),
+            ].map(({ row, cells, hidden }) => (
               <div
                 key={row.id ?? "unassigned"}
                 role="row"
                 className={cn(
                   "grid gap-x-1.5 gap-y-0.5",
-                  row.state !== null && index >= COLLAPSED_ROWS && EXTRA_ROW_CLASS,
+                  hidden && EXTRA_ROW_CLASS,
                 )}
                 style={columns}
               >

@@ -204,14 +204,19 @@ function buildRows(
 }
 
 /*
- * Filas visibles con el filtro de estado: técnicos activos (filtrados y
- * plegables a 6) y filas fijas, siempre visibles porque tienen órdenes que
- * reasignar: inactivos con órdenes (solo en «Todos») y «Sin asignar».
+ * Filas visibles con el filtro de estado (#65): técnicos activos filtrados,
+ * inactivos con órdenes (solo en «Todos») y «Sin asignar» (siempre visible).
+ * Plegado: como máximo 6 filas de técnico visibles en total; los inactivos
+ * (órdenes por reasignar) tienen prioridad, así que se ven los primeros
+ * `activeLimit` activos (6 − inactivos visibles) y hasta 6 inactivos. Así la
+ * altura no crece con datos de técnicos dados de baja.
  */
 export function filterRows<T extends { row: PlanningRow }>(rows: readonly T[], state: TechnicianState | null) {
   const technicians = rows.filter(({ row }) => row.state !== null && (state === null || row.state === state));
-  const unassigned = rows.filter(({ row }) => row.id === null || (row.inactive && state === null));
-  return { technicians, unassigned };
+  const inactive = state === null ? rows.filter(({ row }) => row.inactive) : [];
+  const unassigned = rows.filter(({ row }) => row.id === null);
+  const activeLimit = COLLAPSED_ROWS - Math.min(inactive.length, COLLAPSED_ROWS);
+  return { technicians, inactive, unassigned, activeLimit, total: technicians.length + inactive.length };
 }
 
 const ofRow = (row: PlanningRow) => (order: PlanningOrder) => order.technician_id === row.id;

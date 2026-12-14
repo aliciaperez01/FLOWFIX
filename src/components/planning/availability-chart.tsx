@@ -49,7 +49,16 @@ function Empty({ children }: { children: React.ReactNode }) {
  * `?status=` y plegado a 6 que las filas del calendario (#65). Franjas
  * decorativas (aria-hidden); tabla para lectores de pantalla.
  */
-export function DayAvailabilityCard({ data, state }: { data: DayAvailability; state: TechnicianState | null }) {
+export function DayAvailabilityCard({
+  data,
+  state,
+  limit = COLLAPSED_ROWS,
+}: {
+  data: DayAvailability;
+  state: TechnicianState | null;
+  /* Filas visibles plegado: las mismas que los técnicos activos del calendario (filterRows.activeLimit). */
+  limit?: number;
+}) {
   const titleId = "planning-availability-title";
   const byId = new Map(data.rows.map((row) => [row.id, row]));
   const names = new Map(data.rest.map((technician) => [technician.id, technician.name]));
@@ -73,7 +82,7 @@ export function DayAvailabilityCard({ data, state }: { data: DayAvailability; st
             {items.map((item, index) => (
               <li
                 key={item.id}
-                className={cn("flex flex-col gap-0.5", index >= COLLAPSED_ROWS && EXTRA_ROW_CLASS)}
+                className={cn("flex flex-col gap-0.5", index >= limit && EXTRA_ROW_CLASS)}
                 title={
                   item.row
                     ? `${item.name} (${SHIFT_LABEL[item.row.shift].toLowerCase()}): ${formatMinutes(item.row.freeMinutes)} libres`
@@ -118,7 +127,7 @@ export function DayAvailabilityCard({ data, state }: { data: DayAvailability; st
               </thead>
               <tbody>
                 {items.map((item, index) => (
-                  <tr key={item.id} className={index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined}>
+                  <tr key={item.id} className={index >= limit ? EXTRA_ROW_CLASS : undefined}>
                     <th scope="row">{item.name}</th>
                     <td>{item.row ? SHIFT_LABEL[item.row.shift] : "Descanso"}</td>
                     <td>{item.row ? formatMinutes(item.row.busyMinutes) : "—"}</td>
@@ -158,16 +167,16 @@ function Legend() {
 export function WeekAvailabilityCard({
   data,
   state = null,
-  collapsible = false,
+  limit = null,
 }: {
   data: WeekAvailability;
-  /* Vista Técnico (#65): mismo filtro y plegado que sus filas; en Semana, todos. */
+  /* Vista Técnico (#65): mismo filtro y plegado que sus filas (filterRows.activeLimit); en Semana, todos. */
   state?: TechnicianState | null;
-  collapsible?: boolean;
+  limit?: number | null;
 }) {
   const titleId = "planning-availability-title";
   const rows = data.rows.filter((row) => state === null || row.state === state);
-  const extra = (index: number) => (collapsible && index >= COLLAPSED_ROWS ? EXTRA_ROW_CLASS : undefined);
+  const extra = (index: number) => (limit !== null && index >= limit ? EXTRA_ROW_CLASS : undefined);
   const percents = rows.flatMap((row) => row.cells).flatMap((cell) => (cell.percent === null ? [] : [cell.percent]));
   const average = percents.length ? Math.round(percents.reduce((acc, percent) => acc + percent, 0) / percents.length) : 0;
   const columns = { gridTemplateColumns: `minmax(0, 1fr) repeat(${data.days.length}, 1.25rem)` };
