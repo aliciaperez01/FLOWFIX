@@ -239,12 +239,23 @@ test("Bento por ancho de contenido (#51): 768 menú abierto → 1 columna; 1024 
 test("Técnicos en jornada hoy (#51): fila por técnico con estado y n.º; modal accesible con enlaces a la orden; «Ver planificación →» solo en Programadas", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
-  // Orden propia de hoy (Madrid) para Tomás Técnico, en curso: su fila debe estar «En curso».
+  // #65: solo aparecen los técnicos con turno hoy. Técnico del seed con turno hoy (tecnicoN ↔ b000-…N).
+  const admin0 = await signIn("admin@flow.local");
+  let n = 0;
+  for (let i = 1; i <= 12 && !n; i++) {
+    const { data } = await admin0.rpc("technician_shift_on", { p_technician_id: `00000000-0000-4000-b000-${String(i).padStart(12, "0")}`, p_date: zonedTodayKey() });
+    if (data) n = i;
+  }
+  expect(n, "algún técnico del seed con turno hoy").toBeGreaterThan(0);
+  const techId = `00000000-0000-4000-b000-${String(n).padStart(12, "0")}`;
+  const { data: techRow } = await admin0.from("technicians").select("profile:profiles!inner(full_name)").eq("id", techId).single().throwOnError();
+  const techName = (techRow!.profile as unknown as { full_name: string }).full_name;
+  // Orden propia de hoy (Madrid) para ese técnico, en curso: su fila debe estar «En curso».
   const title = `E2E Hoy ${uid()}`;
   const start = new Date(Date.parse(zonedMidnightToIso(zonedTodayKey())) + 10 * 3_600_000).toISOString();
   const end = new Date(Date.parse(start) + 3_600_000).toISOString();
-  const id = await insertOrder({ title, status: "assigned", technician_id: "00000000-0000-4000-b000-000000000001", scheduled_start: start, scheduled_end: end });
-  const tech = await signIn("tecnico1@flow.local");
+  const id = await insertOrder({ title, status: "assigned", technician_id: techId, scheduled_start: start, scheduled_end: end });
+  const tech = await signIn(`tecnico${n}@flow.local`);
   const { error } = await tech.from("work_orders").update({ status: "in_progress" }).eq("id", id);
   if (error) throw new Error(error.message);
   await login(page);
@@ -265,11 +276,11 @@ test("Técnicos en jornada hoy (#51): fila por técnico con estado y n.º; modal
     await expect(row).toContainText(/En curso|Asignada|Libre/);
     await expect(row).toContainText(/\d+ (orden|órdenes)$/);
   }
-  const row = rows.filter({ hasText: "Tomás Técnico" });
+  const row = rows.filter({ hasText: techName });
   await expect(row).toContainText("En curso");
   const trigger = row.getByRole("button").first();
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: /Tomás Técnico/ });
+  const dialog = page.getByRole("dialog", { name: new RegExp(techName) });
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   const link = dialog.getByRole("link", { name: new RegExp(title) });
   await expect(link).toHaveAttribute("href", `/work-orders/${id}`);

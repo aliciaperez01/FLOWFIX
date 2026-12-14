@@ -380,6 +380,15 @@ describe("Issue #31 · getDashboardData", () => {
       createTechnician(`Dash C ${tag}`),
       createTechnician(`Dash D ${tag}`),
     ]);
+    // #65 (F-PLAN-3): «en jornada hoy» = con turno ese día. A–D con turno de mañana ese día; E descansa.
+    const isoDay = ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    const fiveDays = [0, 1, 2, 3, 4].map((n) => ({ weekday: ((isoDay - 1 + n) % 7) + 1, shift: "morning" }));
+    const restDays = fiveDays.map((x) => ({ ...x, weekday: (x.weekday % 7) + 1 })).filter((x) => x.weekday !== isoDay);
+    const e = await createTechnician(`Dash E ${tag}`);
+    for (const [tech, week] of [[a, fiveDays], [b, fiveDays], [c, fiveDays], [d, fiveDays], [e, restDays]] as const) {
+      const w = await admin.rpc("set_technician_week", { p_technician_id: tech.id, p_days: week });
+      if (w.error) throw new Error(`semana: ${w.error.message}`);
+    }
     // A: una en curso hoy y otra asignada → «En curso», 2 órdenes.
     const aRun = await order({ status: "assigned", technician_id: a.id, scheduled_start: at(9), scheduled_end: at(10) });
     const aNext = await order({ status: "assigned", technician_id: a.id, scheduled_start: at(12), scheduled_end: at(13) });
@@ -412,11 +421,18 @@ describe("Issue #31 · getDashboardData", () => {
     expect(row(d.id).orders.map((o) => o.id)).toEqual([dSpan]);
     expect(row(c.id)).toMatchObject({ state: "free", orders: [] });
 
-    // Una fila por técnico activo; un técnico desactivado desaparece.
+    // Una fila por técnico activo con turno ese día (#65); sin turno (E) no aparece; un técnico desactivado desaparece.
+    expect(rows.map((t) => t.id)).not.toContain(e.id);
     const active = await admin.from("technicians").select("id, profile:profiles!inner(is_active)").eq("is_active", true);
     if (active.error) throw new Error(active.error.message);
     const activeIds = active.data.filter((t) => (t.profile as unknown as { is_active: boolean }).is_active).map((t) => t.id);
-    expect(rows.map((t) => t.id).sort()).toEqual(activeIds.sort());
+    const onShift: string[] = [];
+    for (const id of activeIds) {
+      const shift = await admin.rpc("technician_shift_on", { p_technician_id: id, p_date: day });
+      if (shift.error) throw new Error(shift.error.message);
+      if (shift.data) onShift.push(id);
+    }
+    expect(rows.map((t) => t.id).sort()).toEqual(onShift.sort());
     const off = await admin.rpc("set_technician_active", { p_id: c.id, p_active: false });
     if (off.error) throw new Error(off.error.message);
     expect((await getTechniciansToday(day)).map((t) => t.id)).not.toContain(c.id);
@@ -445,7 +461,7 @@ describe("Issue #31 · getDashboardData", () => {
       else if (row.orders.length === 0) expect(row.state, row.name).toBe("free");
       else expect(["in_progress", "free"], row.name).not.toContain(row.state);
     }
-    // El seed trae 6 técnicos (activos salvo bajas lógicas).
+    // El seed (#63) cubre los 7 días: al menos 5 técnicos con turno cualquier día.
     expect(rows.length).toBeGreaterThanOrEqual(5);
   });
 

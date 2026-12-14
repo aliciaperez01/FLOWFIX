@@ -46,7 +46,12 @@ async function insertOrder(fields: Record<string, unknown>) {
   return data.id as string;
 }
 
-async function createTechnician(name: string) {
+/* Técnico activo con semana tipo (#63/#65); por defecto mañana de lunes a viernes. */
+const MORNING_MON_FRI = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, shift: "morning" }));
+async function createTechnician(
+  name: string,
+  { week = MORNING_MON_FRI, phone = null, specialty = null }: { week?: { weekday: number; shift: string }[]; phone?: string | null; specialty?: string | null } = {},
+) {
   const admin = await signIn("admin@flow.local");
   const { data: user, error } = await serviceClient().auth.admin.createUser({
     email: `plan-e2e-${randomUUID()}@flow.local`,
@@ -55,8 +60,9 @@ async function createTechnician(name: string) {
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await admin.from("profiles").insert({ id: user.user.id, full_name: name, role: "technician" }).throwOnError();
-  const t = await admin.from("technicians").insert({ profile_id: user.user.id }).select("id").single();
+  const t = await admin.from("technicians").insert({ profile_id: user.user.id, phone, specialty }).select("id").single();
   if (t.error) throw new Error(t.error.message);
+  if (week.length) await admin.rpc("set_technician_week", { p_technician_id: t.data.id, p_days: week }).throwOnError();
   return t.data.id as string;
 }
 
@@ -145,17 +151,19 @@ test("Día: orden en su hora y fila, huecos ≥ 1 h, «Sin asignar» sin huecos,
 
   const region = page.getByRole("region", { name: `Planificación del ${formatDayLong(day)}` });
   await expect(region).toBeVisible();
-  const row = region.getByRole("listitem", { name: `${tag} Téc: 1 orden, 2 huecos libres`, exact: true });
+  // #65: huecos dentro del turno (mañana 07–15); otro día con una orden → «Trabajando».
+  const row = region.getByRole("listitem", { name: `${tag} Téc: 1 orden, 2 huecos libres, trabajando, turno de mañana`, exact: true });
   const card = row.getByRole("link", { name: new RegExp(tag) });
   await expect(card).toContainText("10:00–12:00");
   await expect(card).toHaveAttribute("href", `/work-orders/${id}`);
-  await expect(row).toContainText("Libre08:00–10:00");
-  await expect(row).toContainText("Libre12:00–18:00");
+  await expect(row).toContainText("Libre07:00–10:00");
+  await expect(row).toContainText("Libre12:00–15:00");
+  await expect(row).toContainText("Trabajando");
   const none = region.getByRole("listitem", { name: /^Sin asignar:/ });
   await expect(none.getByRole("link", { name: new RegExp(`${tag} libre`) })).toContainText("14:00");
   await expect(none).not.toContainText("Libre");
   const multiCard = page.locator(`main a[href="/work-orders/${multi}"]`);
-  await expect(multiCard).toContainText("16:00–18:00");
+  await expect(multiCard).toContainText("16:00–22:00"); // eje 7:00–22:00 (#65)
   await expect(multiCard).not.toContainText("En proceso");
 
   await axeMain(page);
@@ -163,10 +171,10 @@ test("Día: orden en su hora y fila, huecos ≥ 1 h, «Sin asignar» sin huecos,
 
   await page.getByRole("link", { name: "Día siguiente" }).click();
   await expect(page).toHaveURL(new RegExp(`view=day&date=${addDaysToKey(day, 1)}$`));
-  // Día final: desde las 8:00 hasta su fin, con «En proceso» visible y en el nombre accesible.
-  await expect(multiCard).toContainText("08:00–09:00");
+  // Día final: desde las 7:00 (inicio del eje) hasta su fin, con «En proceso» visible y en el nombre accesible.
+  await expect(multiCard).toContainText("07:00–09:00");
   await expect(multiCard.getByText("En proceso", { exact: true })).toBeVisible();
-  await expect(multiCard).toHaveAccessibleName(/^En proceso\. 08:00–09:00/);
+  await expect(multiCard).toHaveAccessibleName(/^En proceso\. 07:00–09:00/);
   await page.getByRole("link", { name: "Día anterior" }).click();
   await expect(page).toHaveURL(new RegExp(`date=${day}$`));
   await views.getByRole("link", { name: "Técnico" }).click();
@@ -196,7 +204,7 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabe
   const monday = farMonday();
   const gone = await createTechnician(`${tag} Baja`);
   const goneId = await insertOrder({
-    title: tag, technician_id: gone, status: "assigned", scheduled_start: madrid(`${addDaysToKey(monday, 1)}T09:00`),
+    title: tag, technician_id: gone, status: "assigned", priority: "urgent", scheduled_start: madrid(`${addDaysToKey(monday, 1)}T09:00`),
   });
   // Varios días (criterio 7): técnico activo, lunes 15:00 → miércoles 11:00.
   const busy = await createTechnician(`${tag} Activo`);
@@ -215,25 +223,60 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabe
   await expect(page.getByRole("navigation", { name: "Vista de planificación" }).getByRole("link", { name: "Técnico" })).toHaveAttribute("aria-current", "page");
   const row = region.getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(`${tag} Baja`) }) });
   await expect(row.getByRole("rowheader")).toContainText("Inactivo");
-  await expect(row.getByRole("link", { name: new RegExp(tag) })).toHaveAttribute("href", `/work-orders/${goneId}`);
-  await expect(row.getByRole("link", { name: new RegExp(tag) })).toContainText("09:00");
+  // ARCHITECTURE §6.4 (retoque #63/#65): cada celda es un botón con «N órdenes»/«Descanso» y % del turno;
+  // el detalle (enlaces a las órdenes y huecos) está en title y en un diálogo al pulsarla.
+  const cellButton = (r: Locator, n: number) => r.getByRole("cell").nth(n).getByRole("button");
+  const openCell = async (r: Locator, n: number, title: string) => {
+    await cellButton(r, n).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const closeCell = async (r: Locator, n: number) => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(cellButton(r, n)).toBeFocused();
+  };
+  // Urgente: borde rojo + icono y «incluye urgentes» en el nombre accesible y en el title.
+  const goneCell = cellButton(row, 1);
+  await expect(goneCell).toContainText("1 orden");
+  await expect(goneCell).toHaveAttribute("data-urgent", "true");
+  await expect(goneCell.locator("svg")).toHaveCount(1);
+  await expect(goneCell).toHaveAccessibleName(new RegExp(`^${tag} Baja, .*: 1 orden, incluye urgentes\\. Ver detalle$`));
+  await expect(goneCell).toHaveAttribute("title", /URGENTE/);
+  let dialog = await openCell(row, 1, `${tag} Baja`);
+  await expect(dialog.getByRole("link", { name: new RegExp(tag) })).toHaveAttribute("href", `/work-orders/${goneId}`);
+  await expect(dialog.getByRole("link", { name: new RegExp(tag) })).toContainText("09:00");
+  await expect(dialog).not.toContainText("Libre");
+  await closeCell(row, 1);
   await expect(row).not.toContainText("Libre");
   await expect(region.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^Sin asignar/ }) })).not.toContainText("Libre");
-  const busyCells = region
-    .getByRole("row")
-    .filter({ has: page.getByRole("rowheader", { name: new RegExp(`${tag} Activo`) }) })
-    .getByRole("cell");
-  const card = (n: number) => busyCells.nth(n).locator(`a[href="/work-orders/${multi}"]`);
-  await expect(card(0)).toContainText("15:00–18:00");
-  await expect(card(0)).not.toContainText("En proceso");
-  await expect(busyCells.nth(0)).toContainText("Libre08:00–15:00");
-  await expect(card(1)).toContainText("08:00–18:00");
-  await expect(card(1)).toHaveAccessibleName(/^En proceso\./);
-  await expect(busyCells.nth(1)).not.toContainText("Libre");
-  await expect(card(2)).toContainText("08:00–11:00");
-  await expect(card(2).getByText("En proceso", { exact: true })).toBeVisible();
-  await expect(busyCells.nth(2)).toContainText("Libre11:00–18:00");
-  await expect(card(3)).toHaveCount(0);
+  const busyRow = region.getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(`${tag} Activo`) }) });
+  const busyName = `${tag} Activo`;
+  const card = (d: Locator) => d.locator(`a[href="/work-orders/${multi}"]`);
+  // #65: tramo del día sobre el eje 7:00–22:00; huecos y % dentro del turno de mañana (07–15).
+  await expect(cellButton(busyRow, 0)).toHaveAccessibleName(/Turno de mañana.*1 orden, 0 % del turno ocupado/);
+  dialog = await openCell(busyRow, 0, busyName);
+  await expect(card(dialog)).toContainText("15:00–22:00");
+  await expect(card(dialog)).not.toContainText("En proceso");
+  await expect(dialog.getByRole("list", { name: "Huecos libres" })).toContainText("Libre07:00–15:00");
+  await closeCell(busyRow, 0);
+  await expect(cellButton(busyRow, 1)).toHaveAccessibleName(/1 orden, 100 % del turno ocupado/);
+  dialog = await openCell(busyRow, 1, busyName);
+  await expect(card(dialog)).toContainText("07:00–22:00");
+  await expect(card(dialog)).toHaveAccessibleName(/^En proceso\./);
+  await expect(dialog).not.toContainText("Libre");
+  await closeCell(busyRow, 1);
+  await expect(cellButton(busyRow, 2)).toHaveAccessibleName(/1 orden, 50 % del turno ocupado/);
+  await expect(cellButton(busyRow, 2)).toHaveAttribute("title", /Libre 11:00–15:00/);
+  dialog = await openCell(busyRow, 2, busyName);
+  await expect(card(dialog)).toContainText("07:00–11:00");
+  await expect(card(dialog).getByText("En proceso", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Huecos libres" })).toContainText("Libre11:00–15:00");
+  await closeCell(busyRow, 2);
+  await expect(cellButton(busyRow, 3)).toContainText("0 órdenes");
+  await expect(cellButton(busyRow, 5)).toContainText("Descanso"); // sábado sin turno
+  await expect(cellButton(busyRow, 5)).toHaveAccessibleName(/: Descanso, 0 órdenes\. Ver detalle$/);
   await axeMain(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-tecnico-1280-oscuro.png`, fullPage: true });
 
@@ -270,6 +313,95 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabe
   // Semana inválida → semana actual.
   await page.goto("/planning?view=technician&week=nope");
   await expect(page.getByRole("heading", { level: 2, name: formatWeekRange(startOfWeekKey(zonedTodayKey())) })).toBeVisible();
+});
+
+// #65 · F-PLAN-3: tarjeta de técnico con estado, filtro ?status= (se conserva al cambiar fecha/vista)
+// y lista plegada a 6 con «Ver todos (n)» / «Ver menos»; «Sin asignar» fuera del recuento; 390 sin desborde.
+test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 técnicos", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tag = `E2E PlanE ${uid()}`;
+  const day = farMonday();
+  const busy = await createTechnician(`${tag} Busy`, { phone: "611222333", specialty: "Gas E2E" });
+  await insertOrder({
+    title: tag, technician_id: busy, status: "assigned",
+    scheduled_start: madrid(`${day}T09:00`), scheduled_end: madrid(`${day}T10:00`),
+  });
+  await createTechnician(`${tag} Rest`, { week: [] });
+  await login(page);
+
+  await page.goto(`/planning?view=day&date=${day}`);
+  await waitForHydration(page);
+  const region = page.getByRole("region", { name: `Planificación del ${formatDayLong(day)}` });
+  const techRows = region.getByRole("listitem", { name: /, (trabajando|disponible|descanso), (turno de|sin turno)/, includeHidden: true });
+  const visibleRows = techRows.filter({ visible: true });
+  const busyRow = region.getByRole("listitem", { name: new RegExp(`^${tag} Busy:`) });
+  await expect(busyRow).toContainText("611222333 · Gas E2E");
+  await expect(busyRow).toContainText("Trabajando");
+  await expect(busyRow).toHaveAccessibleName(/, trabajando, turno de mañana$/);
+
+  // Plegada: 6 técnicos; «Sin asignar» visible y fuera del recuento.
+  const total = await techRows.count();
+  expect(total).toBeGreaterThan(6);
+  const toggle = page.getByRole("button", { name: `Ver todos (${total})` });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(visibleRows).toHaveCount(6);
+  await expect(visibleRows.first()).toHaveAccessibleName(/, trabajando,/); // Trabajando primero
+  await expect(region.getByRole("listitem", { name: /^Sin asignar:/ })).toBeVisible();
+  // Disponibilidad: mismo orden y plegado, con un único botón que controla las dos listas.
+  await expect(toggle).toHaveAttribute("aria-controls", /planning-day-rows/);
+  await expect(toggle).toHaveAttribute("aria-controls", /planning-availability-list/);
+  const availability = () =>
+    page.locator("#planning-availability-list tbody tr").evaluateAll((trs) =>
+      trs.filter((tr) => getComputedStyle(tr).display !== "none").map((tr) => tr.querySelector("th")!.textContent),
+    );
+  const rowNames = async () => (await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0])));
+  expect(await availability()).toEqual(await rowNames());
+  await toggle.click();
+  const less = page.getByRole("button", { name: "Ver menos" });
+  await expect(less).toHaveAttribute("aria-expanded", "true");
+  await expect(visibleRows).toHaveCount(total);
+  expect(await availability()).toEqual(await rowNames());
+  await less.click();
+  await expect(visibleRows).toHaveCount(6);
+  expect(await availability()).toHaveLength(6);
+
+  // Filtro: solo el estado elegido; «Sin asignar» sigue visible.
+  const filter = page.getByRole("navigation", { name: "Filtrar técnicos por estado" });
+  await expect(filter.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+  await filter.getByRole("link", { name: "Descanso" }).click();
+  await expect(page).toHaveURL(/[?&]status=rest/);
+  await expect(visibleRows.first()).toBeVisible();
+  for (const name of await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) {
+    expect(name).toMatch(/, descanso, sin turno$/);
+  }
+  await expect(busyRow).toHaveCount(0);
+  await expect(region.getByRole("listitem", { name: /^Sin asignar:/ })).toBeVisible();
+  // La Disponibilidad sigue el filtro.
+  expect(await availability()).toEqual(await rowNames());
+  await filter.getByRole("link", { name: "Trabajando" }).click();
+  await expect(page).toHaveURL(/[?&]status=working/);
+  await expect(busyRow).toBeVisible();
+  for (const name of await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) {
+    expect(name).toMatch(/, trabajando, /);
+  }
+  // Se conserva al cambiar de fecha y de vista.
+  await page.getByRole("link", { name: "Día siguiente" }).click();
+  await expect(page).toHaveURL(new RegExp(`date=${addDaysToKey(day, 1)}.*status=working|status=working.*date=${addDaysToKey(day, 1)}`));
+  await page.getByRole("navigation", { name: "Vista de planificación" }).getByRole("link", { name: "Técnico" }).click();
+  await expect(page).toHaveURL(/view=technician.*status=working/);
+  await expect(filter.getByRole("link", { name: "Trabajando" })).toHaveAttribute("aria-current", "page");
+  // Técnico fuera de la semana de hoy: estado del lunes → la fila del técnico con orden el lunes.
+  const techHead = page.getByRole("region", { name: /^Planificación por técnico de la / }).getByRole("rowheader", { name: new RegExp(`${tag} Busy`) });
+  await expect(techHead).toContainText("611222333 · Gas E2E");
+  await expect(techHead).toContainText("Trabajando");
+  await axeMain(page);
+
+  // 390: con tarjeta, filtro y botón, la página no desborda.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/planning?view=day&date=${day}`);
+  await waitForHydration(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), "Día a 390 px no desborda").toBeLessThanOrEqual(390);
 });
 
 test("Semana por defecto con selector y tarjeta compacta que abre el detalle en un modal (#41); un técnico no entra en /planning", async ({ page, browser }) => {
