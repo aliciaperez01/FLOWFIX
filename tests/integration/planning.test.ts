@@ -54,9 +54,13 @@ describe("Issue #32 · getPlanningSource", () => {
     const active = await createTechnician(`${tag} activo`);
     const gone = await createTechnician(`${tag} baja`);
     const mk = (fields: Record<string, unknown>) => createOrder(admin, { client_id: clientId, title: tag, ...fields });
+    // RN-09 (#64): «baja» necesita turno para tener una orden asignada (lun–vie de mañana).
+    const monFri = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, shift: "morning" }));
+    await admin.rpc("set_technician_week", { p_technician_id: gone, p_days: monFri }).throwOnError();
 
     const ids = {
-      firstMinute: await mk({ scheduled_start: madrid(`${monday}T00:00`), technician_id: active, status: "assigned" }),
+      // Primer minuto del rango: sin técnico (00:00 no cae en ningún turno, RN-09).
+      firstMinute: await mk({ scheduled_start: madrid(`${monday}T00:00`) }),
       sundayLate: await mk({ scheduled_start: madrid(`${sunday}T23:30`), scheduled_end: madrid(`${sunday}T23:59`) }),
       gone: await mk({ scheduled_start: madrid(`${monday}T10:00`), technician_id: gone, status: "assigned" }),
       before: await mk({ scheduled_start: madrid(`${addDaysToKey(monday, -1)}T22:59`) }), // sin fin: 1 h → 23:59, fuera

@@ -9,6 +9,7 @@ import {
   createInProgressOrder,
   createInactiveTechnician,
   createOrder,
+  inShift,
   isoAgo,
   isoAhead,
   serviceClient,
@@ -116,7 +117,7 @@ describe("Issue #9 · base de datos", () => {
   });
 
   it("CA-5 RN-04: cada cambio de estado/asignación deja historial inmutable", async () => {
-    const id = await createOrder(admin);
+    const id = await createOrder(admin, inShift()); // RN-09 (#64): franja dentro de turno
     const steps = [
       { status: "assigned", technician_id: SEED.tech1 },
       { technician_id: SEED.tech2 }, // reasignar

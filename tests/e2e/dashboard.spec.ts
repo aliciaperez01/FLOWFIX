@@ -43,18 +43,49 @@ const randomMonday = () => startOfWeekKey(`${2040 + Math.floor(Math.random() * 5
 
 const box = async (l: Locator) => (await l.boundingBox())!;
 
+/*
+ * Una orden completada ahora: el gráfico «Ganancias vs completadas» de esta semana no cae en el
+ * estado vacío aunque el seed no tenga completadas en la semana en curso (p. ej. un lunes; #64
+ * movió las del seed a días laborables anteriores para que caigan en turno).
+ */
+async function completeOneNow() {
+  const admin = await signIn("admin@flow.local");
+  const id = await createOrder(admin, { status: "assigned", technician_id: SEED.tech1 });
+  const tech = await signIn("tecnico1@flow.local");
+  for (const status of ["in_progress", "completed"]) {
+    await tech.from("work_orders").update({ status, ...(status === "completed" ? { resolution_notes: "Hecho" } : {}) }).eq("id", id).throwOnError();
+  }
+}
+
+/* #64: la opción del técnico lleva sus horas («Tomás Técnico · 3 h esa semana»); se elige por nombre. */
+async function technicianValue(select: Locator, name: string): Promise<string> {
+  const option = select.locator("option", { hasText: name });
+  await expect(option).toHaveCount(1);
+  return (await option.getAttribute("value"))!;
+}
+
+/* RN-09 (#64): hora de inicio dentro del turno de hoy del técnico (mañana 07–15, tarde 14–22), en Madrid. */
+async function todayInShift(technicianId: string, hourOffset = 0): Promise<string> {
+  const admin = await signIn("admin@flow.local");
+  const { data } = await admin.rpc("technician_shift_on", { p_technician_id: technicianId, p_date: zonedTodayKey() }).throwOnError();
+  const hour = (data === "afternoon" ? 15 : 8) + hourOffset;
+  return new Date(Date.parse(zonedMidnightToIso(zonedTodayKey())) + hour * 3_600_000).toISOString();
+}
+
 test("«En curso ahora» abre el modal y «Ver N más» despliega (F1); «Programadas · semana» es siempre la actual (F2)", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
   const title = `E2E Curso ${uid()}`;
-  const id = await insertOrder({ title, status: "assigned", technician_id: "00000000-0000-4000-b000-000000000001", scheduled_start: "1990-01-01T08:00:00Z" });
+  // RN-09 (#64): días laborables de enero de 1990 a las 09:00 de Madrid (turno de mañana del técnico 1).
+  const OLD_WEEKDAYS = ["1990-01-01", "1990-01-02", "1990-01-03", "1990-01-04", "1990-01-05", "1990-01-08", "1990-01-09"];
+  const id = await insertOrder({ title, status: "assigned", technician_id: "00000000-0000-4000-b000-000000000001", scheduled_start: `${OLD_WEEKDAYS[0]}T08:00:00Z` });
   const tech = await signIn("tecnico1@flow.local");
   const { error } = await tech.from("work_orders").update({ status: "in_progress" }).eq("id", id);
   if (error) throw new Error(error.message);
   // F1: más de 6 en curso (el seed trae 5): 6 propias más, también antiguas.
   const extra: string[] = [];
   for (let d = 2; d <= 7; d++) {
-    const x = await insertOrder({ title: `${title} extra ${d}`, status: "assigned", technician_id: "00000000-0000-4000-b000-000000000001", scheduled_start: `1990-01-0${d}T08:00:00Z` });
+    const x = await insertOrder({ title: `${title} extra ${d}`, status: "assigned", technician_id: "00000000-0000-4000-b000-000000000001", scheduled_start: `${OLD_WEEKDAYS[d - 1]}T08:00:00Z` });
     const r = await tech.from("work_orders").update({ status: "in_progress" }).eq("id", x);
     if (r.error) throw new Error(r.error.message);
     extra.push(x);
@@ -144,6 +175,7 @@ test("Modal de detalle (1280): desde Pendientes, campos, acciones, foco atrapado
 
 test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, claro/oscuro, sin scroll horizontal; ignora ?week/?view/?month", async ({ page }) => {
   test.slow();
+  await completeOneNow();
   await login(page);
   const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "orders-by-type-title", "technicians-today-label"];
   const card = (id: string) => page.locator(`main [aria-labelledby="${id}"]`);
@@ -208,6 +240,7 @@ test("Bento sin calendario (#51): orden, sin huecos a 1280, una columna a 390, c
 
 test("Bento por ancho de contenido (#51): 768 menú abierto → 1 columna; 1024 menú plegado → 2 columnas; sin scroll horizontal ni gráficos desbordados", async ({ page }) => {
   test.slow();
+  await completeOneNow();
   await login(page);
   const ids = ["pending-queue-label", "in-progress-label", "scheduled-week-label", "completion-chart-title", "orders-by-type-title", "technicians-today-label"];
   const card = (id: string) => page.locator(`main [aria-labelledby="${id}"]`);
@@ -252,7 +285,7 @@ test("Técnicos en jornada hoy (#51): fila por técnico con estado y n.º; modal
   const techName = (techRow!.profile as unknown as { full_name: string }).full_name;
   // Orden propia de hoy (Madrid) para ese técnico, en curso: su fila debe estar «En curso».
   const title = `E2E Hoy ${uid()}`;
-  const start = new Date(Date.parse(zonedMidnightToIso(zonedTodayKey())) + 10 * 3_600_000).toISOString();
+  const start = await todayInShift(techId); // RN-09 (#64): dentro de su turno de hoy
   const end = new Date(Date.parse(start) + 3_600_000).toISOString();
   const id = await insertOrder({ title, status: "assigned", technician_id: techId, scheduled_start: start, scheduled_end: end });
   const tech = await signIn(`tecnico${n}@flow.local`);
@@ -264,13 +297,21 @@ test("Técnicos en jornada hoy (#51): fila por técnico con estado y n.º; modal
   const cardLoc = page.locator('main [aria-labelledby="technicians-today-label"]');
   const list = cardLoc.getByRole("list", { name: "Técnicos activos hoy" });
   const rows = list.locator(":scope > li");
+  // #64 (§6.4): con más de 6 técnicos la lista va plegada; se despliega para ver todas las filas.
+  const expandAll = async () => {
+    const more = cardLoc.getByRole("button", { name: /^Ver todos \(\d+\)$/ });
+    if (await more.count()) await more.click();
+  };
+  await expandAll();
   expect(await rows.count()).toBeGreaterThanOrEqual(5);
   // «Asignada»: un técnico sin nada en curso hoy recibe una orden de hoy sin iniciar.
   const idle = rows.filter({ hasNotText: "En curso" }).first();
   const idleTech = await idle.getAttribute("data-technician-id");
-  const assignedId = await insertOrder({ title: `${title} asignada`, status: "assigned", technician_id: idleTech, scheduled_start: end, scheduled_end: new Date(Date.parse(end) + 3_600_000).toISOString() });
+  const idleStart = await todayInShift(idleTech!, 2); // RN-09 (#64): dentro de su turno de hoy
+  const assignedId = await insertOrder({ title: `${title} asignada`, status: "assigned", technician_id: idleTech, scheduled_start: idleStart, scheduled_end: new Date(Date.parse(idleStart) + 3_600_000).toISOString() });
   await page.reload();
   await waitForHydration(page);
+  await expandAll();
   await expect(rows.and(page.locator(`[data-technician-id="${idleTech}"]`))).toContainText("Asignada");
   for (const row of await rows.all()) {
     await expect(row).toContainText(/En curso|Asignada|Libre/);
@@ -450,7 +491,7 @@ test("Pendientes: «Asignar» desde el panel saca la orden de la cola sin recarg
 
   await item.getByRole("button", { name: /^Asignar/ }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Técnico").selectOption({ label: "Tomás Técnico" });
+  await dialog.getByLabel("Técnico").selectOption(await technicianValue(dialog.getByLabel("Técnico"), "Tomás Técnico"));
   await dialog.getByRole("button", { name: "Guardar asignación" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(queue.getByRole("listitem").filter({ hasText: title })).toHaveCount(0);

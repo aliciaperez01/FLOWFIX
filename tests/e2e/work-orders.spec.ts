@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signIn } from "../integration/helpers";
+import { shiftSlot, signIn } from "../integration/helpers";
 import { BG_RGB, listRow, openRow } from "./helpers";
 
 /*
@@ -21,7 +21,16 @@ async function login(page: Page, email: string) {
   await expect(page).not.toHaveURL(/\/login$/);
 }
 
+
+/* #64: la opción del técnico lleva sus horas («Tomás Técnico · 3 h esa semana»); se elige por nombre. */
+async function technicianValue(select: import("@playwright/test").Locator, name: string): Promise<string> {
+  const option = select.locator("option", { hasText: name });
+  await expect(option).toHaveCount(1);
+  return (await option.getAttribute("value"))!;
+}
+
 async function seedOrder(title: string, priority: "low" | "medium" | "high" | "urgent" = "medium", technician: string | null = null) {
+  const slot = shiftSlot();
   const admin = await signIn("admin@flow.local");
   const { data, error } = await admin.rpc("create_work_order", {
     p_client_id: CLIENT,
@@ -29,8 +38,9 @@ async function seedOrder(title: string, priority: "low" | "medium" | "high" | "u
     p_description: null,
     p_priority: priority,
     p_type: "other",
-    p_scheduled_start: null,
-    p_scheduled_end: null,
+    // RN-09 (#64): franja dentro del turno de mañana (lun–vie 07–15) para poder asignar.
+    p_scheduled_start: slot.start,
+    p_scheduled_end: slot.end,
     p_technician_id: technician,
   });
   if (error) throw new Error(`crear orden: ${error.message}`);
@@ -104,9 +114,10 @@ test.describe("admin", () => {
       await expect(dialog.getByLabel("Tipo")).toHaveAttribute("required", "");
       await dialog.getByLabel("Tipo").selectOption("electrical");
       await dialog.getByLabel("Prioridad").selectOption("high");
-      await dialog.getByLabel("Técnico").selectOption({ label: "Teresa Técnica" });
+      // #64: el selector de técnico se rellena con la franja (sin fecha no ofrece ninguno).
       await dialog.getByLabel("Inicio planificado").fill("2030-04-01T09:00");
       await dialog.getByLabel("Fin planificado").fill("2030-04-01T11:00");
+      await dialog.getByLabel("Técnico").selectOption(await technicianValue(dialog.getByLabel("Técnico"), "Teresa Técnica"));
       await dialog.getByRole("button", { name: "Crear orden" }).click();
       await expect(dialog).toBeHidden();
       await expect(page.getByRole("status")).toContainText("creada y asignada");
@@ -135,7 +146,7 @@ test.describe("admin", () => {
     await expect(row(page, title)).toContainText("Pendiente");
     await row(page, title).getByRole("button", { name: /Asignar/ }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Técnico").selectOption({ label: "Tomás Técnico" });
+    await dialog.getByLabel("Técnico").selectOption((await technicianValue(dialog.getByLabel("Técnico"), "Tomás Técnico")));
     await dialog.getByRole("button", { name: "Guardar asignación" }).click();
     await expect(dialog).toBeHidden();
     await expect(row(page, title)).toContainText("Asignada");

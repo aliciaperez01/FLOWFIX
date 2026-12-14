@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signIn } from "../integration/helpers";
+import { shiftSlot, signIn } from "../integration/helpers";
 
 /*
  * Issue #23 — Vista del técnico (F-OT-4, F-OT-5, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -24,6 +24,7 @@ async function login(page: Page, email: string) {
 }
 
 async function seedOrder(title: string, technician: string, priority = "medium", description: string | null = null) {
+  const slot = shiftSlot();
   const admin = await signIn("admin@flow.local");
   const { data, error } = await admin.rpc("create_work_order", {
     p_client_id: CLIENT,
@@ -31,8 +32,9 @@ async function seedOrder(title: string, technician: string, priority = "medium",
     p_description: description,
     p_priority: priority,
     p_type: "other",
-    p_scheduled_start: null,
-    p_scheduled_end: null,
+    // RN-09 (#64): franja dentro del turno de mañana (lun–vie 07–15) para poder asignar.
+    p_scheduled_start: slot.start,
+    p_scheduled_end: slot.end,
     p_technician_id: technician,
   });
   if (error) throw new Error(`crear orden: ${error.message}`);

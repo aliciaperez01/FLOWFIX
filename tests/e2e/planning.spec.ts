@@ -206,11 +206,11 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabe
   const goneId = await insertOrder({
     title: tag, technician_id: gone, status: "assigned", priority: "urgent", scheduled_start: madrid(`${addDaysToKey(monday, 1)}T09:00`),
   });
-  // Varios días (criterio 7): técnico activo, lunes 15:00 → miércoles 11:00.
+  // Varios días (criterio 7): técnico activo, lunes 14:00 → miércoles 11:00 (#64: el inicio, dentro de su turno 07–15).
   const busy = await createTechnician(`${tag} Activo`);
   const multi = await insertOrder({
     title: `${tag} multi`, technician_id: busy, status: "assigned",
-    scheduled_start: madrid(`${monday}T15:00`), scheduled_end: madrid(`${addDaysToKey(monday, 2)}T11:00`),
+    scheduled_start: madrid(`${monday}T14:00`), scheduled_end: madrid(`${addDaysToKey(monday, 2)}T11:00`),
   });
   const admin = await signIn("admin@flow.local");
   await admin.rpc("set_technician_active", { p_id: gone, p_active: false }).throwOnError();
@@ -255,11 +255,12 @@ test("Técnico: fila «Inactivo» sin huecos; 390 px con scroll horizontal, cabe
   const busyName = `${tag} Activo`;
   const card = (d: Locator) => d.locator(`a[href="/work-orders/${multi}"]`);
   // #65: tramo del día sobre el eje 7:00–22:00; huecos y % dentro del turno de mañana (07–15).
-  await expect(cellButton(busyRow, 0)).toHaveAccessibleName(/Turno de mañana.*1 orden, 0 % del turno ocupado/);
+  // Lunes: 1 h de 8 dentro del turno (14:00–15:00) → 12,5 % (redondeo de la vista: 12 o 13).
+  await expect(cellButton(busyRow, 0)).toHaveAccessibleName(/Turno de mañana.*1 orden, 1[23] % del turno ocupado/);
   dialog = await openCell(busyRow, 0, busyName);
-  await expect(card(dialog)).toContainText("15:00–22:00");
+  await expect(card(dialog)).toContainText("14:00–22:00");
   await expect(card(dialog)).not.toContainText("En proceso");
-  await expect(dialog.getByRole("list", { name: "Huecos libres" })).toContainText("Libre07:00–15:00");
+  await expect(dialog.getByRole("list", { name: "Huecos libres" })).toContainText("Libre07:00–14:00");
   await closeCell(busyRow, 0);
   await expect(cellButton(busyRow, 1)).toHaveAccessibleName(/1 orden, 100 % del turno ocupado/);
   dialog = await openCell(busyRow, 1, busyName);
