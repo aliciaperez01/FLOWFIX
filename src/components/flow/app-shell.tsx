@@ -4,6 +4,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Bell,
   Building2,
   CalendarDays,
   ChevronLeft,
@@ -46,7 +47,8 @@ export type NavSection =
   | "technicians"
   | "users"
   | "activity"
-  | "my-orders";
+  | "my-orders"
+  | "notifications";
 
 type NavItem = {
   id: NavSection;
@@ -68,7 +70,38 @@ const ADMIN_NAV: readonly NavItem[] = [
 
 const TECHNICIAN_NAV: readonly NavItem[] = [
   { id: "my-orders", label: "Tareas pendientes", href: "/my-orders", icon: ListChecks, available: true },
+  { id: "notifications", label: "Avisos", href: "/my-orders/notifications", icon: Bell, available: true },
 ];
+
+/* Sección actual: la de ruta más larga que coincide (/my-orders/notifications no marca /my-orders). */
+function currentSection(items: readonly NavItem[], pathname: string): NavSection | undefined {
+  let best: NavItem | undefined;
+  for (const item of items) {
+    if (!item.available) continue;
+    /* Su ruta o una subruta (/activity/services); el «/» evita que /activity marque /activityx. */
+    if (pathname !== item.href && !pathname.startsWith(`${item.href}/`)) continue;
+    if (!best || item.href.length > best.href.length) best = item;
+  }
+  return best?.id;
+}
+
+/* Contador de la campana: número visible (máx. «99+») y texto completo para lectores de pantalla. */
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-nav-fg px-1 text-[0.625rem] leading-none font-semibold text-nav-bg tabular-nums"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function unreadLabel(count: number): string {
+  if (count <= 0) return "sin avisos nuevos";
+  return count === 1 ? "1 aviso sin leer" : `${count} avisos sin leer`;
+}
 
 const NAV_BY_ROLE: Record<Role, readonly NavItem[]> = {
   admin: ADMIN_NAV,
@@ -88,15 +121,19 @@ export function AppShell({
   current,
   role = "admin",
   footer,
+  unreadNotifications = 0,
 }: {
   children: ReactNode;
   current?: NavSection;
   role?: Role;
   /* Contenido al pie del menú lateral (p. ej. cierre de sesión). */
   footer?: ReactNode;
+  /* Avisos sin leer del técnico (F-NOT-1), leídos en servidor por el layout. */
+  unreadNotifications?: number;
 }) {
   const navItems = NAV_BY_ROLE[role];
   const pathname = usePathname();
+  const activeSection = current ?? currentSection(navItems, pathname);
   const sideId = useId();
   // null en servidor: el ancho inicial lo decide el CSS por media query.
   const narrow = useSyncExternalStore<boolean | null>(
@@ -151,11 +188,12 @@ export function AppShell({
             <ul className="flex flex-col gap-0.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                /* Sección actual: su ruta o una subruta (/activity/services); el «/» evita que /activity marque /activityx. */
-                const isCurrent = current
-                  ? item.id === current
-                  : item.available && (pathname === item.href || pathname.startsWith(`${item.href}/`));
-                const title = item.available ? item.label : `${item.label} (próximamente)`;
+                const isCurrent = item.id === activeSection;
+                const isBell = item.id === "notifications";
+                const baseTitle = item.available ? item.label : `${item.label} (próximamente)`;
+                /* La atenuación de los enlaces no activos va en el icono y el texto, no en el contador (contraste AA). */
+                const dim = cn("transition-opacity group-hover/link:opacity-100", isCurrent ? "opacity-100" : "opacity-82");
+                const title = isBell ? `${item.label} · ${unreadLabel(unreadNotifications)}` : baseTitle;
                 return (
                   <li key={item.id}>
                     <a
@@ -165,13 +203,23 @@ export function AppShell({
                       title={title}
                       onClick={item.available ? undefined : (event) => event.preventDefault()}
                       className={cn(
-                        "flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent",
-                        isCurrent && "bg-nav-active opacity-100 shadow-[inset_3px_0_0_var(--accent)]",
+                        "group/link flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg transition-[background-color] hover:bg-nav-hover focus-visible:outline-accent",
+                        isCurrent && "bg-nav-active shadow-[inset_3px_0_0_var(--accent)]",
                         !item.available && "cursor-not-allowed",
                       )}
                     >
-                      <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
-                      <span className="flow-side-label">{item.label}</span>
+                      {isBell ? (
+                        <span className="relative shrink-0">
+                          <Icon aria-hidden="true" className={cn("size-5", dim)} strokeWidth={1.8} />
+                          <UnreadBadge count={unreadNotifications} />
+                        </span>
+                      ) : (
+                        <Icon aria-hidden="true" className={cn("size-5 shrink-0", dim)} strokeWidth={1.8} />
+                      )}
+                      <span className={cn("flow-side-label", dim)}>{item.label}</span>
+                      {isBell && unreadNotifications > 0 ? (
+                        <span className="sr-only">, {unreadLabel(unreadNotifications)}</span>
+                      ) : null}
                     </a>
                   </li>
                 );
