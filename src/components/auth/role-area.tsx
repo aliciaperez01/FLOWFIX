@@ -2,8 +2,10 @@ import { Suspense, type ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { AppShell } from "@/components/flow/app-shell";
+import { NotificationsRefresher } from "@/components/notifications/notifications-refresher";
 import { requireRole } from "@/lib/auth/session";
 import type { Role } from "@/lib/auth/roles";
+import { getUnreadNotificationsCount } from "@/lib/notifications/queries";
 
 /*
  * Área protegida por rol (RN-05, F-AUTH-2). El guard lee la sesión y el rol
@@ -12,8 +14,12 @@ import type { Role } from "@/lib/auth/roles";
  */
 async function Guarded({ role, children }: { role: Role; children: ReactNode }) {
   await requireRole(role);
+  // Avisos del técnico (F-NOT-1): el contador de la campana se lee aquí; NotificationsRefresher lo
+  // mantiene al día al navegar y cada 60 s con la pestaña visible.
+  const unread = role === "technician" ? await getUnreadNotificationsCount() : 0;
   return (
-    <AppShell role={role} footer={<SignOutButton />}>
+    <AppShell role={role} footer={<SignOutButton />} unreadNotifications={unread}>
+      {role === "technician" ? <NotificationsRefresher /> : null}
       {/*
        * Límite propio para la página: si falla al renderizar en servidor (p. ej.
        * notFound() con la respuesta ya en streaming), React la vuelve a pintar en
