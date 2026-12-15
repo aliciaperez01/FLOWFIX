@@ -9,6 +9,8 @@ import { supabaseEnv } from "./env";
  * `server-only` hace fallar el build si algún módulo cliente lo importa.
  * Solo para Supabase Auth desde Server Actions protegidas con requireRole("admin"):
  * createUser, updateUserById (ban_duration) y deleteUser (deshacer un alta fallida).
+ * También Storage del bucket privado de fotos (RN-11, src/lib/photos): subir, borrar
+ * y firmar URL tras requireRole y comprobar la orden con la sesión.
  * Los datos de negocio van siempre con el cliente de sesión y RLS.
  * Sin sesión persistente: cada llamada es independiente y nada se guarda en cookies.
  */
