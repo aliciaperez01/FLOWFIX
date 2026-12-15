@@ -31,13 +31,13 @@ describe("Issue #69 · criterio 1: rechazos por contenido (RN-11)", () => {
     expect(await processPhoto(new Uint8Array(polyglot))).toEqual({ ok: false, reason: "not_image" });
   });
 
-  it("más de 8 MB → too_large (sin decodificar) y más de 40 MP → too_many_pixels", async () => {
-    const big = new Uint8Array(8 * 1024 * 1024 + 1);
+  it("más de 4 MB → too_large (sin decodificar) y más de 40 MP → too_many_pixels", async () => {
+    const big = new Uint8Array(4 * 1024 * 1024 + 1);
     big.set([0xff, 0xd8, 0xff]);
     expect(await processPhoto(big)).toEqual({ ok: false, reason: "too_large" });
     // 8000 × 6000 = 48 MP; el PNG de un color pesa poco, así que solo frena el límite de píxeles.
     const huge = await sharp({ create: { width: 8000, height: 6000, channels: 3, background: "#fff" } }).png().toBuffer();
-    expect(huge.byteLength).toBeLessThan(8 * 1024 * 1024);
+    expect(huge.byteLength).toBeLessThan(4 * 1024 * 1024);
     expect(await processPhoto(new Uint8Array(huge))).toEqual({ ok: false, reason: "too_many_pixels" });
   });
 });
