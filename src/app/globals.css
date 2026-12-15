@@ -509,3 +509,58 @@
     transform: rotate(180deg);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Impresión (F-PRE-4): presupuesto en A4, sin menú ni controles,       */
+/* negro sobre blanco en cualquier tema (legible en blanco y negro).    */
+/* ------------------------------------------------------------------ */
+
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  .flow-side,
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+
+  main#contenido {
+    padding: 0 !important;
+  }
+
+  [data-print-sheet] {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  [data-print-sheet] *,
+  [data-print-sheet] *::before,
+  [data-print-sheet] *::after {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  /* La tabla no se desplaza ni se corta: filas enteras por página. */
+  [data-print-sheet] [role="region"] {
+    overflow: visible !important;
+  }
+  [data-print-sheet] table {
+    min-width: 0 !important;
+  }
+  [data-print-sheet] tr {
+    break-inside: avoid;
+  }
+}
