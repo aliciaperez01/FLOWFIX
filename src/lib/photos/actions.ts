@@ -43,7 +43,7 @@ async function checkOrder(orderId: string, technicianId: string | null): Promise
 
 /*
  * Subida (F-OT-8, RN-11; ARCHITECTURE §4 «Fotos — defensa en profundidad»):
- * técnico asignado, orden en curso, < 3 fotos, ≤ 8 MB, firma de bytes,
+ * técnico asignado, orden en curso, < 3 fotos, ≤ 4 MB, firma de bytes,
  * recodificación a WebP sin metadatos, nombre generado en servidor, objeto con
  * service_role y fila con la sesión del técnico (RLS + trigger). Si la fila
  * falla, se borra el objeto.

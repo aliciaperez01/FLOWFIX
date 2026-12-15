@@ -50,21 +50,23 @@ test("#69 el técnico añade una foto a su orden en curso y el admin la ve en so
   await ctx.close();
 });
 
-// #69 · bodySizeLimit 9 MB > límite propio de 8 MB: un archivo de 8,5 MB llega a la acción y el
+// #69/#78 · bodySizeLimit 4,5 MB (máximo de Vercel) > límite propio de 4 MB: un archivo de 4,2 MB llega a la acción y el
 // técnico ve el mensaje propio, no un error genérico. Bytes que el navegador no decodifica
 // (cabecera JPEG + relleno), así el cliente no lo reduce y viaja tal cual.
-test("#69 un archivo de más de 8 MB (y < 9 MB) muestra «La foto pesa más de 8 MB.»", async ({ page }) => {
+test("#78 un archivo de más de 4 MB (y < 4.500.000 bytes) muestra «La foto pesa más de 4 MB.»", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   const id = await createInProgressOrder(await signIn("admin@flow.local"), await signIn("tecnico1@flow.local"));
-  const big = Buffer.alloc(Math.round(8.5 * 1024 * 1024), 0x41);
+  const big = Buffer.alloc(Math.round(4.2 * 1024 * 1024), 0x41);
+  expect(big.byteLength).toBeGreaterThan(4 * 1024 * 1024);
+  expect(big.byteLength).toBeLessThan(4_500_000);
   big.set([0xff, 0xd8, 0xff, 0xe0]);
 
   await login(page, "tecnico1@flow.local", /\/my-orders$/);
   await page.goto(`/my-orders/${id}`);
   const photos = page.getByRole("region", { name: /^Fotos/ });
   await photos.getByLabel("Hacer foto").setInputFiles({ name: "grande.jpg", mimeType: "image/jpeg", buffer: big });
-  await expect(photos.getByRole("alert")).toHaveText("La foto pesa más de 8 MB.", { timeout: 20_000 });
+  await expect(photos.getByRole("alert")).toHaveText("La foto pesa más de 4 MB.", { timeout: 20_000 });
   await expect(photos).toContainText("0 de 3");
   await expect(page.getByText(/algo salió mal|error inesperado/i)).toHaveCount(0);
 });

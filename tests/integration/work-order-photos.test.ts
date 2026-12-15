@@ -89,11 +89,11 @@ describe("Issue #69 · criterio 1: rechazos en Server Action, RLS y trigger (RN-
     expect(error?.message).toMatch(/PHOTO_LIMIT/);
   });
 
-  it("archivo no imagen y > 8 MB se rechazan en la acción sin crear fila ni objeto", async () => {
+  it("archivo no imagen y > 4 MB se rechazan en la acción sin crear fila ni objeto", async () => {
     const id = await createInProgressOrder(admin, tech1);
     expect(await upload(tech1, id, new TextEncoder().encode("<svg><script>alert(1)</script></svg>")))
       .toEqual({ status: "error", message: PHOTO_ERRORS.notImage });
-    const big = new Uint8Array(8 * 1024 * 1024 + 1);
+    const big = new Uint8Array(4 * 1024 * 1024 + 1);
     big.set([0xff, 0xd8, 0xff]);
     expect(await upload(tech1, id, big)).toEqual({ status: "error", message: PHOTO_ERRORS.tooLarge });
     expect(await photoRows(id)).toHaveLength(0);
