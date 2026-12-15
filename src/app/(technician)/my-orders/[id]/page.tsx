@@ -10,7 +10,9 @@ import { StatusBadge } from "@/components/flow/status-badge";
 import { WorkOrderCompleteForm } from "@/components/work-orders/work-order-complete-form";
 import { WorkOrderHistory } from "@/components/work-orders/work-order-history";
 import { WorkOrderStartDialog } from "@/components/work-orders/work-order-start-dialog";
+import { WorkOrderPhotos } from "@/components/work-orders/work-order-photos";
 import { requireRole } from "@/lib/auth/session";
+import { listWorkOrderPhotos } from "@/lib/photos/queries";
 import { formatDateTime } from "@/lib/work-orders/dates";
 import { getMyWorkOrder, listMyWorkOrderHistory } from "@/lib/work-orders/queries";
 
@@ -49,8 +51,9 @@ export default async function MyOrderDetailPage({ params }: Props) {
   await requireRole("technician");
   const order = await getMyWorkOrder((await params).id);
   if (!order) notFound();
-  const history = await listMyWorkOrderHistory(order.id);
+  const [history, photos] = await Promise.all([listMyWorkOrderHistory(order.id), listWorkOrderPhotos(order.id)]);
   if (!history) notFound();
+  const inProgress = order.status === "in_progress";
 
   const date = (iso: string | null) => formatDateTime(iso) ?? EMPTY;
 
@@ -121,7 +124,12 @@ export default async function MyOrderDetailPage({ params }: Props) {
           ) : null}
         </section>
 
-        {order.status === "in_progress" ? (
+        {/* Fotos (F-OT-8): editables en curso, justo antes de completar; después, solo lectura. */}
+        {inProgress || photos.length ? (
+          <WorkOrderPhotos orderId={order.id} photos={photos} editable={inProgress} headingId="photos-heading" />
+        ) : null}
+
+        {inProgress ? (
           <section aria-labelledby="complete-heading" className={SECTION_CLASS}>
             <h2 id="complete-heading" className="text-base font-semibold text-text-strong">
               Completar

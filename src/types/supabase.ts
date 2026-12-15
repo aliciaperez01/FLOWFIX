@@ -1,4 +1,5 @@
 
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -293,6 +294,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "work_order_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_order_photos": {
+                  Row: {
+                    "created_at": string,"height": number,"id": string,"size_bytes": number,"storage_path": string,"technician_id": string,"width": number,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"height": number,"id"?: string,"size_bytes": number,"storage_path": string,"technician_id": string,"width": number,"work_order_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"height"?: number,"id"?: string,"size_bytes"?: number,"storage_path"?: string,"technician_id"?: string,"width"?: number,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_photos_technician_id_fkey"
+      columns: ["technician_id"]
+isOneToOne: false
+      referencedRelation: "technicians"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_photos_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
       referencedRelation: "work_orders"

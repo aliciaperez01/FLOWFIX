@@ -1,13 +1,13 @@
 // Issue #42 · Gráficos de Planificación (SPEC F-PLAN-2, ARCHITECTURE §6.4).
 // Mismos planes que el calendario: cifras = calendario, sin canceladas,
-// varios días en cada día, 1 h sin fin, solapes fundidos. Desde #65 (F-PLAN-3): 7 días y
-// disponibilidad = ocupado / horas del turno real de cada técnico (mañana 07–15, tarde 14–22).
+// varios días en cada día, 1 h sin fin, solapes fundidos. Desde #65 (F-PLAN-3): 7 días.
+// #69: se quitó el gráfico «Disponibilidad» (F-PLAN-2); sus casos se eliminan.
 process.env.TZ = "UTC";
 
 import { describe, expect, it } from "vitest";
 
 import { buildDayPlan, buildTechnicianPlan, type PlanningOrder } from "@/lib/planning/board";
-import { dayAvailability, dayWorkload, formatMinutes, weekAvailability, weekWorkload } from "@/lib/planning/charts";
+import { dayWorkload, weekWorkload } from "@/lib/planning/charts";
 import type { WeekShift } from "@/lib/shifts/shifts";
 import { zonedLocalToIso } from "@/lib/work-orders/dates";
 
@@ -81,41 +81,5 @@ describe("Issue #42 · carga de trabajo (criterios 1 y 2)", () => {
       const n = plan.rows.reduce((acc, r) => acc + r.cells[i].orders.length, 0);
       expect(chart.bars[i].total, day.date).toBe(n);
     });
-  });
-});
-
-describe("Issue #42/#65 · disponibilidad sobre el turno (criterios 1 y 2)", () => {
-  it("Día: ocupado/libre en el turno de cada técnico; 1 h sin fin, solapes fundidos, recorte al turno; descanso aparte", () => {
-    const plan = buildDayPlan(MON, MON, [T.ana, T.beto, T.cris], [
-      order(`${MON}T08:00`, T.ana.id, "assigned"), // 8–9
-      order(`${MON}T08:30`, T.ana.id, "assigned", `${MON}T10:00`), // solapa → 8–10
-      order(`${MON}T14:00`, T.ana.id, "assigned", `${MON}T18:00`), // recorte al turno → 14–15
-      order(`${MON}T10:00`, "t-old", "assigned"), // inactivo: sin franja
-    ]);
-    const data = dayAvailability(plan);
-    expect(data.rows.map((r) => [r.id, r.shift])).toEqual([[T.ana.id, "morning"], [T.beto.id, "afternoon"]]);
-    expect(data.rest).toEqual([{ id: T.cris.id, name: "Cris" }]);
-    const ana = data.rows[0];
-    expect(ana.busyMinutes).toBe(180);
-    expect(ana.freeMinutes).toBe(300);
-    expect(ana.busy).toEqual([
-      { from: 0.125, to: 0.375 },
-      { from: 0.875, to: 1 },
-    ]);
-    expect(data.rows[1]).toMatchObject({ busyMinutes: 0, freeMinutes: 480, busy: [] });
-    expect(formatMinutes(ana.freeMinutes)).toBe("5 h");
-    expect(formatMinutes(390)).toBe("6 h 30 min");
-  });
-
-  it("Semana/Técnico: % = ocupado / horas de turno por día lun–dom; intermedios al 100 %; descanso sin %", () => {
-    const plan = buildTechnicianPlan(MON, MON, [T.ana], [
-      order(`${MON}T11:00`, T.ana.id, "in_progress", "2027-01-13T09:00"), // lun 11–15 (50 %), mar 100 %, mié 7–9 (25 %)
-      order("2027-01-14T10:00", T.ana.id, "assigned"), // jue 1 h de 8 (12,5 → 13 %)
-      order("2027-01-16T10:00", T.ana.id, "assigned"), // sábado: descansa
-    ]);
-    const data = weekAvailability(plan);
-    expect(data.days).toHaveLength(7);
-    expect(data.rows).toHaveLength(1); // sin «Sin asignar» ni inactivos
-    expect(data.rows[0].cells.map((c) => c.percent)).toEqual([50, 100, 25, 13, 0, null, null]);
   });
 });

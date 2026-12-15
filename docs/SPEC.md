@@ -44,7 +44,7 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 ### 3.5 Planificación (solo admin)
 - F-PLAN-1 Vista de órdenes planificadas por fecha y técnico (agenda/lista por días) para ver la carga de trabajo.
 - F-PLAN-3 La planificación, los huecos libres, los gráficos de F-PLAN-2 y «Técnicos en jornada hoy» del panel usan los **turnos reales** (F-TEC-3/4) en lugar de la jornada fija lun–vie 8:00–18:00; se muestran los 7 días. En las vistas Día y Técnico cada fila empieza con una **tarjeta de técnico** (nombre; debajo teléfono y especialidad; a la derecha su estado **Trabajando**, **Disponible** o **Descanso**), con **filtro** Todos · Trabajando · Disponible · Descanso y la **lista plegada a 6** técnicos con «Ver todos (n)» (decisión de Alicia, 13-dic).
-- F-PLAN-2 Gráficos de **carga de trabajo** (órdenes por estado) y **disponibilidad** (ocupado/libre en la jornada 8:00–18:00 lun–vie) del mismo rango que la vista elegida (Día, Semana o Técnico), con los mismos datos que el calendario y sin contar las canceladas.
+- F-PLAN-2 Gráfico de **carga de trabajo** (órdenes por estado) del mismo rango que la vista elegida (Día, Semana o Técnico) (el de disponibilidad se retiró el 15-dic, decisión de Alicia: no era relevante), con los mismos datos que el calendario y sin contar las canceladas.
 
 ### 3.6 Historial de actividad (solo admin)
 - F-ACT-1 Consulta del registro de actividad (quién hizo qué y cuándo) sobre clientes, técnicos, órdenes y usuarios, en `/activity`, de más reciente a más antigua y paginada. Filtros: tipo de elemento, persona y rango de fechas (Europe/Madrid). Incluye las acciones del técnico (iniciar y completar) y la reactivación como acción propia («activar»).

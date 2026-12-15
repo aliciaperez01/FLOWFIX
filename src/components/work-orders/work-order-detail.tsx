@@ -54,12 +54,15 @@ export function WorkOrderDetailSections({
   layout = "page",
   idPrefix = "work-order",
   billing,
+  photos,
 }: {
   order: WorkOrderDetail;
   history: WorkOrderHistoryEntry[];
   layout?: "page" | "dialog";
   idPrefix?: string;
   billing?: ReactNode;
+  /* Fotos de la intervención (F-OT-8): solo en la página de detalle. */
+  photos?: ReactNode;
 }) {
   const date = (iso: string | null) => formatDateTime(iso) ?? EMPTY;
   const ids = {
@@ -114,6 +117,7 @@ export function WorkOrderDetailSections({
           ) : null}
         </section>
         {billing}
+        {photos}
       </div>
 
       <section aria-labelledby={ids.history} className={cn(SECTION_CLASS, "min-w-0", page && "self-start")}>
