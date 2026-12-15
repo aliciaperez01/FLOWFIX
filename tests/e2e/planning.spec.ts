@@ -349,23 +349,15 @@ test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 t
   await expect(visibleRows).toHaveCount(6);
   await expect(visibleRows.first()).toHaveAccessibleName(/, trabajando,/); // Trabajando primero
   await expect(region.getByRole("listitem", { name: /^Sin asignar:/ })).toBeVisible();
-  // Disponibilidad: mismo orden y plegado, con un único botón que controla las dos listas.
+  // #69: sin Disponibilidad; el botón ya no controla su lista.
   await expect(toggle).toHaveAttribute("aria-controls", /planning-day-rows/);
-  await expect(toggle).toHaveAttribute("aria-controls", /planning-availability-list/);
-  const availability = () =>
-    page.locator("#planning-availability-list tbody tr").evaluateAll((trs) =>
-      trs.filter((tr) => getComputedStyle(tr).display !== "none").map((tr) => tr.querySelector("th")!.textContent),
-    );
-  const rowNames = async () => (await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0])));
-  expect(await availability()).toEqual(await rowNames());
+  await expect(toggle).not.toHaveAttribute("aria-controls", /planning-availability-list/);
   await toggle.click();
   const less = page.getByRole("button", { name: "Ver menos" });
   await expect(less).toHaveAttribute("aria-expanded", "true");
   await expect(visibleRows).toHaveCount(total);
-  expect(await availability()).toEqual(await rowNames());
   await less.click();
   await expect(visibleRows).toHaveCount(6);
-  expect(await availability()).toHaveLength(6);
 
   // Filtro: solo el estado elegido; «Sin asignar» sigue visible.
   const filter = page.getByRole("navigation", { name: "Filtrar técnicos por estado" });
@@ -378,8 +370,6 @@ test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 t
   }
   await expect(busyRow).toHaveCount(0);
   await expect(region.getByRole("listitem", { name: /^Sin asignar:/ })).toBeVisible();
-  // La Disponibilidad sigue el filtro.
-  expect(await availability()).toEqual(await rowNames());
   await filter.getByRole("link", { name: "Trabajando" }).click();
   await expect(page).toHaveURL(/[?&]status=working/);
   await expect(busyRow).toBeVisible();
@@ -453,14 +443,15 @@ test("Semana por defecto con selector y tarjeta compacta que abre el detalle en 
   await ctx.close();
 });
 
-// #42 · F-PLAN-2: dos tarjetas (Carga, Disponibilidad) en las tres vistas, con resumen y tabla
-// accesible; columna lateral a 1280, debajo y sin desborde a 390; claro/oscuro; el panel no las muestra.
-test("#42 gráficos: dos tarjetas con tabla en Día/Semana/Técnico; lateral a 1280, debajo sin desborde a 390; /dashboard sin ellas", async ({ page }) => {
+// #42 · F-PLAN-2: tarjeta Carga en las tres vistas, con resumen y tabla accesible; columna lateral
+// a 1280, debajo y sin desborde a 390; claro/oscuro; el panel no la muestra.
+// #69: el gráfico «Disponibilidad» se quitó: no aparece en ninguna vista.
+test("#42/#69 gráficos: Carga con tabla en Día/Semana/Técnico y sin Disponibilidad; lateral a 1280, debajo sin desborde a 390; /dashboard sin ellas", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
   const aside = page.getByRole("complementary", { name: "Gráficos de la planificación" });
-  const cards = () => [aside.getByRole("heading", { name: "Carga de trabajo" }), aside.getByRole("heading", { name: "Disponibilidad" })];
+  const cards = () => [aside.getByRole("heading", { name: "Carga de trabajo" })];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     // Semana actual (seed) y una con el título más largo («septiembre», miércoles).
@@ -470,8 +461,9 @@ test("#42 gráficos: dos tarjetas con tabla en Día/Semana/Técnico; lateral a 1
         await page.goto(`/planning?view=${view}`);
         await waitForHydration(page);
         for (const h of cards()) await expect(h, `${view} ${width} ${scheme}`).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Disponibilidad" }), `${view}: sin Disponibilidad (#69)`).toHaveCount(0);
+        await expect(page.locator("#planning-availability-list")).toHaveCount(0);
         // Resumen textual y tabla accesible por gráfico.
-        // (Disponibilidad en Día de fin de semana muestra un aviso en lugar de la tabla.)
         expect(await aside.getByRole("table").count()).toBeGreaterThanOrEqual(1);
         await expect(aside.getByRole("table", { name: "Órdenes por estado" })).toBeAttached();
         const main = await box(page.getByRole("main").locator("[class*='@container'] > div > div").first());
