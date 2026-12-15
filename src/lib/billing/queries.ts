@@ -68,15 +68,34 @@ export async function listBillingClients(): Promise<BillingClientOption[]> {
   return data;
 }
 
+const QUOTE_COLUMNS =
+  "id, code, status, notes, client_id, created_at, sent_at, decided_at, client:clients!inner(name), work_order:work_orders(id, code), lines:quote_lines(id, service_id, description, quantity, unit_price_cents, vat_rate, position)";
+
+type QuoteQueryRow = Omit<QuoteRow, "client_name" | "work_order" | "lines" | "amounts"> & {
+  client: { name: string };
+  work_order: { id: string; code: string } | null;
+  lines: QuoteLineRow[];
+};
+
+/* Líneas por posición y totales con la misma fórmula que la BD (money.ts). */
+function toQuoteRow({ client, work_order, lines, ...quote }: QuoteQueryRow): QuoteRow {
+  const sorted = [...lines].sort((a, b) => a.position - b.position);
+  return {
+    ...quote,
+    client_name: client.name,
+    work_order: work_order ?? null,
+    lines: sorted,
+    amounts: totalAmounts(sorted),
+  };
+}
+
 export async function listQuotes(filters: QuoteFilters): Promise<QuoteRow[]> {
   await requireRole("admin");
   const supabase = await createClient();
 
   let query = supabase
     .from("quotes")
-    .select(
-      "id, code, status, notes, client_id, created_at, sent_at, decided_at, client:clients!inner(name), work_order:work_orders(id, code), lines:quote_lines(id, service_id, description, quantity, unit_price_cents, vat_rate, position)",
-    )
+    .select(QUOTE_COLUMNS)
     .order("created_at", { ascending: false })
     .order("code", { ascending: false })
     .limit(500);
@@ -89,16 +108,21 @@ export async function listQuotes(filters: QuoteFilters): Promise<QuoteRow[]> {
     throw new Error("No se pudo cargar la lista de presupuestos.");
   }
 
-  return data.map(({ client, work_order, lines, ...quote }) => {
-    const sorted = [...lines].sort((a, b) => a.position - b.position);
-    return {
-      ...quote,
-      client_name: client.name,
-      work_order: work_order ?? null,
-      lines: sorted,
-      amounts: totalAmounts(sorted),
-    };
-  });
+  return data.map(toQuoteRow);
+}
+
+/* Un presupuesto (vista imprimible, F-PRE-4). Id no válido o inexistente → null (la página da 404). */
+export async function getQuote(id: string): Promise<QuoteRow | null> {
+  await requireRole("admin");
+  const parsed = billingIdSchema.safeParse(id);
+  if (!parsed.success) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("quotes").select(QUOTE_COLUMNS).eq("id", parsed.data).maybeSingle();
+  if (error) {
+    logServerError("quotes.get", error);
+    throw new Error("No se pudo cargar el presupuesto.");
+  }
+  return data ? toQuoteRow(data) : null;
 }
 
 export type WorkOrderBilling = {
