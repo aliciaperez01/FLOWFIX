@@ -85,11 +85,11 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 - **PDF de presupuesto (F-PRE-4):** ruta admin `/activity/quotes/[id]/print` con hoja de estilos `@media print` (A4, sin menú) y botón «Exportar PDF» que llama a `window.print()`. Sin dependencias.
 - **Fotos (F-OT-8, RN-11) — defensa en profundidad:**
   1. Interfaz: `<input type="file" accept="image/*" capture="environment">` abre la cámara trasera; **no es una garantía** (se puede saltar desde el navegador). En el cliente se reduce la foto a ≤ 2048 px antes de enviarla (menos datos móviles; el servidor no confía en ello).
-  2. Server Action `uploadWorkOrderPhoto`: `requireRole("technician")`, la orden es suya y está `in_progress`, menos de 3 fotos; tamaño ≤ 8 MB; tipo por **firma de bytes** (JPEG, PNG, WebP), nunca por nombre ni `Content-Type`.
+  2. Server Action `uploadWorkOrderPhoto`: `requireRole("technician")`, la orden es suya y está `in_progress`, menos de 3 fotos; tamaño ≤ 4 MB; tipo por **firma de bytes** (JPEG, PNG, WebP), nunca por nombre ni `Content-Type`.
   3. Recodificación con `sharp` (dependencia declarada): `limitInputPixels` (≤ 40 MP), `rotate()` según EXIF, redimensionar a ≤ 2048 px y exportar a **WebP** nuevo **sin metadatos** (EXIF/GPS/XMP fuera). Lo que no decodifica como imagen se rechaza. Así no se guarda ningún byte original (ni SVG, HTML, scripts o polyglots).
   4. Guardado: nombre `<work_order_id>/<uuid>.webp` generado en servidor, bucket privado (solo `image/webp`, ≤ 2 MB) vía `service_role` server-only; luego la fila en `work_order_photos` con la sesión del técnico (RLS + trigger).
   5. Lectura: URL firmada de 5 min generada tras `requireRole` y comprobar propiedad; `<img>` normal (nunca `dangerouslySetInnerHTML` ni el archivo como documento).
-  6. `next.config.ts`: `experimental.serverActions.bodySizeLimit = "9mb"` (por defecto 1 MB): la acción acepta ≤ 8 MB y el margen de 1 MB cubre la cabecera multipart, para que una foto de casi 8 MB reciba el mensaje propio y no un error genérico de Next (decisión de Alicia, 15-dic).
+  6. `next.config.ts`: `experimental.serverActions.bodySizeLimit = "4.5mb"` (por defecto 1 MB), el máximo de cuerpo que aceptan las funciones de Vercel: la acción acepta ≤ 4 MB y el margen de 0,5 MB cubre la cabecera multipart, para que una foto de casi 4 MB reciba el mensaje propio y no un error genérico de Next o un 413 de Vercel (decisión de Alicia, 15-dic; antes 8 MB / 9 MB, #78).
 
 ## 5. Configuración y secretos
 
