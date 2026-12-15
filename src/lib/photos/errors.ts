@@ -7,7 +7,7 @@ import type { PhotoRejection } from "./process";
 export const PHOTO_ERRORS = {
   invalid: "Solicitud no válida.",
   empty: "Elige una foto.",
-  tooLarge: "La foto pesa más de 8 MB.",
+  tooLarge: "La foto pesa más de 4 MB.",
   notImage: "El archivo no es una foto válida (JPEG, PNG o WebP).",
   tooManyPixels: "La foto tiene demasiada resolución (máximo 40 megapíxeles).",
   limit: `La orden ya tiene ${MAX_PHOTOS_PER_ORDER} fotos. Quita una para añadir otra.`,

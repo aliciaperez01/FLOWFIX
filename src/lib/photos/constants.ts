@@ -5,7 +5,7 @@
  */
 export const MAX_PHOTOS_PER_ORDER = 3;
 /* Tamaño máximo del archivo recibido (antes de recodificar). */
-export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 /* Píxeles máximos de la imagen de entrada (ancho × alto). */
 export const MAX_PHOTO_PIXELS = 40_000_000;
 /* Lado mayor de la imagen guardada (y de la reducción en el cliente). */

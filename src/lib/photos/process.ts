@@ -13,7 +13,7 @@ export type ProcessResult = { ok: true; photo: ProcessedPhoto } | { ok: false; r
 
 /*
  * Valida y recodifica una foto (RN-11, ARCHITECTURE §4 capas 2 y 3):
- * tamaño ≤ 8 MB, firma JPEG/PNG/WebP, sin documentos incrustados, formato
+ * tamaño ≤ 4 MB, firma JPEG/PNG/WebP, sin documentos incrustados, formato
  * confirmado por el decodificador, ≤ 40 MP. Después se gira según EXIF, se
  * reduce a ≤ 2048 px y se exporta a WebP nuevo sin metadatos (sharp no copia
  * EXIF/GPS/XMP/ICC salvo que se pida). No se guarda ningún byte original.
