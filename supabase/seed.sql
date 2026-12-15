@@ -498,6 +498,23 @@ $$;
 alter table public.work_orders enable trigger work_orders_a_stamp_status_times;
 
 -- ---------------------------------------------------------------------------
+-- Avisos (#67, F-NOT-1): los crea el trigger work_orders_notify_assigned al asignar.
+-- Se fechan poco después del alta de la orden y se marcan leídos los de órdenes ya
+-- empezadas, completadas o canceladas y los de hace más de una semana; el resto queda sin leer.
+-- ---------------------------------------------------------------------------
+update public.notifications n
+  set created_at = least(wo.created_at + interval '10 minutes', now())
+  from public.work_orders wo
+  where wo.id = n.work_order_id;
+
+update public.notifications n
+  set read_at = least(n.created_at + interval '2 hours', now())
+  from public.work_orders wo
+  where wo.id = n.work_order_id
+    and (wo.status in ('in_progress', 'completed', 'cancelled')
+         or n.created_at < now() - interval '7 days');
+
+-- ---------------------------------------------------------------------------
 -- Servicios, presupuestos y líneas de servicio (#49). Solo admin (RN-07).
 -- Las líneas son copia congelada del servicio (RN-08). Ids: servicios e000-…, presupuestos f000-…
 -- Se insertan directamente (como las órdenes) para no crear órdenes nuevas: los presupuestos
