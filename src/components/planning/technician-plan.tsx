@@ -3,7 +3,6 @@ import { ExpandableRows } from "@/components/planning/planning-rows";
 import { TechnicianDayCell } from "@/components/planning/technician-day-cell";
 import { PlanningLegend, PlanningNote, PlanningToolbar } from "@/components/planning/planning-toolbar";
 import { EXTRA_ROW_CLASS, TECHNICIAN_STATE, TechnicianCard } from "@/components/planning/technician-card";
-import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
 import { COLLAPSED_ROWS, filterRows, type TechnicianPlan, type TechnicianState } from "@/lib/planning/board";
 import { formatDayLong, formatDayShort, formatWeekRange, startOfWeekKey } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
@@ -59,7 +58,7 @@ export function TechnicianPlanView({
       />
 
       <ExpandableRows
-        controls={`${regionId} ${AVAILABILITY_LIST_ID}`}
+        controls={regionId}
         toolbar={
           <>
             {filter}

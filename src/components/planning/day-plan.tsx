@@ -8,7 +8,6 @@ import { axisBounds, type Interval } from "@/lib/planning/slots";
 import { SHIFT_LABEL } from "@/lib/shifts/shifts";
 import { formatDayLong } from "@/lib/work-orders/dates";
 import { cn } from "@/lib/utils";
-import { AVAILABILITY_LIST_ID } from "@/components/planning/availability-chart";
 import { WORKLOAD_LIST_ID } from "@/components/planning/workload-chart";
 
 /* Se mantiene la exportación desde aquí (la usan los tests de #65). */
@@ -69,7 +68,7 @@ export function DayPlanView({
       />
 
       <ExpandableRows
-        controls={`${regionId} ${WORKLOAD_LIST_ID} ${AVAILABILITY_LIST_ID}`}
+        controls={`${regionId} ${WORKLOAD_LIST_ID}`}
         toolbar={
           <>
             {filter}

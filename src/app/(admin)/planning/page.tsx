@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { WeekBoard } from "@/components/dashboard/week-board";
-import { DayAvailabilityCard, WeekAvailabilityCard } from "@/components/planning/availability-chart";
 import { DayPlanView } from "@/components/planning/day-plan";
 import { ExpandableRowsProvider } from "@/components/planning/planning-rows";
 import { PlanningStateFilter, PlanningViewSwitch } from "@/components/planning/planning-toolbar";
@@ -19,7 +18,7 @@ import {
   type PlanningView,
   type TechnicianState,
 } from "@/lib/planning/board";
-import { dayAvailability, dayWorkload, weekAvailability, weekWorkload } from "@/lib/planning/charts";
+import { dayWorkload, weekWorkload } from "@/lib/planning/charts";
 import { getPlanningSource } from "@/lib/planning/queries";
 import {
   addDaysToKey,
@@ -95,7 +94,7 @@ export default async function PlanningPage({
 
   let calendar: React.ReactNode;
   let charts: React.ReactNode;
-  /* Técnicos de la lista filtrada (Día y Técnico): el «Ver todos» pliega filas y Disponibilidad a la vez. */
+  /* Técnicos de la lista filtrada (Día y Técnico): el «Ver todos» pliega las filas. */
   let rows: { total: number; activeLimit: number } | null = null;
   if (date) {
     const plan = buildDayPlan(date, today, source.technicians, source.orders);
@@ -111,12 +110,7 @@ export default async function PlanningPage({
         filter={filter}
       />
     );
-    charts = (
-      <>
-        <WorkloadChartCard chart={dayWorkload(plan, state)} rangeLabel="este día" filtered={state !== null} />
-        <DayAvailabilityCard data={dayAvailability(plan)} state={state} limit={filterRows(plan.rows, state).activeLimit} />
-      </>
-    );
+    charts = <WorkloadChartCard chart={dayWorkload(plan, state)} rangeLabel="este día" filtered={state !== null} />;
   } else {
     /* Semana y Técnico comparten los gráficos: se resumen sobre el plan por técnico. */
     const plan = buildTechnicianPlan(monday, today, source.technicians, source.orders);
@@ -135,16 +129,7 @@ export default async function PlanningPage({
       ) : (
         <WeekBoard week={buildWeekPlan(monday, today, source.orders)} basePath="/planning" tools={tools} />
       );
-    charts = (
-      <>
-        <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="esta semana" />
-        {view === "technician" ? (
-          <WeekAvailabilityCard data={weekAvailability(plan)} state={state} limit={filterRows(plan.rows, state).activeLimit} />
-        ) : (
-          <WeekAvailabilityCard data={weekAvailability(plan)} />
-        )}
-      </>
-    );
+    charts = <WorkloadChartCard chart={weekWorkload(plan)} rangeLabel="esta semana" />;
   }
 
   const content = (
