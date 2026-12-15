@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileDown } from "lucide-react";
 
 import {
   CompactList,
@@ -109,7 +109,16 @@ export function QuotesList({
       >
         {quote ? (
           <>
-            <QuoteActions quote={quote} clients={clients} services={services} onAccepted={setCreated} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <QuoteActions quote={quote} clients={clients} services={services} onAccepted={setCreated} />
+              {/* F-PRE-4: vista imprimible en una pestaña nueva (allí, «Exportar PDF»). */}
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/activity/quotes/${quote.id}/print`} target="_blank" rel="noopener">
+                  <FileDown aria-hidden="true" />
+                  Exportar PDF<span className="sr-only"> de {quote.code} (se abre en una pestaña nueva)</span>
+                </Link>
+              </Button>
+            </div>
             <DetailList>
               <DetailField label="Cliente">{quote.client_name}</DetailField>
               <DetailField label="Creado">{formatDate(quote.created_at)}</DetailField>
