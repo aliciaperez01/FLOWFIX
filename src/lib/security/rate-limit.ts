@@ -18,6 +18,7 @@ export const RATE_LIMITS = {
   loginEmail: { limit: 30, windowSeconds: 60 * 60 },
   photoUpload: { limit: 10, windowSeconds: 10 * 60 },
   userCreate: { limit: 10, windowSeconds: 60 * 60 },
+  mfa: { limit: 5, windowSeconds: 15 * 60 },
 } as const;
 
 export type RateLimitResult =
@@ -51,6 +52,7 @@ export const rateLimitKeys = {
   loginEmail: (email: string) => `login:email:${sha256(normalizeEmail(email))}`,
   photo: (userId: string) => `photo:${userId}`,
   userCreate: (userId: string) => `user-create:${userId}`,
+  mfa: (userId: string) => `mfa:${userId}`,
 };
 
 /*

@@ -11,3 +11,8 @@ export const ROLE_HOME: Record<Role, string> = {
 export function homeFor(role: Role): string {
   return ROLE_HOME[role];
 }
+
+/* RN-14: pantalla de doble factor de un admin no demo según tenga o no factor TOTP verificado. */
+export function mfaPathFor(hasVerifiedTotp: boolean): string {
+  return hasVerifiedTotp ? "/mfa/verify" : "/mfa/setup";
+}
