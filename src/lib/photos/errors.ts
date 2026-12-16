@@ -17,6 +17,11 @@ export const PHOTO_ERRORS = {
   remove: "No se pudo quitar la foto. Inténtalo de nuevo.",
 } as const;
 
+/* RN-13: 10 subidas en 10 min por técnico. */
+export function rateLimitedMessage(minutes: number): string {
+  return `Has subido demasiadas fotos seguidas. Espera ${minutes} min e inténtalo de nuevo.`;
+}
+
 export function rejectionMessage(reason: PhotoRejection): string {
   switch (reason) {
     case "empty":

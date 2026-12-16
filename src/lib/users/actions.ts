@@ -6,6 +6,13 @@ import { requireRole } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { classifyDbError } from "@/lib/errors/db";
 import { logServerError } from "@/lib/errors/log";
+import {
+  RATE_LIMITS,
+  checkRateLimit,
+  logRateLimited,
+  rateLimitKeys,
+  retryMinutes,
+} from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { USER_FIELDS, userIdSchema, userSchema, type UserField } from "@/lib/validation/users";
 
@@ -26,6 +33,9 @@ const FORBIDDEN = "No tienes permiso para gestionar usuarios.";
 const SELF_BLOCK = "No puedes bloquear tu propio acceso.";
 const EMAIL_TAKEN = "Ya existe un usuario con este email.";
 const OWNER_BLOCK = "No se puede bloquear al administrador principal.";
+/* RN-13: 10 altas por hora por admin. */
+const rateLimitedMessage = (minutes: number) =>
+  `Has creado demasiados usuarios en poco tiempo. Espera ${minutes} min e inténtalo de nuevo.`;
 
 /* Bloqueo en Supabase Auth: ~100 años equivale a indefinido; "none" lo levanta. */
 const BAN_FOREVER = "876000h";
@@ -71,7 +81,7 @@ function withoutPassword(values: Partial<Record<UserField, string>>) {
  * Solo admin: guard (RN-05), comprobación en la función y RLS.
  */
 export async function createUserAction(_prev: UserFormState, formData: FormData): Promise<UserFormState> {
-  await requireRole("admin");
+  const currentUser = await requireRole("admin");
   const raw = readValues(formData);
   const values = withoutPassword(raw);
 
@@ -87,6 +97,16 @@ export async function createUserAction(_prev: UserFormState, formData: FormData)
   const { full_name, email, role, password } = parsed.data;
   const phone = role === "technician" ? parsed.data.phone : null;
   const specialty = role === "technician" ? parsed.data.specialty : null;
+
+  // RN-13: se consume antes de crear nada en Supabase Auth.
+  const rateKey = rateLimitKeys.userCreate(currentUser.id);
+  const { limit, windowSeconds } = RATE_LIMITS.userCreate;
+  const rate = await checkRateLimit(rateKey, limit, windowSeconds, { consume: true });
+  if (!rate.ok) return { status: "error", message: GENERIC_ERROR, fieldErrors: {}, values };
+  if (rate.limited) {
+    logRateLimited("users.create.rate_limited", rateKey);
+    return { status: "error", message: rateLimitedMessage(retryMinutes(rate.retryAfter)), fieldErrors: {}, values };
+  }
 
   const admin = createAdminClient();
   const { data: created, error: authError } = await admin.auth.admin.createUser({
