@@ -109,6 +109,16 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 - **Zod sin `eval`:** Zod 4 sondea `Function("")` al crear esquemas, lo que la CSP sin `'unsafe-eval'` registra como violación. `src/lib/validation/zod.ts` ejecuta `z.config({ jitless: true })` y reexporta `z`. **Regla: importar siempre `z` desde `@/lib/validation/zod`, nunca desde `"zod"`.**
 - **Riesgo residual aceptado:** `'unsafe-inline'` no frena un XSS por script inline. Se mitiga con el escapado de React y con que no hay HTML con datos del usuario (diagnóstico S0, #83). Si algún día se abandona PPR, pasar a nonce.
 
+### 5.2 Límite de peticiones (#99, RN-13)
+
+- **Por qué propio:** el login es una Server Action, así que Supabase Auth recibe la petición desde Vercel y ve su IP; su límite por IP no distingue atacantes y podría bloquear a todos. El límite se aplica en el servidor **antes** de llamar a Supabase.
+- **Dónde:** `src/lib/security/rate-limit.ts` (server-only): `checkRateLimit(key, limit, windowSeconds, { consume })` sobre la RPC `check_rate_limit` con el cliente `service_role`; `getClientIp()` toma el primer valor de `x-forwarded-for` (en local, `127.0.0.1`). Claves con hash SHA-256 de email (normalizado) e IP.
+- **Login (reservar y devolver):** antes de llamar a Supabase, cada intento **reserva** de forma atómica un hueco en los tres contadores (`check_rate_limit` consumiendo); si alguno se supera, se corta sin llamar a Auth. Así una ráfaga de peticiones simultáneas no puede pasar todas la comprobación (TOCTOU). Si las credenciales son correctas o Auth falla por red, se **devuelve** el hueco (`release_rate_limit`), de modo que solo cuentan los fallos de credenciales. Un intento bloqueado no se devuelve. El mensaje de bloqueo es idéntico exista o no el email (no revela cuentas).
+- **Fotos y altas:** se consume antes de procesar (la recodificación con `sharp` es lo más costoso).
+- **Si la BD no responde:** login, fotos y altas fallan de forma cerrada (no se hace el trabajo sin límite) con su error genérico; se registra con `logServerError`. Los fallos de red de Supabase Auth no consumen intentos.
+- **Tests:** en local y en CI todo llega desde `127.0.0.1`; los tests vacían `rate_limits` (con `service_role`) antes de cada spec o fichero para no acumular contadores.
+- **Registro:** los bloqueos se anotan con `logServerError` (tipo y clave con hash, sin email, IP ni contraseña en claro).
+
 ## 6. Identidad visual
 
 Referencia visual aprobada (1-dic-2026): [`docs/design/vista-previa.html`](design/vista-previa.html) — ábrela en el navegador; incluye ambos temas y todos los estados. Si este documento y la vista previa discrepan, manda este documento.
