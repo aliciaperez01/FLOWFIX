@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 import { serviceClient } from "../integration/helpers";
-import { listRow, openRow } from "./helpers";
+import { appStatus, listRow, openRow } from "./helpers";
 
 /*
  * Issue #17 — Técnicos (SPEC F-TEC-1 sin alta, F-TEC-2, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -81,7 +81,7 @@ test.describe("admin", () => {
     await dialog.getByLabel("Especialidad").fill(`Gas ${id}`);
     await dialog.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("status")).toContainText(`E2E Editado ${id}`);
+    await expect(appStatus(page)).toContainText(`E2E Editado ${id}`);
     await page.reload();
     await expect(row(page, `E2E Editado ${id}`)).toContainText("622000111");
     await expect(row(page, `E2E Editado ${id}`)).toContainText(`Gas ${id}`);
