@@ -81,7 +81,9 @@ describe("Issue #69 · criterio 1: rechazos en Server Action, RLS y trigger (RN-
     expect(await photoRows(id)).toHaveLength(3);
 
     // Saltándose la acción: fila directa con la sesión del técnico → trigger PHOTO_LIMIT.
+    // Desde #87 la fila exige objeto en el bucket: se sube antes para llegar a la comprobación del límite.
     const photoId = crypto.randomUUID();
+    await serviceClient().storage.from(BUCKET).upload(`${id}/${photoId}.webp`, new Uint8Array([1, 2, 3]), { contentType: "image/webp" }).then(({ error: e }) => expect(e).toBeNull());
     const { error } = await tech1.from("work_order_photos").insert({
       id: photoId, work_order_id: id, technician_id: SEED.tech1,
       storage_path: `${id}/${photoId}.webp`, width: 1, height: 1, size_bytes: 1,
