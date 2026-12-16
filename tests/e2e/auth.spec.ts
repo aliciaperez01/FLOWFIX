@@ -2,8 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { gotoWithSystemTheme, THEMES } from "./helpers";
+import { resetRateLimits } from "./rate-limits";
 
 /* Issue #11 — Autenticación (SPEC F-AUTH-1…3, RN-05). Usuarios de supabase/seed.sql (solo local). */
+
+// Issue #99: contadores de RN-13 a cero antes del spec.
+test.beforeAll(resetRateLimits);
 
 const PASSWORD = "flow-dev-123";
 const ADMIN = "admin@flow.local";

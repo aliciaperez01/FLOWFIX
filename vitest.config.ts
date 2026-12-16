@@ -27,6 +27,8 @@ export default defineConfig({
     ...(integration && {
       // Al terminar, la BD local vuelve al seed (Issue #39).
       globalSetup: ["tests/integration/global-teardown.ts"],
+      // Vacía rate_limits antes de cada fichero (Issue #99; todo llega desde 127.0.0.1).
+      setupFiles: ["tests/integration/setup.ts"],
       // dashboard.test.ts compara recuentos globales: corre solo, después del resto (en paralelo).
       projects: [
         {
