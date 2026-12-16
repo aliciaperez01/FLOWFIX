@@ -52,7 +52,10 @@ Perfil de cada usuario autenticado.
 | full_name | text | NOT NULL |
 | role | user_role | NOT NULL |
 | is_active | boolean | NOT NULL, default true |
+| is_owner | boolean | NOT NULL, default false. Admin principal (RN-12, #84): índice único parcial `WHERE is_owner` (como máximo uno); solo puede ser `true` con `role = admin` |
 | created_at, updated_at | timestamptz | NOT NULL |
+
+Protección del principal (RN-12): trigger `profiles_protect_owner` (`BEFORE INSERT OR UPDATE`, `SECURITY INVOKER` para poder ver el rol real de quien escribe: `current_user` y el `role` de PostgREST) que, para los roles de la app (`authenticated`, `anon`), impide crear un perfil con `is_owner` o cambiar `is_owner` y, si la fila es la del principal, desactivarla o cambiarle el rol. `set_user_active` y `revoke_user_sessions` también lo rechazan (error `42501`). La marca solo se asigna como `postgres` (SQL Editor o migración).
 
 ### clients
 

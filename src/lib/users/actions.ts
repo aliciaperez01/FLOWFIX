@@ -25,6 +25,7 @@ const NOT_FOUND = "El usuario ya no existe.";
 const FORBIDDEN = "No tienes permiso para gestionar usuarios.";
 const SELF_BLOCK = "No puedes bloquear tu propio acceso.";
 const EMAIL_TAKEN = "Ya existe un usuario con este email.";
+const OWNER_BLOCK = "No se puede bloquear al administrador principal.";
 
 /* Bloqueo en Supabase Auth: ~100 años equivale a indefinido; "none" lo levanta. */
 const BAN_FOREVER = "876000h";
@@ -145,6 +146,8 @@ export async function createUserAction(_prev: UserFormState, formData: FormData)
  *    bloquear) y registro en `activity_logs`, en una transacción.
  * 3. Si el paso 2 falla, se restaura el estado anterior en Auth.
  * El admin no puede bloquearse a sí mismo (aquí y en la función).
+ * El admin principal (RN-12) no se toca: se comprueba antes del paso 1 para no
+ * banearlo en Auth; la función y el trigger de `profiles` también lo rechazan.
  */
 export async function setUserActiveAction(_prev: UserStatusState, formData: FormData): Promise<UserStatusState> {
   const currentUser = await requireRole("admin");
@@ -156,6 +159,19 @@ export async function setUserActiveAction(_prev: UserStatusState, formData: Form
   if (id.data === currentUser.id) return { status: "error", message: SELF_BLOCK };
   const isActive = active === "true";
 
+  const supabase = await createClient();
+  const { data: target, error: targetError } = await supabase
+    .from("profiles")
+    .select("is_owner")
+    .eq("id", id.data)
+    .maybeSingle();
+  if (targetError) {
+    logServerError("users.set_active.target", targetError, { userId: id.data });
+    return { status: "error", message: STATUS_ERROR };
+  }
+  if (!target) return { status: "error", message: NOT_FOUND };
+  if (target.is_owner) return { status: "error", message: OWNER_BLOCK };
+
   const admin = createAdminClient();
   const { error: authError } = await admin.auth.admin.updateUserById(id.data, {
     ban_duration: isActive ? BAN_NONE : BAN_FOREVER,
@@ -165,7 +181,6 @@ export async function setUserActiveAction(_prev: UserStatusState, formData: Form
     return { status: "error", message: authError.code === "user_not_found" ? NOT_FOUND : STATUS_ERROR };
   }
 
-  const supabase = await createClient();
   const { data: name, error } = await supabase.rpc("set_user_active", {
     p_user_id: id.data,
     p_active: isActive,

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 /*
  * Paginación de las listas compactas (#48): ~10 filas por página para que la

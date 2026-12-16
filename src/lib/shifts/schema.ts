@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 import { SHIFT_EXCEPTION_KINDS, SHIFT_KINDS, WEEKDAYS, type Weekday, type WeekShift } from "./shifts";
 

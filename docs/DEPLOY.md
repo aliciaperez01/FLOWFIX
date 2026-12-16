@@ -42,7 +42,14 @@ Prueba: con la clave anon, `supabase.auth.signUp(...)` debe devolver error («Si
 
 ## 3. Usuarios y datos de producción
 
-**Cuenta de Alicia (admin principal):** crearla en *Authentication › Users › Add user* con una contraseña larga y única, marcada como confirmada. Después, en *SQL Editor*, crear su perfil de admin (mismo SQL que usa el seed para `admin@flow.local`, cambiando el id y el email).
+**Cuenta de Alicia (admin principal):** crearla en *Authentication › Users › Add user* con una contraseña larga y única, marcada como confirmada. Después, en *SQL Editor*, crear su perfil de admin y marcarlo como **principal** (RN-12: ningún otro admin podrá bloquearlo):
+```sql
+insert into public.profiles (id, full_name, role, is_owner)
+select id, '<nombre>', 'admin', true from auth.users where email = '<email>';
+-- si el perfil ya existe:
+update public.profiles set is_owner = true
+where id = (select id from auth.users where email = '<email>');
+```
 
 **Admin de demo para el profesorado** (decisión 15-dic): cuenta **distinta** de la principal, para que si la bloquean o cambian datos la cuenta de Alicia siga a salvo. Contraseña propia, que solo se entrega en el formulario de la entrega.
 
