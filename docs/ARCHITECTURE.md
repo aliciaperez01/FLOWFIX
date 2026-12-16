@@ -98,6 +98,15 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 - La `service_role` nunca se importa en código cliente. Solo la usa `src/lib/supabase/admin.ts` (con `import "server-only"`, que hace fallar el build si se importa desde el cliente), y solo desde Server Actions protegidas con `requireRole("admin")`: alta de usuarios y bloqueo en Supabase Auth (Issue #19). Para todo lo demás, el cliente con la sesión del usuario y RLS.
 - En local, `npm run setup:env` escribe las tres variables en `.env.local`; en CI se exportan desde `supabase status`.
 - `requireRole` también rechaza perfiles con `is_active = false` (usuario bloqueado → `/login`).
+- Admin principal (RN-12, #84): `setUserActiveAction` comprueba `is_owner` **antes** del ban en Supabase Auth, para que la cuenta principal no quede baneada ni un instante; la BD lo garantiza igualmente.
+
+### 5.1 Cabeceras de seguridad HTTP (#85)
+
+`next.config.ts` → `headers()` las envía en todas las rutas: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `Permissions-Policy` restrictiva. HSTS lo pone Vercel.
+
+- **CSP sin nonce.** La guía de Next 16 (`content-security-policy.md`) indica que el nonce es incompatible con Partial Prerendering, que FlowFix usa (`cacheComponents` + `partialPrefetching`). Se usa la variante «Without Nonces»: `script-src 'self' 'unsafe-inline'`, porque Next inserta scripts inline con la carga RSC y el script del tema. El resto es estricto: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, e imágenes y conexiones solo a `'self'` y al origen de Supabase (de `NEXT_PUBLIC_SUPABASE_URL`).
+- **Zod sin `eval`:** Zod 4 sondea `Function("")` al crear esquemas, lo que la CSP sin `'unsafe-eval'` registra como violación. `src/lib/validation/zod.ts` ejecuta `z.config({ jitless: true })` y reexporta `z`. **Regla: importar siempre `z` desde `@/lib/validation/zod`, nunca desde `"zod"`.**
+- **Riesgo residual aceptado:** `'unsafe-inline'` no frena un XSS por script inline. Se mitiga con el escapado de React y con que no hay HTML con datos del usuario (diagnóstico S0, #83). Si algún día se abandona PPR, pasar a nonce.
 
 ## 6. Identidad visual
 
