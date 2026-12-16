@@ -7,7 +7,7 @@ import {
   zonedMidnightToIso,
   zonedTodayKey,
 } from "../../src/lib/work-orders/dates";
-import { waitForHydration } from "./helpers";
+import { waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #31 — Panel del admin en bento (ARCHITECTURE §6.4); #41 — modal de detalle; #51 — sin calendario (vive en /planning) y «Técnicos en jornada hoy». Usuarios de supabase/seed.sql (solo local).
@@ -25,6 +25,7 @@ async function login(page: Page) {
   await page.getByLabel("Email").fill("admin@flow.local");
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 

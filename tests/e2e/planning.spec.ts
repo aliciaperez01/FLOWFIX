@@ -11,7 +11,7 @@ import {
   zonedLocalToIso,
   zonedTodayKey,
 } from "../../src/lib/work-orders/dates";
-import { waitForHydration } from "./helpers";
+import { waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #32 — Planificación (ARCHITECTURE §6.4). Huecos, filas y rangos:
@@ -32,6 +32,7 @@ async function login(page: Page, email = "admin@flow.local") {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(email.startsWith("admin") ? /\/dashboard$/ : /\/my-orders$/);
 }
 

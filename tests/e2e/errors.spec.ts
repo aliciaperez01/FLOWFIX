@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { passMfa } from "./helpers";
 import { randomUUID } from "node:crypto";
 
 /*
@@ -11,6 +12,7 @@ test("ruta inexistente muestra el 404 propio en español", async ({ page }) => {
   await page.getByLabel("Email").fill("admin@flow.local");
   await page.getByLabel("Contraseña").fill("flow-dev-123");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).not.toHaveURL(/\/login$/);
 
   const response = await page.goto("/ruta-que-no-existe");
@@ -31,6 +33,7 @@ for (const [email, path] of [
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill("flow-dev-123");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await passMfa(page);
     await expect(page).not.toHaveURL(/\/login$/);
 
     await page.goto(`${path}${randomUUID()}`);

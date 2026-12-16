@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { BG_RGB, bodyBg, listRow, waitForHydration } from "./helpers";
+import { BG_RGB, bodyBg, listRow, waitForHydration, passMfa } from "./helpers";
 
 /* Issue #40 — controles comunes: filtros, tema en el menú lateral y nombres recortados con tooltip. */
 
@@ -13,6 +13,7 @@ async function login(page: Page, email = "admin@flow.local") {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).not.toHaveURL(/\/login$/);
 }
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { signIn } from "../integration/helpers";
-import { waitForHydration } from "./helpers";
+import { waitForHydration, passMfa } from "./helpers";
 
 /* Issue #43 · auditoría de visibilidad: enlace PRE-… al presupuesto y detalle de orden sin desborde a 390. */
 
@@ -10,6 +10,7 @@ async function login(page: Page) {
   await page.getByLabel("Email").fill("admin@flow.local");
   await page.getByLabel("Contraseña").fill("flow-dev-123");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 

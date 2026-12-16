@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import { createClientRow, signIn } from "../integration/helpers";
-import { waitForHydration } from "./helpers";
+import { waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #68 (SPEC F-PRE-4): vista imprimible del presupuesto. Un test por criterio:
@@ -17,6 +17,7 @@ async function login(page: Page, email: string, home: RegExp) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(home);
 }
 

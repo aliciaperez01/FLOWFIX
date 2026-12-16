@@ -159,7 +159,7 @@ describe("Issue #35 · CA-3 clientes por RPC", () => {
     const out = psqlInRollback(`
 revoke insert on public.activity_logs from authenticated;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"${SEED.adminProfile}","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"${SEED.adminProfile}","role":"authenticated","aal":"aal2"}', true);
 savepoint s1; select * from public.create_client('${ghost}', null, null, null, null, null); rollback to s1;
 savepoint s2; select public.update_client('${c!.id}', 'Cambiado', null, null, null, null, null); rollback to s2;
 savepoint s3; select public.set_client_active('${c!.id}', false); rollback to s3;

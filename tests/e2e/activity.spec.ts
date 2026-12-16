@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import { serviceClient, signIn } from "../integration/helpers";
-import { bodyBg, BG_RGB, waitForHydration } from "./helpers";
+import { bodyBg, BG_RGB, waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #35 — /activity (SPEC F-ACT-1). Consultas, filtros y resumen: tests/unit/activity.test.ts y
@@ -20,6 +20,7 @@ async function login(page: Page, email = "admin@flow.local") {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(email.startsWith("admin") ? /\/dashboard$/ : /\/my-orders$/);
 }
 

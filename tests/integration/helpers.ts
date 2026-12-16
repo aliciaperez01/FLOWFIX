@@ -5,6 +5,8 @@ import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import { SEED_ADMIN_TOTP_SECRET, totp } from "../totp";
+
 type LocalEnv = { url: string; anonKey: string; serviceKey: string };
 
 let cached: LocalEnv | undefined;
@@ -45,11 +47,56 @@ export function serviceClient(): SupabaseClient {
 
 export const SEED_PASSWORD = "flow-dev-123";
 
-export async function signIn(email: string, password = SEED_PASSWORD): Promise<SupabaseClient> {
-  const client = anonClient();
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(`login ${email}: ${error.message}`);
-  return client;
+/*
+ * Sesión con contraseña. RN-14 (#101): si el usuario tiene un factor TOTP verificado, completa el
+ * segundo paso (sesión aal2) con su secreto (por defecto, el del admin del seed). `aal1: true` deja
+ * la sesión solo con contraseña.
+ */
+export async function signIn(
+  email: string,
+  password = SEED_PASSWORD,
+  opts: { aal1?: boolean; totpSecret?: string } = {},
+): Promise<SupabaseClient> {
+  // Supabase Auth, al verificar un factor, invalida las sesiones aal1 del mismo usuario: si otro
+  // archivo en paralelo completa su MFA entre nuestra contraseña y nuestro código, se repite el login.
+  let lastError = "";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const client = anonClient();
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) {
+      // 5xx transitorio de Auth con logins simultáneos del mismo usuario; credenciales malas (4xx) fallan ya.
+      if ((error.status ?? 0) < 500) throw new Error(`login ${email}: ${error.message}`);
+      lastError = error.message;
+      await new Promise((r) => setTimeout(r, 100 + Math.random() * 400));
+      continue;
+    }
+    if (opts.aal1) return client;
+    const { data: factors, error: factorsError } = await client.auth.mfa.listFactors();
+    const factor = factors?.totp[0];
+    if (!factorsError && !factor) return client;
+    if (factor) {
+      const code = totp(opts.totpSecret ?? SEED_ADMIN_TOTP_SECRET);
+      const { error: mfaError } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+      if (!mfaError) return client;
+      lastError = mfaError.message;
+    } else {
+      lastError = factorsError!.message;
+    }
+    await new Promise((r) => setTimeout(r, 100 + Math.random() * 400));
+  }
+  throw new Error(`login/mfa ${email}: ${lastError}`);
+}
+
+/* Activa un factor TOTP en una sesión aal1 (como /mfa/setup) y deja la sesión en aal2. Devuelve el secreto. */
+export async function enrollTotp(client: SupabaseClient): Promise<string> {
+  const { data, error } = await client.auth.mfa.enroll({ factorType: "totp" });
+  if (error || !data) throw new Error(`enroll: ${error?.message}`);
+  const { error: verifyError } = await client.auth.mfa.challengeAndVerify({
+    factorId: data.id,
+    code: totp(data.totp.secret),
+  });
+  if (verifyError) throw new Error(`verify enroll: ${verifyError.message}`);
+  return data.totp.secret;
 }
 
 export const SEED = {

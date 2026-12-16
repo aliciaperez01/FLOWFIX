@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { appStatus, listRow, openRow } from "./helpers";
+import { appStatus, listRow, openRow, passMfa } from "./helpers";
 import { resetRateLimits } from "./rate-limits";
 
 /*
@@ -22,6 +22,7 @@ async function login(page: Page, email: string, password = SEED_PASSWORD) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
 }
 
 async function createViaUi(page: Page, role: "Técnico" | "Administrador") {
