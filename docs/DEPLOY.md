@@ -101,4 +101,15 @@ Supabase Free pausa el proyecto tras unos 7 días sin actividad. Mientras está 
 - [ ] La Action de keep-alive ha corrido en verde al menos una vez.
 - [ ] Profesorado con acceso de lectura al repo.
 
+## 8. Mantenimiento: fotos huérfanas
+
+Archivos del bucket `work-order-photos` sin fila en la BD (subida interrumpida o borrado fallido). No se ven en la app, pero ocupan espacio. Con `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del entorno que se quiere revisar en las variables de la terminal:
+
+```bash
+node scripts/clean-photo-orphans.mjs           # solo lista (más de 1 h de antigüedad)
+node scripts/clean-photo-orphans.mjs --delete  # borra los listados
+```
+
+Revisar la lista antes de borrar. Nunca automatizarlo.
+
 Después de publicar: auditoría de seguridad completa (cabeceras, CSP, ZAP contra la URL pública) como epic aparte.

@@ -236,10 +236,10 @@ UNIQUE (technician_id, date). Un `extra` solo en un día sin turno en la semana 
 | technician_id | uuid | NOT NULL, FK → technicians.id (quien la sube) |
 | storage_path | text | NOT NULL UNIQUE (`<work_order_id>/<id>.webp`, generado en servidor) |
 | width, height | integer | NOT NULL, CHECK > 0 |
-| size_bytes | integer | NOT NULL, CHECK entre 1 y 8 388 608 |
+| size_bytes | integer | NOT NULL, CHECK entre 1 y 2 097 152 (WebP guardado ≤ 2 MB, como el bucket; #87) |
 | created_at | timestamptz | NOT NULL |
 
-Trigger BEFORE INSERT/DELETE: la orden debe estar `in_progress` y asignada a quien escribe; máximo **3** filas por orden (con bloqueo de la orden `FOR UPDATE` para evitar carreras). Con la orden `completed` o `cancelled` no se insertan ni borran.
+Trigger BEFORE INSERT/DELETE: la orden debe estar `in_progress` y asignada a quien escribe; máximo **3** filas por orden (con bloqueo de la orden `FOR UPDATE` para evitar carreras). Con la orden `completed` o `cancelled` no se insertan ni borran. Al insertar, el objeto `storage_path` debe existir ya en el bucket `work-order-photos` (`storage.objects`): no hay filas sin archivo (#87).
 
 **Almacenamiento**: bucket `work-order-photos` **privado** (`public = false`), `allowed_mime_types = {image/webp}`, `file_size_limit = 2 MB` (tras recodificar). Sin políticas de `storage.objects` para `anon`/`authenticated`: solo el servidor sube y firma con `service_role` (`src/lib/supabase/admin.ts`, server-only) tras comprobar rol y propiedad. URL firmada de 5 min.
 
