@@ -36,6 +36,11 @@ con el mensaje prefijado por `RN-xx` o `SPEC §4`.
 
 Creados por `seed.sql`. Contraseña de todos: **`flow-dev-123`**. Nunca en producción.
 
+Doble factor (RN-14, #101): `admin@flow.local` tiene un factor TOTP **ya verificado** con el
+secreto de prueba **`JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`** (base32, SHA-1, 6 dígitos, 30 s). Añádelo a mano
+en tu app de autenticación para entrar en local; los tests generan el código con `node:crypto`.
+Solo local: en producción cada admin activa su propio factor en `/mfa/setup`.
+
 | Email | Rol | Nombre · especialidad | profile id | technician id |
 |---|---|---|---|---|
 | admin@flow.local | admin | Ana Admin | `00000000-0000-4000-a000-000000000001` | — |
