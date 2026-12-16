@@ -109,6 +109,23 @@ test.describe("admin", () => {
     await login(victim, user.email, TEMP);
     await expect(victim).toHaveURL(/\/my-orders$/);
   });
+
+  test("#84 CA-4: otro admin ve al principal con «Principal» y sin Bloquear (fila ni modal)", async ({ page, browser }) => {
+    const other = await createViaUi(page, "Administrador");
+    const otherPage = await freshPage(browser);
+    await login(otherPage, other.email, TEMP);
+    await expect(otherPage).toHaveURL(/\/dashboard$/);
+
+    await otherPage.goto("/users?q=admin%40flow.local");
+    const owner = listRow(otherPage, "Usuarios", "admin@flow.local");
+    await expect(owner).toContainText("Principal");
+    await expect(owner).not.toContainText("(tú)");
+    await expect(owner.getByRole("button", { name: /Bloquear/ })).toHaveCount(0);
+    const ownerName = (await owner.getByRole("button").first().innerText()).replace(/\s*Principal\s*$/, "").trim();
+    const dialog = await openRow(otherPage, "Usuarios", ownerName);
+    await expect(dialog).toContainText("Principal");
+    await expect(dialog.getByRole("button", { name: /Bloquear/ })).toHaveCount(0);
+  });
 });
 
 test("CA-6: un técnico que abre /users es redirigido y el HTML no contiene emails de otros usuarios", async ({ page, context }) => {

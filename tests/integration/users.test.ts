@@ -260,3 +260,69 @@ describe("Issue #19 · RN-05", () => {
     expect(data?.is_active).toBe(true);
   });
 });
+
+describe("Issue #84 · RN-12 admin principal", () => {
+  const OWNER = SEED.adminProfile;
+  const ownerState = async () =>
+    (await serviceClient().from("profiles").select("is_active, role, is_owner").eq("id", OWNER).single()).data;
+
+  it("CA-1: otro admin no puede bloquear al principal (acción sin ban en Auth, RPC, update directo ni revocar sesiones)", async () => {
+    const other = await createUser("admin");
+    const otherClient = await signIn(other.email, TEMP);
+    const ownerSession = await signIn("admin@flow.local");
+    const { data: s } = await ownerSession.auth.getSession();
+
+    as(otherClient);
+    expect(await setUserActiveAction(idleStatus, form({ id: OWNER, active: "false" }))).toEqual({
+      status: "error",
+      message: "No se puede bloquear al administrador principal.",
+    });
+    const { data: authOwner } = await serviceClient().auth.admin.getUserById(OWNER);
+    expect(authOwner.user?.banned_until ?? null).toBeNull();
+
+    const rpc = await otherClient.rpc("set_user_active", { p_user_id: OWNER, p_active: false });
+    expect(rpc.error?.code).toBe("42501");
+    expect(rpc.error?.message).toMatch(/RN-12/);
+    for (const patch of [{ is_active: false }, { role: "technician" }]) {
+      const upd = await otherClient.from("profiles").update(patch).eq("id", OWNER).select("id");
+      expect(upd.error?.code).toBe("42501");
+      expect(upd.error?.message).toMatch(/RN-12/);
+    }
+    const revoke = await otherClient.rpc("revoke_user_sessions", { p_user_id: OWNER });
+    expect(revoke.error?.code).toBe("42501");
+    expect(revoke.error?.message).toMatch(/RN-12/);
+
+    expect(await ownerState()).toEqual({ is_active: true, role: "admin", is_owner: true });
+    const refresh = await anonClient().auth.refreshSession({ refresh_token: s.session!.refresh_token });
+    expect(refresh.error).toBeNull();
+  });
+
+  it("CA-2: nadie de la app pone ni quita is_owner (update ni insert) y solo puede haber uno", async () => {
+    const other = await createUser("admin");
+    const otherClient = await signIn(other.email, TEMP);
+    const attempts = [
+      otherClient.from("profiles").update({ is_owner: true }).eq("id", other.id).select("id"),
+      otherClient.from("profiles").update({ is_owner: false }).eq("id", OWNER).select("id"),
+      admin.from("profiles").update({ is_owner: false }).eq("id", OWNER).select("id"),
+      otherClient
+        .from("profiles")
+        .insert({ id: randomUUID(), full_name: "Intruso", role: "admin", is_owner: true })
+        .select("id"),
+    ];
+    for (const r of await Promise.all(attempts)) {
+      expect(r.error?.code).toBe("42501");
+      expect(r.error?.message).toMatch(/RN-12/);
+    }
+    expect(await ownerState()).toMatchObject({ is_owner: true });
+
+    // Incluso desde service_role (fuera del trigger) el índice único impide un segundo principal.
+    const second = await serviceClient().from("profiles").update({ is_owner: true }).eq("id", other.id).select("id");
+    try {
+      expect(second.error?.code).toBe("23505");
+    } finally {
+      if (!second.error) await serviceClient().from("profiles").update({ is_owner: false }).eq("id", other.id);
+    }
+    const { count } = await serviceClient().from("profiles").select("id", { count: "exact", head: true }).eq("is_owner", true);
+    expect(count).toBe(1);
+  });
+});

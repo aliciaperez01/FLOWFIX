@@ -10,7 +10,13 @@ vi.mock("@/lib/auth/session", () => ({
   requireRole: vi.fn(async () => ({ id: "00000000-0000-4000-8000-000000000001", role: "admin" })),
 }));
 const rpc = vi.fn();
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({ rpc })) }));
+// La acción consulta antes si el destino es el admin principal (RN-12, #84): aquí no lo es.
+const ownerQuery = {
+  select: () => ownerQuery,
+  eq: () => ownerQuery,
+  maybeSingle: async () => ({ data: { is_owner: false }, error: null }),
+};
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({ rpc, from: () => ownerQuery })) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ auth: { admin: { updateUserById: vi.fn(async () => ({ error: null })) } } }),
 }));
