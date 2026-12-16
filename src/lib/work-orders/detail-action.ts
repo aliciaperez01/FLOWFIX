@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth/session";
+import { workOrderIdSchema } from "@/lib/validation/work-orders";
 import type { WorkOrderHistoryEntry } from "@/types/work-order";
 import {
   getWorkOrder,
@@ -26,8 +27,11 @@ export type WorkOrderDetailResult =
  */
 export async function loadWorkOrderDetailAction(id: string): Promise<WorkOrderDetailResult> {
   await requireRole("admin");
+  /* Id no válido (H-09): misma respuesta que una orden inexistente, sin consultar. */
+  const parsed = workOrderIdSchema.safeParse(id);
+  if (!parsed.success) return { status: "not_found", message: "La orden no existe." };
   try {
-    const order = await getWorkOrder(id);
+    const order = await getWorkOrder(parsed.data);
     if (!order) return { status: "not_found", message: "La orden no existe." };
     const [history, options] = await Promise.all([
       listWorkOrderHistory(order.id),
