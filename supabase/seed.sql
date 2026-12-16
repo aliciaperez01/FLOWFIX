@@ -75,6 +75,9 @@ insert into public.profiles (id, full_name, role) values
   ('00000000-0000-4000-a000-000000000012', 'Elena Ortiz Campos',    'technician'),
   ('00000000-0000-4000-a000-000000000013', 'David Márquez Rubio',   'technician');
 
+-- Admin principal (RN-12, #84): la marca solo se asigna desde SQL.
+update public.profiles set is_owner = true where id = '00000000-0000-4000-a000-000000000001';
+
 insert into public.technicians (id, profile_id, phone, specialty) values
   ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000002', '600000001', 'Climatización'),
   ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000003', '600000002', 'Electricidad'),
