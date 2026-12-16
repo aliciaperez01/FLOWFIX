@@ -1,0 +1,38 @@
+name: Supabase keep-alive
+
+# El plan gratuito de Supabase pausa el proyecto tras unos 7 días sin actividad.
+# Cada 3 días se hace una consulta mínima a la API con la clave pública (anon):
+# anon no tiene permisos sobre ninguna tabla, así que no lee datos, pero la
+# petición llega a la base de datos y cuenta como actividad (docs/DEPLOY.md §6).
+
+on:
+  schedule:
+    - cron: "0 7 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Consulta mínima a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Faltan los secretos SUPABASE_URL o SUPABASE_ANON_KEY del repositorio."
+            exit 1
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/services?select=id&limit=1")
+          echo "HTTP $status"
+          # 2xx o 401/403 (sin permisos) significan que la base de datos respondió.
+          case "$status" in
+            2*|401|403) exit 0 ;;
+            *) echo "Supabase no respondió como se esperaba: puede estar pausado (docs/DEPLOY.md §6)."; exit 1 ;;
+          esac
