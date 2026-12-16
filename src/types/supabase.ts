@@ -155,6 +155,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"rate_limits": {
+                  Row: {
+                    "count": number,"expires_at": string,"key": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count": number,"expires_at": string,"key": string,"window_start": string
+                  }
+                  Update: {
+                    "count"?: number,"expires_at"?: string,"key"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"services": {
                   Row: {
                     "created_at": string,"description": string | null,"id": string,"is_active": boolean,"name": string,"unit_price_cents": number,"updated_at": string,"vat_rate": number
@@ -396,6 +410,11 @@ isOneToOne: false
 "check_assignment":
 { Args: { "p_end": string,"p_exclude_order": string,"p_start": string,"p_technician_id": string }; Returns: undefined
                            },
+"check_rate_limit":
+{ Args: { "p_consume": boolean,"p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: {
+              "limited": boolean,"retry_after": number
+            }[]
+                           },
 "create_client":
 { Args: { "p_address": string,"p_contact_name": string,"p_email": string,"p_name": string,"p_phone": string,"p_tax_id": string }; Returns: {
               "id": string,"name": string
@@ -444,6 +463,9 @@ isOneToOne: false
                            },
 "reject_quote":
 { Args: { "p_id": string }; Returns: string
+                           },
+"release_rate_limit":
+{ Args: { "p_key": string }; Returns: undefined
                            },
 "remove_shift_exception":
 { Args: { "p_id": string }; Returns: string

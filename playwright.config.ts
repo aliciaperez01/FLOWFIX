@@ -35,6 +35,8 @@ export default defineConfig({
   reporter: "list",
   // Al terminar, la BD local vuelve al seed (Issue #39; se omite en CI y con PLAYWRIGHT_BASE_URL).
   globalTeardown: "./tests/e2e/global-teardown.ts",
+  // Issue #99: rate_limits vacío al empezar (además, beforeAll en los specs que consumen contadores).
+  globalSetup: "./tests/e2e/rate-limits.ts",
   use: {
     baseURL,
     trace: "on-first-retry",

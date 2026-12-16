@@ -2,12 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 import { createInProgressOrder, signIn } from "../integration/helpers";
+import { resetRateLimits } from "./rate-limits";
 
 /*
  * Issue #69 — Fotos de la intervención (F-OT-8, RN-11). Flujo crítico con navegador: el técnico hace
  * una foto (input con capture="environment", reducción en el cliente) en su orden en curso y el admin
  * la ve en una galería de solo lectura. Reglas y seguridad: tests/unit y tests/integration work-order-photos.
  */
+
+// Issue #99: contadores de RN-13 a cero antes del spec.
+test.beforeAll(resetRateLimits);
 
 const PASSWORD = "flow-dev-123";
 

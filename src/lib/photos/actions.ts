@@ -4,12 +4,19 @@ import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/session";
 import { logServerError } from "@/lib/errors/log";
+import {
+  RATE_LIMITS,
+  checkRateLimit,
+  logRateLimited,
+  rateLimitKeys,
+  retryMinutes,
+} from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { workOrderIdSchema } from "@/lib/validation/work-orders";
 
 import { MAX_PHOTO_BYTES, MAX_PHOTOS_PER_ORDER, PHOTO_BUCKET } from "./constants";
-import { PHOTO_ERRORS, photoDbErrorMessage, rejectionMessage } from "./errors";
+import { PHOTO_ERRORS, photoDbErrorMessage, rateLimitedMessage, rejectionMessage } from "./errors";
 import { processPhoto } from "./process";
 
 export type PhotoActionState = { status: "idle" | "error" | "success"; message: string | null };
@@ -52,7 +59,7 @@ export async function uploadWorkOrderPhotoAction(
   _prev: PhotoActionState,
   formData: FormData,
 ): Promise<PhotoActionState> {
-  await requireRole("technician");
+  const user = await requireRole("technician");
   const orderId = workOrderIdSchema.safeParse(formData.get("work_order_id"));
   const file = formData.get("photo");
   if (!orderId.success) return { status: "error", message: PHOTO_ERRORS.invalid };
@@ -64,6 +71,16 @@ export async function uploadWorkOrderPhotoAction(
   const { data: technicianId } = await supabase.rpc("current_technician_id");
   const blocked = await checkOrder(orderId.data, technicianId ?? null);
   if (blocked) return { status: "error", message: blocked };
+
+  // RN-13: se consume antes de procesar (la recodificación es lo más costoso).
+  const rateKey = rateLimitKeys.photo(user.id);
+  const { limit, windowSeconds } = RATE_LIMITS.photoUpload;
+  const rate = await checkRateLimit(rateKey, limit, windowSeconds, { consume: true });
+  if (!rate.ok) return { status: "error", message: PHOTO_ERRORS.upload };
+  if (rate.limited) {
+    logRateLimited("work_order_photos.rate_limited", rateKey);
+    return { status: "error", message: rateLimitedMessage(retryMinutes(rate.retryAfter)) };
+  }
 
   const processed = await processPhoto(new Uint8Array(await file.arrayBuffer()));
   if (!processed.ok) return { status: "error", message: rejectionMessage(processed.reason) };

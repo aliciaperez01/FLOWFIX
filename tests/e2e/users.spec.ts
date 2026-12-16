@@ -3,12 +3,16 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { appStatus, listRow, openRow } from "./helpers";
+import { resetRateLimits } from "./rate-limits";
 
 /*
  * Issue #19 — Usuarios (SPEC §3.7 F-USR, RN-05). Solo flujos que requieren navegador;
  * permisos, validación, atomicidad y RPC se cubren en tests/integration/users.test.ts.
  * Los usuarios se crean aquí con email único (`test-e2e-…@flow.local`); el seed no se bloquea.
  */
+
+// Issue #99: contadores de RN-13 a cero antes del spec.
+test.beforeAll(resetRateLimits);
 
 const SEED_PASSWORD = "flow-dev-123";
 const TEMP = "temporal-e2e-123";

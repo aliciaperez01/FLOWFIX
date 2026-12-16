@@ -243,6 +243,17 @@ Trigger BEFORE INSERT/DELETE: la orden debe estar `in_progress` y asignada a qui
 
 **Almacenamiento**: bucket `work-order-photos` **privado** (`public = false`), `allowed_mime_types = {image/webp}`, `file_size_limit = 2 MB` (tras recodificar). Sin políticas de `storage.objects` para `anon`/`authenticated`: solo el servidor sube y firma con `service_role` (`src/lib/supabase/admin.ts`, server-only) tras comprobar rol y propiedad. URL firmada de 5 min.
 
+### rate_limits (límite de peticiones, RN-13, #99)
+
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| key | text | PK (`login:email-ip:<hash>`, `login:ip:<hash>`, `login:email:<hash>`, `photo:<user_id>`, `user-create:<user_id>`; email e IP con hash SHA-256, nunca en claro) |
+| count | integer | NOT NULL, CHECK ≥ 0 |
+| window_start | timestamptz | NOT NULL |
+| expires_at | timestamptz | NOT NULL |
+
+Sin RLS útil para la app: RLS activada **sin políticas** y sin grants para `anon` ni `authenticated`. Función `check_rate_limit(p_key text, p_limit int, p_window_seconds int, p_consume boolean)` SECURITY DEFINER, `search_path=''`, `EXECUTE` solo para `service_role`: en una sola sentencia (`INSERT … ON CONFLICT … DO UPDATE`) reinicia la ventana si ha caducado, suma 1 si `p_consume` y devuelve si se ha superado el límite y los segundos que faltan. Purga filas caducadas de forma oportunista. `release_rate_limit(p_key text)` (mismas garantías: SECURITY DEFINER, `search_path=''`, solo `service_role`) resta 1 al contador de la ventana vigente, sin bajar de 0 ni tocar ventanas caducadas: devuelve la reserva de un login correcto (ARCHITECTURE §5.2). Se llama solo desde el servidor (`src/lib/security/rate-limit.ts`, server-only, con `service_role`).
+
 ### Recargo de fin de semana (RN-10)
 Sin columna nueva: `weekend_surcharge_rate()` (función inmutable, devuelve 25) y `is_weekend_order(scheduled_start)` (sábado/domingo en Europe/Madrid). Recargo de la orden = `round(base × 25 / 100)` y su IVA = `round(iva × 25 / 100)`, calculados en la misma fórmula de BD y de `src/lib/billing`. `earnings_series` lo incluye. Como las órdenes `completed` no cambian de fecha, el recargo queda congelado al completarse (RN-08).
 Detalles (#66): `is_weekend_order` es STABLE (depende de la zona horaria); la fórmula vive en la auxiliar `weekend_surcharge_cents(importe, scheduled_start)` (0 si no es fin de semana), y en código en `src/lib/billing/money.ts` (`WEEKEND_SURCHARGE_RATE`, `orderAmounts`). En «Servicios e importe» el recargo es una línea calculada sobre los totales de la orden (base en Base; su IVA en el texto secundario y en el total). Migración `20261214200000_weekend_surcharge.sql`.
