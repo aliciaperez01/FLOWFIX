@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { anonClient, localEnv, SEED, serviceClient, signIn } from "./helpers";
+import { anonClient, enrollTotp, localEnv, SEED, serviceClient, signIn } from "./helpers";
 
 const session: { client?: SupabaseClient } = {};
 
@@ -96,7 +96,11 @@ describe("Issue #19 · alta de usuarios", () => {
 
   it("CA-2: el admin crea otro admin (sin ficha de técnico) que inicia sesión con rol admin", async () => {
     const u = await createUser("admin", { phone: "999", specialty: "Ignorada" });
-    as(await signIn(u.email, TEMP));
+    // RN-14 (#101): sin factor, la sesión aal1 solo lleva a activarlo; tras activarlo entra como admin.
+    const fresh = await signIn(u.email, TEMP);
+    as(fresh);
+    await expect(requireUser()).rejects.toThrow("REDIRECT:/mfa/setup");
+    await enrollTotp(fresh);
     expect(await requireUser()).toMatchObject({ id: u.id, role: "admin" });
     const { count } = await admin.from("technicians").select("id", { count: "exact", head: true }).eq("profile_id", u.id);
     expect(count).toBe(0);
@@ -269,6 +273,7 @@ describe("Issue #84 · RN-12 admin principal", () => {
   it("CA-1: otro admin no puede bloquear al principal (acción sin ban en Auth, RPC, update directo ni revocar sesiones)", async () => {
     const other = await createUser("admin");
     const otherClient = await signIn(other.email, TEMP);
+    await enrollTotp(otherClient); // RN-14: admin completo (aal2), no una sesión a medias
     const ownerSession = await signIn("admin@flow.local");
     const { data: s } = await ownerSession.auth.getSession();
 
@@ -300,6 +305,7 @@ describe("Issue #84 · RN-12 admin principal", () => {
   it("CA-2: nadie de la app pone ni quita is_owner (update ni insert) y solo puede haber uno", async () => {
     const other = await createUser("admin");
     const otherClient = await signIn(other.email, TEMP);
+    await enrollTotp(otherClient); // RN-14: admin completo (aal2), no una sesión a medias
     const attempts = [
       otherClient.from("profiles").update({ is_owner: true }).eq("id", other.id).select("id"),
       otherClient.from("profiles").update({ is_owner: false }).eq("id", OWNER).select("id"),

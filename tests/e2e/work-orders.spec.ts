@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { shiftSlot, signIn } from "../integration/helpers";
-import { appStatus, BG_RGB, listRow, openRow } from "./helpers";
+import { appStatus, BG_RGB, listRow, openRow, passMfa } from "./helpers";
 
 /*
  * Issue #21 — Órdenes de trabajo del admin (F-OT-1..3, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -18,6 +18,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).not.toHaveURL(/\/login$/);
 }
 

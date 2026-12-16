@@ -13,7 +13,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validation/auth";
-import { homeFor } from "./roles";
+import { homeFor, mfaPathFor } from "./roles";
 
 export type LoginState = { error: string | null; email: string };
 
@@ -74,13 +74,21 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   // El rol sale de `profiles`, nunca del formulario ni de los metadatos del usuario.
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, is_active, is_demo")
     .eq("id", data.user.id)
     .maybeSingle();
 
   if (!profile || !profile.is_active) {
     await supabase.auth.signOut();
     return { error: GENERIC_ERROR, email };
+  }
+
+  // RN-14: tras la contraseña la sesión es aal1; un admin no demo pasa por el segundo factor.
+  if (profile.role === "admin" && !profile.is_demo) {
+    const hasVerifiedTotp = (data.user.factors ?? []).some(
+      (f) => f.factor_type === "totp" && f.status === "verified",
+    );
+    redirect(mfaPathFor(hasVerifiedTotp));
   }
 
   redirect(homeFor(profile.role));

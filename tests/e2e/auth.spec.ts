@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoWithSystemTheme, THEMES } from "./helpers";
+import { gotoWithSystemTheme, THEMES, passMfa } from "./helpers";
 import { resetRateLimits } from "./rate-limits";
 
 /* Issue #11 — Autenticación (SPEC F-AUTH-1…3, RN-05). Usuarios de supabase/seed.sql (solo local). */
@@ -19,6 +19,7 @@ async function login(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
 }
 
 test("CA-1: sin sesión, las rutas privadas redirigen a /login", async ({ page }) => {

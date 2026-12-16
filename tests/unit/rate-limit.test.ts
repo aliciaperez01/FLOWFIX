@@ -153,8 +153,8 @@ describe("Issue #99 · RN-13 login", () => {
   it("un login correcto devuelve la reserva: no cuenta como fallo", async () => {
     for (let i = 0; i < 4; i++) await signIn(IDLE, loginForm("admin@flow.local"));
     for (let i = 0; i < 3; i++) {
-      signInWithPassword.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null } as never);
-      await expect(signIn(IDLE, loginForm("admin@flow.local", "flow-dev-123"))).rejects.toThrow("REDIRECT /dashboard");
+      signInWithPassword.mockResolvedValueOnce({ data: { user: { id: "user-1", factors: [{ factor_type: "totp", status: "verified" }] } }, error: null } as never);
+      await expect(signIn(IDLE, loginForm("admin@flow.local", "flow-dev-123"))).rejects.toThrow("REDIRECT /mfa/verify");
     }
     const releases = rpc.mock.calls.filter(([fn]) => fn === "release_rate_limit");
     expect(releases).toHaveLength(9); // tres contadores × tres logins correctos
@@ -184,8 +184,8 @@ describe("Issue #99 · RN-13 login", () => {
 
   it("si la devolución falla, el login correcto sigue y se registra sin datos en claro", async () => {
     releaseFails = true;
-    signInWithPassword.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null } as never);
-    await expect(signIn(IDLE, loginForm("admin@flow.local", "flow-dev-123"))).rejects.toThrow("REDIRECT /dashboard");
+    signInWithPassword.mockResolvedValueOnce({ data: { user: { id: "user-1", factors: [{ factor_type: "totp", status: "verified" }] } }, error: null } as never);
+    await expect(signIn(IDLE, loginForm("admin@flow.local", "flow-dev-123"))).rejects.toThrow("REDIRECT /mfa/verify");
     const logged = JSON.stringify(logServerError.mock.calls);
     expect(logged).toContain("rate_limit.release");
     expect(logged).not.toMatch(/flow\.local|203\.0\.113\.7|flow-dev-123/);

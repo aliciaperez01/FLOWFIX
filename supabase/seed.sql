@@ -57,6 +57,15 @@ select
 from auth.users u
 where u.email like '%@flow.local';
 
+-- Factor TOTP verificado del admin (RN-14, #101). SOLO LOCAL: secreto fijo de prueba
+-- (base32, ver supabase/README.md) para generar el código en la app de autenticación
+-- y en los tests. Nunca en producción.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, secret, created_at, updated_at)
+values (
+  '00000000-0000-4000-f000-000000000001', '00000000-0000-4000-a000-000000000001',
+  'Local (seed)', 'totp', 'verified', 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', now(), now()
+);
+
 -- ---------------------------------------------------------------------------
 -- Perfiles y técnicos
 -- ---------------------------------------------------------------------------
@@ -394,7 +403,7 @@ declare
   v_admin constant uuid := '00000000-0000-4000-a000-000000000001';
 begin
   perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}', true);
+    '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated","aal":"aal2"}', true);
 
   -- Órdenes originales 1–5 (ids estables para los tests). Las que tienen técnico caen dentro de su
   -- turno de mañana (07:00–15:00, lunes a viernes; RN-09, #64).

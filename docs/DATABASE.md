@@ -53,9 +53,12 @@ Perfil de cada usuario autenticado.
 | role | user_role | NOT NULL |
 | is_active | boolean | NOT NULL, default true |
 | is_owner | boolean | NOT NULL, default false. Admin principal (RN-12, #84): índice único parcial `WHERE is_owner` (como máximo uno); solo puede ser `true` con `role = admin` |
+| is_demo | boolean | NOT NULL, default false. Usuario de demo del profesorado (RN-14, #101/#102): exento de MFA. Solo `service_role` puede ponerlo o quitarlo (trigger `profiles_protect_demo`, como el del principal); incompatible con `is_owner` (CHECK) |
 | created_at, updated_at | timestamptz | NOT NULL |
 
 Protección del principal (RN-12): trigger `profiles_protect_owner` (`BEFORE INSERT OR UPDATE`, `SECURITY INVOKER` para poder ver el rol real de quien escribe: `current_user` y el `role` de PostgREST) que, para los roles de la app (`authenticated`, `anon`), impide crear un perfil con `is_owner` o cambiar `is_owner` y, si la fila es la del principal, desactivarla o cambiarle el rol. `set_user_active` y `revoke_user_sessions` también lo rechazan (error `42501`). La marca solo se asigna como `postgres` (SQL Editor o migración).
+
+MFA en BD (RN-14, #101): `current_user_role()` devuelve `null` a un admin con `is_demo = false` cuya sesión no sea `aal2` (claim `aal` de `auth.jwt()`). Así RLS, `is_admin()` y las RPC de admin exigen el segundo factor aunque alguien salte la interfaz. Técnicos y admins de demo no cambian.
 
 ### clients
 

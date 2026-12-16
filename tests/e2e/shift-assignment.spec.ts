@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { serviceClient, signIn } from "../integration/helpers";
 import { addDaysToKey, startOfWeekKey, zonedLocalToIso, zonedTodayKey } from "../../src/lib/work-orders/dates";
-import { waitForHydration } from "./helpers";
+import { waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #64 — Asignación por turno (SPEC F-OT-2, RN-09) y plegado a 6 (ARCHITECTURE §6.4).
@@ -25,6 +25,7 @@ async function login(page: Page) {
   await page.getByLabel("Email").fill("admin@flow.local");
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 

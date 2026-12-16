@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+import { SEED_ADMIN_TOTP_SECRET, totp } from "../totp";
+
 export type ThemeName = "light" | "dark";
 export const THEMES: readonly ThemeName[] = ["light", "dark"];
 
@@ -107,4 +109,34 @@ export async function openRow(page: Page, list: string, text: string, title: str
    que next dev añade desde Next 16.5 (<span role="status" data-indicator-status>). */
 export function appStatus(page: Page) {
   return page.getByRole("status").and(page.locator(":not([data-indicator-status])"));
+}
+
+/*
+ * Issue #101 · RN-14: tras «Iniciar sesión», completa el segundo factor si la app lo pide.
+ * - /mfa/verify: código TOTP del secreto dado (por defecto, el del admin del seed).
+ * - /mfa/setup: lee la clave que muestra la pantalla, activa el factor y la devuelve.
+ * Si el login falla (se queda en /login con aviso) o no hay MFA (técnico, demo), no hace nada.
+ */
+export async function passMfa(page: Page, secret: string = SEED_ADMIN_TOTP_SECRET): Promise<string | null> {
+  await Promise.race([
+    page.waitForURL((u) => !u.pathname.startsWith("/login")),
+    page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor(),
+  ]).catch(() => {});
+  const path = new URL(page.url()).pathname;
+  if (path === "/mfa/verify") {
+    await page.getByLabel("Código de 6 dígitos").fill(totp(secret));
+    await page.getByRole("button", { name: "Verificar" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/mfa"));
+    return secret;
+  }
+  if (path === "/mfa/setup") {
+    const key = page.getByLabel("Clave para introducirla a mano");
+    await expect(key).not.toHaveValue("");
+    const own = await key.inputValue();
+    await page.getByLabel("Código de 6 dígitos").fill(totp(own));
+    await page.getByRole("button", { name: "Activar" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/mfa"));
+    return own;
+  }
+  return null;
 }

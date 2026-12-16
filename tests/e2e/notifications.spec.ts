@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
 import { serviceClient, shiftSlot, signIn } from "../integration/helpers";
-import { appStatus, measureContrast, waitForHydration } from "./helpers";
+import { appStatus, measureContrast, waitForHydration, passMfa } from "./helpers";
 
 /*
  * Issue #67 — Avisos dentro de la app (SPEC F-NOT-1). Trigger, RLS y RPC en
@@ -57,6 +57,7 @@ async function login(page: Page, email: string, password: string, landing: RegEx
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).toHaveURL(landing);
   await waitForHydration(page);
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { passMfa } from "./helpers";
 
 import { shiftSlot, signIn } from "../integration/helpers";
 
@@ -20,6 +21,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await passMfa(page);
   await expect(page).not.toHaveURL(/\/login$/);
 }
 
