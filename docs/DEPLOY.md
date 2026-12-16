@@ -37,8 +37,11 @@ Guía para publicar FlowFix con los planes gratuitos. La ejecuta Alicia; ningún
 | Contraseña mínima | Authentication › Policies/Password | **≥ 10** caracteres, con letras y números |
 | Site URL | Authentication › URL Configuration | `https://<proyecto>.vercel.app` |
 | Redirect URLs | mismo sitio | solo `https://<proyecto>.vercel.app/**` |
+| MFA (TOTP) | Authentication › Multi-Factor › *Authenticator app* | **Activado** (alta y verificación) |
 
 Prueba: con la clave anon, `supabase.auth.signUp(...)` debe devolver error («Signups not allowed»).
+
+**MFA (RN-14):** todo admin que no sea de demo activa el doble factor en su primer login (escanea el QR con una app de autenticación: Bitwarden Authenticator, Google Authenticator, Aegis…). **Si se pierde el dispositivo:** Authentication › Users › el usuario › *Factors* › borrar el factor; en el siguiente login vuelve a pedir activarlo. Haz esto solo desde el panel, nunca desde la app.
 
 ## 3. Usuarios y datos de producción
 

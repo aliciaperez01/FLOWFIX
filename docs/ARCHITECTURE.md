@@ -119,6 +119,16 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 - **Tests:** en local y en CI todo llega desde `127.0.0.1`; los tests vacían `rate_limits` (con `service_role`) antes de cada spec o fichero para no acumular contadores.
 - **Registro:** los bloqueos se anotan con `logServerError` (tipo y clave con hash, sin email, IP ni contraseña en claro).
 
+### 5.3 Doble factor de administradores (#101, RN-14)
+
+- **Flujo:** tras la contraseña, la sesión es `aal1`. Un admin no demo sin factor TOTP verificado va a `/mfa/setup` (QR y secreto de `supabase.auth.mfa.enroll`, confirmación con un código); con factor, a `/mfa/verify` (`challenge` + `verify`). Al verificar, la sesión pasa a `aal2` y entra en `/dashboard`. Esas dos pantallas y cerrar sesión son lo único accesible en `aal1`.
+- **Servidor:** `requireRole("admin")` comprueba, además de `getUser()` y `is_active`, el nivel con `mfa.getAuthenticatorAssuranceLevel()`: si el perfil no es `is_demo` y `currentLevel` no es `aal2`, redirige a `/mfa/setup` o `/mfa/verify` (según `nextLevel`). El login redirige igual tras la contraseña.
+- **BD (blindaje):** `current_user_role()` no reconoce como admin una sesión `aal1` de un admin no demo (DATABASE §5), así que RLS y RPC también lo exigen.
+- **Límite:** cada código fallido consume `mfa:<user_id>` (5 en 15 min, `checkRateLimit` de §5.2, reservar y devolver como el login).
+- **Demo:** `profiles.is_demo` solo lo pone `service_role` (script de #102); un admin de demo entra con contraseña.
+- **Recuperación:** sin códigos de recuperación en la app; el factor perdido se borra desde el panel de Supabase (DEPLOY §2).
+- **Tests:** las pruebas generan el código TOTP a partir del secreto devuelto por `enroll`, sin servicios externos ni dependencias nuevas (HMAC-SHA1 con `node:crypto`).
+
 ## 6. Identidad visual
 
 Referencia visual aprobada (1-dic-2026): [`docs/design/vista-previa.html`](design/vista-previa.html) — ábrela en el navegador; incluye ambos temas y todos los estados. Si este documento y la vista previa discrepan, manda este documento.
