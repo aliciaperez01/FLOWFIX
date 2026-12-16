@@ -26,13 +26,20 @@ jobs:
             echo "Faltan los secretos SUPABASE_URL o SUPABASE_ANON_KEY del repositorio."
             exit 1
           fi
-          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+          body=$(mktemp)
+          status=$(curl -s -o "$body" -w "%{http_code}" --max-time 30 \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "$SUPABASE_URL/rest/v1/services?select=id&limit=1")
           echo "HTTP $status"
-          # 2xx o 401/403 (sin permisos) significan que la base de datos respondió.
+          # Solo cuenta como actividad si la consulta llegó a la base de datos:
+          # 2xx, o el 42501 «permission denied» de Postgres (anon sin permisos).
+          # Un 401 de clave inválida (PGRST301, «Invalid API key») no llega a la BD.
           case "$status" in
-            2*|401|403) exit 0 ;;
-            *) echo "Supabase no respondió como se esperaba: puede estar pausado (docs/DEPLOY.md §6)."; exit 1 ;;
+            2*) exit 0 ;;
           esac
+          if grep -q '"code":"42501"' "$body"; then
+            exit 0
+          fi
+          echo "La consulta no llegó a la base de datos. Revisa SUPABASE_ANON_KEY o si el proyecto está pausado (docs/DEPLOY.md §6)."
+          exit 1
