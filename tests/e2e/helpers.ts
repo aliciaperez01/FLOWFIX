@@ -102,3 +102,9 @@ export async function openRow(page: Page, list: string, text: string, title: str
   await expect(dialog).toBeVisible();
   return dialog;
 }
+
+/* Mensajes de estado de la app (role="status"), sin el indicador «Rendering…»
+   que next dev añade desde Next 16.5 (<span role="status" data-indicator-status>). */
+export function appStatus(page: Page) {
+  return page.getByRole("status").and(page.locator(":not([data-indicator-status])"));
+}

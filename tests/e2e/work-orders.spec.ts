@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { shiftSlot, signIn } from "../integration/helpers";
-import { BG_RGB, listRow, openRow } from "./helpers";
+import { appStatus, BG_RGB, listRow, openRow } from "./helpers";
 
 /*
  * Issue #21 — Órdenes de trabajo del admin (F-OT-1..3, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -120,7 +120,7 @@ test.describe("admin", () => {
       await dialog.getByLabel("Técnico").selectOption(await technicianValue(dialog.getByLabel("Técnico"), "Teresa Técnica"));
       await dialog.getByRole("button", { name: "Crear orden" }).click();
       await expect(dialog).toBeHidden();
-      await expect(page.getByRole("status")).toContainText("creada y asignada");
+      await expect(appStatus(page)).toContainText("creada y asignada");
       await page.goto(`/work-orders?q=${encodeURIComponent(title)}`);
       await expect(row(page, title)).toContainText("Asignada");
       await expect(row(page, title)).toContainText("Teresa Técnica");

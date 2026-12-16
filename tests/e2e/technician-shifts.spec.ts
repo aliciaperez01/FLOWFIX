@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 import { serviceClient } from "../integration/helpers";
-import { openRow } from "./helpers";
+import { appStatus, openRow } from "./helpers";
 
 /*
  * Issue #63 — Turnos (SPEC F-TEC-3/4, RN-09). CA-5: el admin edita la semana tipo y
@@ -70,7 +70,7 @@ test("CA-5: el admin edita la semana y las excepciones con mensajes claros; sin 
   await expect(page.getByRole("button", { name: "Guardar semana" })).toBeDisabled();
   await page.getByLabel("Viernes").selectOption("");
   await page.getByRole("button", { name: "Guardar semana" }).click();
-  await expect(page.getByRole("status")).toContainText(`Semana tipo de «${name}» guardada.`);
+  await expect(appStatus(page)).toContainText(`Semana tipo de «${name}» guardada.`);
 
   // Excepción: libre en un día con órdenes → mensaje claro; en otro día, se añade y se quita.
   await page.getByLabel("Fecha").fill(tue);
@@ -81,7 +81,7 @@ test("CA-5: el admin edita la semana y las excepciones con mensajes claros; sin 
   await page.getByLabel("Fecha").fill(wed);
   await page.getByLabel("Motivo").fill("Vacaciones");
   await page.getByRole("button", { name: "Añadir excepción" }).click();
-  await expect(page.getByRole("status")).toContainText("Día libre añadido.");
+  await expect(appStatus(page)).toContainText("Día libre añadido.");
   const list = page.getByRole("list", { name: "Excepciones de turno" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
 
@@ -89,7 +89,7 @@ test("CA-5: el admin edita la semana y las excepciones con mensajes claros; sin 
   expect(overflow).toBeLessThanOrEqual(0);
 
   await list.getByRole("button", { name: /Quitar/ }).click();
-  await expect(page.getByRole("status")).toContainText("Excepción quitada.");
+  await expect(appStatus(page)).toContainText("Excepción quitada.");
   await expect(page.getByText("No hay excepciones.")).toBeVisible();
 });
 

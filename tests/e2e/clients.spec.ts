@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { listRow, openRow } from "./helpers";
+import { appStatus, listRow, openRow } from "./helpers";
 
 /* Issue #15 — Clientes (SPEC F-CLI-1, F-CLI-2, RN-05). Usuarios de supabase/seed.sql (solo local). */
 
@@ -66,7 +66,7 @@ test.describe("admin", () => {
     await page.goto("/clients");
     const dialog = await createClient(page, `E2E Alta ${id}`, `E2E${id}`);
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("status")).toContainText(`E2E Alta ${id}`);
+    await expect(appStatus(page)).toContainText(`E2E Alta ${id}`);
     await search(page, `E2E Alta ${id}`); // #48: puede caer en otra página
     await expect(row(page, `E2E Alta ${id}`)).toBeVisible();
 

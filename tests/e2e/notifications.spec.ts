@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
 import { serviceClient, shiftSlot, signIn } from "../integration/helpers";
-import { measureContrast, waitForHydration } from "./helpers";
+import { appStatus, measureContrast, waitForHydration } from "./helpers";
 
 /*
  * Issue #67 — Avisos dentro de la app (SPEC F-NOT-1). Trigger, RLS y RPC en
@@ -112,7 +112,7 @@ test.describe("técnico (390px)", () => {
     await bell(page).click();
     await expect(page).toHaveURL(/\/my-orders\/notifications$/);
     await page.getByRole("button", { name: "Marcar todo como leído" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Todos los avisos están marcados como leídos." })).toBeVisible();
+    await expect(appStatus(page).filter({ hasText: "Todos los avisos están marcados como leídos." })).toBeVisible();
     await expect(badge(page)).toHaveCount(0);
     await expect(bell(page)).not.toHaveAccessibleName(/sin leer/);
     await expect(page.getByRole("button", { name: "Marcar todo como leído" })).toBeDisabled();

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { listRow, openRow } from "./helpers";
+import { appStatus, listRow, openRow } from "./helpers";
 
 /*
  * Issue #19 — Usuarios (SPEC §3.7 F-USR, RN-05). Solo flujos que requieren navegador;
@@ -32,7 +32,7 @@ async function createViaUi(page: Page, role: "Técnico" | "Administrador") {
   await dialog.getByLabel("Contraseña temporal").fill(TEMP);
   await dialog.getByRole("button", { name: "Crear usuario" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText(name);
+  await expect(appStatus(page)).toContainText(name);
   return { name, email };
 }
 
@@ -89,7 +89,7 @@ test.describe("admin", () => {
     await page.goto(`/users?q=${encodeURIComponent(user.email)}`);
     await (await openRow(page, "Usuarios", user.name)).getByRole("button", { name: /Bloquear/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Bloquear" }).click();
-    await expect(page.getByRole("status")).toContainText("bloqueado");
+    await expect(appStatus(page)).toContainText("bloqueado");
 
     await victim.reload();
     await expect(victim).toHaveURL(/\/login/);
@@ -101,7 +101,7 @@ test.describe("admin", () => {
     await expect(row).toContainText("Bloqueado");
     await (await openRow(page, "Usuarios", user.name)).getByRole("button", { name: /Desbloquear/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Desbloquear" }).click();
-    await expect(page.getByRole("status")).toContainText("desbloqueado");
+    await expect(appStatus(page)).toContainText("desbloqueado");
 
     // La misma pestaña expulsada: su sesión antigua no revive al desbloquear; vuelve a pedir contraseña.
     await victim.goto("/my-orders");
