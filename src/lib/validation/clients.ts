@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 /* Texto opcional: recorta espacios y guarda null si queda vacío. */
 const optionalText = (max: number, message: string) =>

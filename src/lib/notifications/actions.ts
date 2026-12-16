@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 import { requireRole } from "@/lib/auth/session";
 import { logServerError } from "@/lib/errors/log";
