@@ -102,7 +102,7 @@ Datos operativos del técnico. Separado de `profiles` para no mezclar identidad 
 | scheduled_start | timestamptz | nullable |
 | scheduled_end | timestamptz | nullable |
 | started_at | timestamptz | nullable |
-| completed_at | timestamptz | nullable |
+| completed_at | timestamptz | nullable. Ambas las fija el trigger `work_orders_a_stamp_status_times` al cambiar de estado; solo si escribe `service_role` y la sentencia trae el valor, se respeta (carga de datos de demo, #102). Ni la app ni ningún rol de usuario pueden fijarlas |
 | resolution_notes | text | nullable |
 | created_by | uuid | NOT NULL, FK → profiles.id |
 | created_at, updated_at | timestamptz | NOT NULL |
