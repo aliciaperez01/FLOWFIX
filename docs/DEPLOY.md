@@ -98,13 +98,28 @@ Supabase Free pausa el proyecto tras unos 7 días sin actividad. Mientras está 
 
 ## 7. Comprobación final antes de entregar
 
-- [ ] URL de producción abre en incógnito sin login de Vercel.
-- [ ] Login con el admin de demo funciona; `flow-dev-123` no entra con ningún usuario.
-- [ ] Registro público rechazado (`signUp` con la clave anon da error).
-- [ ] Subida de una foto desde el móvil funciona y se ve en el detalle de la orden.
+Estado a 18-dic (auditoría #117): las casillas marcadas se han comprobado; repetir el día de la entrega las que dependen de datos o de despliegues posteriores.
+
+**Código y pruebas**
+- [ ] `npm ci` antes de la batería final, para que `node_modules` coincida con el lock (lo que despliega Vercel).
+- [ ] Batería completa en verde: lint, typecheck, unit, integración, E2E (`--workers=1`) y build.
+- [ ] CI de `main` en verde.
+
+**Producción** (https://flowfix-gamma.vercel.app)
+- [x] La URL abre en incógnito sin login de Vercel (Deployment Protection desactivada; `/login` responde 200).
+- [x] El admin de demo y el técnico de demo entran y recorren sus pantallas sin errores de consola.
+- [ ] `flow-dev-123` no entra con ningún usuario.
+- [x] Registro público rechazado (`enable_signup: false` y panel, #109).
+- [ ] Subida de una foto desde el móvil: funciona y se ve en el detalle de la orden.
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` no aparece en el código del navegador (DevTools › Sources, buscar `service_role`).
-- [ ] La Action de keep-alive ha corrido en verde al menos una vez.
-- [ ] Profesorado con acceso de lectura al repo.
+- [x] La Action de keep-alive ha corrido en verde al menos una vez.
+- [ ] Copia de esquema y datos (`supabase db dump --remote` y `--data-only`) del día de la entrega.
+
+**Repositorios**
+- [ ] Repositorio privado: profesorado con rol **Read** (§5).
+- [x] Repositorio público `flowfix-demo`: un solo commit con correo *noreply*, sin secretos ni `claude/`, README con los 3 agentes (#124).
+- [ ] `flowfix-demo` actualizado con el `main` final si hubo cambios después del 17-dic: volver a copiar con `git archive`, quitar el keep-alive y conservar el README público.
+- [x] Tabla «Demo» del README público con los correos de prueba; contraseñas entregadas aparte.
 
 ## 8. Mantenimiento: fotos huérfanas
 
