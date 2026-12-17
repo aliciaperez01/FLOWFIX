@@ -99,7 +99,6 @@ export default function GuiaEstiloPage() {
         </div>
       </header>
 
-      {/* Botones */}
       <section aria-labelledby="botones-h">
         <SectionTitle id="botones-h">Botones</SectionTitle>
         <div className="flex flex-wrap items-center gap-3">
@@ -119,7 +118,6 @@ export default function GuiaEstiloPage() {
         </p>
       </section>
 
-      {/* Prioridad y estados */}
       <section aria-labelledby="prioridad-h">
         <SectionTitle id="prioridad-h">Prioridad y estados</SectionTitle>
         <div className="flex flex-col gap-4">
@@ -148,7 +146,6 @@ export default function GuiaEstiloPage() {
         </div>
       </section>
 
-      {/* Bento */}
       <section aria-labelledby="bento-h">
         <SectionTitle id="bento-h">Neomorfismo · panel en bento</SectionTitle>
         <BentoGrid>
@@ -318,7 +315,6 @@ export default function GuiaEstiloPage() {
         </BentoGrid>
       </section>
 
-      {/* Card de shadcn (neo) */}
       <section aria-labelledby="card-h">
         <SectionTitle id="card-h">Tarjeta</SectionTitle>
         <Card className="max-w-sm">
@@ -333,7 +329,6 @@ export default function GuiaEstiloPage() {
         </Card>
       </section>
 
-      {/* Minimalismo: tabla y formulario */}
       <section aria-labelledby="tabla-h">
         <SectionTitle id="tabla-h">Minimalismo · tabla y formulario</SectionTitle>
         <div className="overflow-hidden rounded-md border border-line bg-panel transition-colors">
@@ -414,7 +409,6 @@ export default function GuiaEstiloPage() {
         </div>
       </section>
 
-      {/* Vidrio: dialog y menú */}
       <section aria-labelledby="vidrio-h">
         <SectionTitle id="vidrio-h">Vidrio · modal y menú flotante</SectionTitle>
         <div className="flex flex-wrap items-center gap-3">

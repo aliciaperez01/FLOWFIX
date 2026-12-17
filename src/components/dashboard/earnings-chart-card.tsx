@@ -11,8 +11,7 @@ const RANGE_TITLE: Record<EarningsChartData["range"], string> = {
 };
 
 /*
- * Ganancias vs completadas (F-PAN-1, #49; sustituye a «Programadas y
- * completadas» de #41): selector Día / Semana / Mes (`tools`, por `?chart=`),
+ * Ganancias vs completadas (F-PAN-1, #49): selector Día / Semana / Mes (`tools`, por `?chart=`),
  * leyenda con texto y gráfico propio (sin dependencias). Ganancias = base sin
  * IVA de las órdenes completadas. Sin completadas en el rango: estado vacío.
  * El id del título se conserva para el bento.

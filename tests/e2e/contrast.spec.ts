@@ -36,7 +36,6 @@ for (const theme of THEMES) {
       expect(count, `no se encontró ${t.label}`).toBeGreaterThan(0);
       const m = await measureContrast(page, t.selector);
       const line = `${theme} · ${t.label}: ${m.ratio}:1 (texto rgb(${m.fg}) sobre rgb(${m.bg}), ${m.fontSize} ${m.fontWeight})`;
-      console.log(line);
       test.info().annotations.push({ type: "contraste", description: line });
       if (m.ratio < AA) failures.push(line);
     }
@@ -51,7 +50,7 @@ for (const theme of THEMES) {
     for (const selector of ["main span:has(> .text-brand-fix)", "main .text-brand-fix"]) {
       await expect(page.locator(selector)).toHaveCount(1);
       const m = await measureContrast(page, selector);
-      console.log(`${theme} · login ${selector}: ${m.ratio}:1`);
+      test.info().annotations.push({ type: "contraste", description: `${theme} · login ${selector}: ${m.ratio}:1` });
       expect(m.ratio, `${selector} por debajo de AA`).toBeGreaterThanOrEqual(AA);
     }
   });

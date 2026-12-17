@@ -47,7 +47,6 @@ export function EarningsChart({ periods, title }: { periods: EarningsPeriod[]; t
       <figcaption className="sr-only">{title}</figcaption>
       {/* Crece con la tarjeta (#51); mínimo 9rem para que se lea en móvil. */}
       <div className="grid flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[minmax(9rem,1fr)_auto] gap-x-1.5">
-        {/* Eje izquierdo: € */}
         <div aria-hidden="true" className="relative h-full min-w-8 text-right text-[0.625rem] text-muted-foreground tabular-nums">
           {money.ticks.map((tick) => (
             <span key={tick} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${100 - (tick / money.top) * 100}%` }}>
@@ -56,7 +55,6 @@ export function EarningsChart({ periods, title }: { periods: EarningsPeriod[]; t
           ))}
         </div>
 
-        {/* Área de dibujo */}
         <div className="relative h-full" onMouseLeave={() => setActive(null)}>
           <svg
             aria-hidden="true"
@@ -157,7 +155,6 @@ export function EarningsChart({ periods, title }: { periods: EarningsPeriod[]; t
           ))}
         </div>
 
-        {/* Eje X */}
         <div aria-hidden="true" className="relative col-start-2 h-4 text-[0.625rem] text-muted-foreground">
           {periods.map((period, index) => (
             <span

@@ -50,7 +50,6 @@ export function MfaShell({
   );
 }
 
-/* Mientras se lee la sesión. */
 export function MfaPending() {
   return (
     <p className="text-sm text-muted-foreground" aria-busy="true">

@@ -154,7 +154,6 @@ export function FilterChip({ href, label, value }: { href: string; label: string
   );
 }
 
-/* Etiqueta + control, en columna. */
 export function FilterField({
   id,
   label,
