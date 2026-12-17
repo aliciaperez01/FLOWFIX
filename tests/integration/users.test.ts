@@ -31,7 +31,7 @@ const { requireUser } = await import("@/lib/auth/session");
 
 const idle = { status: "idle" as const, message: null, fieldErrors: {}, values: {} };
 const idleStatus = { status: "idle" as const, message: null };
-const TEMP = "temporal-123";
+const TEMP = "Temporal-123";
 const TECH2_PROFILE = "00000000-0000-4000-a000-000000000003";
 
 let admin: SupabaseClient;
@@ -122,7 +122,7 @@ describe("Issue #19 · alta de usuarios", () => {
       form({ full_name: "Corta", email: mail, role: "technician", password: "1234567", phone: "", specialty: "" }),
     );
     expect(short.status).toBe("error");
-    expect(short.fieldErrors.password).toMatch(/al menos 8/);
+    expect(short.fieldErrors.password).toMatch(/al menos 10 caracteres/);
     expect(await authUserByEmail(mail)).toBeUndefined();
     // Solo filas de este test (otros archivos crean usuarios en paralelo): el email repetido sigue siendo uno.
     const users = (await serviceClient().auth.admin.listUsers({ perPage: 1000 })).data.users;

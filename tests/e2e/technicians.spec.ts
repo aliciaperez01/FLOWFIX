@@ -26,7 +26,7 @@ async function seedTechnician(name: string) {
   const db = serviceClient();
   const { data: user, error } = await db.auth.admin.createUser({
     email: `e2e-tec-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);

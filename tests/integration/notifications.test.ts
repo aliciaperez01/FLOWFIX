@@ -43,7 +43,7 @@ function nextSlot(): { start: string; end: string } {
 
 async function newTech(): Promise<Tech> {
   const email = `aviso-${randomUUID()}@flow.local`;
-  const password = randomUUID();
+  const password = `Aa1!${randomUUID()}`;
   const { data: user, error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await admin.from("profiles").insert({ id: user.user.id, full_name: "Técnico avisos", role: "technician" }).throwOnError();

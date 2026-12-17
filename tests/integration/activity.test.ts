@@ -68,7 +68,7 @@ async function logs(entityId: string) {
 async function createActor(name: string) {
   const { data, error } = await serviceClient().auth.admin.createUser({
     email: `act-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (error || !data.user) throw new Error(`crear usuario: ${error?.message}`);

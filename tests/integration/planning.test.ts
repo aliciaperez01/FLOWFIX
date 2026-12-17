@@ -34,7 +34,7 @@ beforeAll(async () => {
 async function createTechnician(name: string): Promise<string> {
   const { data: user, error } = await serviceClient().auth.admin.createUser({
     email: `plan-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);

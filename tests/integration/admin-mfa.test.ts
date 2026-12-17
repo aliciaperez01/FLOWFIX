@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 const { requireRole } = await import("@/lib/auth/session");
 
-const PASSWORD = "mfa-test-123";
+const PASSWORD = "Mfa-test-123";
 
 /* Admin nuevo creado con service_role (usuario de Auth + perfil). */
 async function createAdmin(opts: { demo?: boolean } = {}) {

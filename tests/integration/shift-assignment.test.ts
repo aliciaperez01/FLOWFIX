@@ -43,7 +43,7 @@ const at = (day: string, hhmm: string) => madridToIso(`${day}T${hhmm}`);
 async function newTechnician(weekdays = [1, 2, 3, 4, 5]): Promise<{ id: string; name: string }> {
   const name = `Asig ${randomUUID().slice(0, 8)}`;
   const { data: user, error } = await service.auth.admin.createUser({
-    email: `asig-${randomUUID()}@flow.local`, password: randomUUID(), email_confirm: true,
+    email: `asig-${randomUUID()}@flow.local`, password: `Aa1!${randomUUID()}`, email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await admin.from("profiles").insert({ id: user.user.id, full_name: name, role: "technician" }).throwOnError();

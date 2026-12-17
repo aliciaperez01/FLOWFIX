@@ -32,7 +32,7 @@ async function login(page: Page) {
 async function createTechnician(name: string, weekdays: number[]) {
   const admin = await signIn("admin@flow.local");
   const { data: user, error } = await serviceClient().auth.admin.createUser({
-    email: `asig-e2e-${randomUUID()}@flow.local`, password: randomUUID(), email_confirm: true,
+    email: `asig-e2e-${randomUUID()}@flow.local`, password: `Aa1!${randomUUID()}`, email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await admin.from("profiles").insert({ id: user.user.id, full_name: name, role: "technician" }).throwOnError();

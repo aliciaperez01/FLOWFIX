@@ -15,7 +15,7 @@ import { resetRateLimits } from "./rate-limits";
 test.beforeAll(resetRateLimits);
 
 const SEED_PASSWORD = "flow-dev-123";
-const TEMP = "temporal-e2e-123";
+const TEMP = "Temporal-e2e-123";
 
 async function login(page: Page, email: string, password = SEED_PASSWORD) {
   await page.goto("/login");

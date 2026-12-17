@@ -28,7 +28,7 @@ async function seedActor(name: string) {
   const admin = await signIn("admin@flow.local");
   const { data, error } = await serviceClient().auth.admin.createUser({
     email: `act-e2e-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (error || !data.user) throw new Error(`crear usuario: ${error?.message}`);
