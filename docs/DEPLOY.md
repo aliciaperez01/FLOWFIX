@@ -87,7 +87,7 @@ Ambos scripts leen la URL y la clave `service_role` de variables de entorno de l
 
 ## 5. Repositorio
 
-Privado, con acceso para el profesorado (decisión 15-dic): *Settings › Collaborators › Add people*, rol **Read**. Comprobar que `claude/`, `.claude/settings.local.json` y los `.env*` reales no están versionados.
+Privado, con acceso para el profesorado (decisión 15-dic): *Settings › Collaborators › Add people*, rol **Read**, nunca Write: escribir en el repo permitiría colar comentarios o instrucciones que los agentes leen como contexto (S8, #111). Comprobar que `claude/`, `.claude/settings.local.json` y los `.env*` reales no están versionados.
 
 ## 6. Pausa del plan gratuito
 
