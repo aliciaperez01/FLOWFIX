@@ -34,7 +34,7 @@ Guía para publicar FlowFix con los planes gratuitos. La ejecuta Alicia; ningún
 | Registro público | Authentication › Sign In / Providers › *Allow new users to sign up* | **Desactivado** |
 | Inicio anónimo | mismo sitio | Desactivado |
 | Confirmación de email | Email provider | Indiferente: las altas las hace el admin ya confirmadas |
-| Contraseña mínima | Authentication › Policies/Password | **≥ 10** caracteres, con letras y números |
+| Contraseña mínima | Authentication › Policies/Password | **≥ 10** caracteres con minúscula, mayúscula, número y símbolo («Lowercase, uppercase letters, digits and symbols»). La app y `config.jsonc` aplican la misma política (#109) |
 | Site URL | Authentication › URL Configuration | `https://<proyecto>.vercel.app` |
 | Redirect URLs | mismo sitio | solo `https://<proyecto>.vercel.app/**` |
 | MFA (TOTP) | Authentication › Multi-Factor › *Authenticator app* | **Enabled** (no «Verify Enabled»: con esa opción no se pueden activar factores nuevos y `/mfa/setup` falla) |
