@@ -1,0 +1,41 @@
+name: Archivos de instrucciones
+
+# Avisa (sin bloquear) cuando un PR cambia archivos que los agentes de IA
+# leen como instrucciones, para revisarlos con atención antes del merge (#111).
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Aviso de cambios en instrucciones
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Comprobar archivos de instrucciones
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -f
+          found=0
+          echo "### Archivos de instrucciones para los agentes" >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r -d '' f; do
+            # Nombres con saltos de línea, % o : podrían inyectar comandos del runner: se muestran tapados.
+            case "$f" in
+              *[$'\n\r%:']*) safe="(nombre con caracteres no permitidos)" ;;
+              *) safe="$f" ;;
+            esac
+            found=1
+            printf -- '- `%s`\n' "$safe" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Archivo de instrucciones para agentes modificado, revisar antes del merge: $safe"
+          done < <(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" -- CLAUDE.md AGENTS.md .claude docs)
+          if [ "$found" -eq 0 ]; then
+            echo "Sin cambios." >> "$GITHUB_STEP_SUMMARY"
+          fi
