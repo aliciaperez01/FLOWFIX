@@ -103,11 +103,15 @@ Las rutas protegidas se comprueban en **cada página y en cada Server Action o a
 
 ### 5.1 Cabeceras de seguridad HTTP (#85)
 
-`next.config.ts` → `headers()` las envía en todas las rutas: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `Permissions-Policy` restrictiva. HSTS lo pone Vercel.
+`next.config.ts` → `headers()` las envía en todas las rutas: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` `Permissions-Policy` restrictiva, `Cross-Origin-Opener-Policy: same-origin` y `Cross-Origin-Resource-Policy: same-origin` (#110). `poweredByHeader: false` quita `X-Powered-By`. HSTS lo pone Vercel.
 
 - **CSP sin nonce.** La guía de Next 16 (`content-security-policy.md`) indica que el nonce es incompatible con Partial Prerendering, que FlowFix usa (`cacheComponents` + `partialPrefetching`). Se usa la variante «Without Nonces»: `script-src 'self' 'unsafe-inline'`, porque Next inserta scripts inline con la carga RSC y el script del tema. El resto es estricto: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, e imágenes y conexiones solo a `'self'` y al origen de Supabase (de `NEXT_PUBLIC_SUPABASE_URL`).
 - **Zod sin `eval`:** Zod 4 sondea `Function("")` al crear esquemas, lo que la CSP sin `'unsafe-eval'` registra como violación. `src/lib/validation/zod.ts` ejecuta `z.config({ jitless: true })` y reexporta `z`. **Regla: importar siempre `z` desde `@/lib/validation/zod`, nunca desde `"zod"`.**
 - **Riesgo residual aceptado:** `'unsafe-inline'` no frena un XSS por script inline. Se mitiga con el escapado de React y con que no hay HTML con datos del usuario (diagnóstico S0, #83). Si algún día se abandona PPR, pasar a nonce.
+- **Otros riesgos aceptados tras ZAP (S7, #110):**
+  - **Sin COEP** (`Cross-Origin-Embedder-Policy`): exigiría que Supabase Storage sirva las fotos firmadas con CORP/CORS compatibles y las rompería; COOP y CORP sí se envían.
+  - **Sin tokens anti-CSRF propios:** las Server Actions solo aceptan POST y Next compara `Origin` con `Host`; cookies de sesión `SameSite=Lax` y `form-action 'self'` en la CSP.
+  - **`Access-Control-Allow-Origin: *` de Vercel** en contenido público prerenderizado: sin credenciales ni datos privados (las rutas privadas redirigen a `/login`).
 
 ### 5.2 Límite de peticiones (#99, RN-13)
 
