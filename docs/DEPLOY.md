@@ -37,11 +37,11 @@ Guía para publicar FlowFix con los planes gratuitos. La ejecuta Alicia; ningún
 | Contraseña mínima | Authentication › Policies/Password | **≥ 10** caracteres, con letras y números |
 | Site URL | Authentication › URL Configuration | `https://<proyecto>.vercel.app` |
 | Redirect URLs | mismo sitio | solo `https://<proyecto>.vercel.app/**` |
-| MFA (TOTP) | Authentication › Multi-Factor › *Authenticator app* | **Activado** (alta y verificación) |
+| MFA (TOTP) | Authentication › Multi-Factor › *Authenticator app* | **Enabled** (no «Verify Enabled»: con esa opción no se pueden activar factores nuevos y `/mfa/setup` falla) |
 
 Prueba: con la clave anon, `supabase.auth.signUp(...)` debe devolver error («Signups not allowed»).
 
-**MFA (RN-14):** todo admin que no sea de demo activa el doble factor en su primer login (escanea el QR con una app de autenticación: Bitwarden Authenticator, Google Authenticator, Aegis…). **Si se pierde el dispositivo:** Authentication › Users › el usuario › *Factors* › borrar el factor; en el siguiente login vuelve a pedir activarlo. Haz esto solo desde el panel, nunca desde la app.
+**MFA (RN-14):** todo admin que no sea de demo activa el doble factor en su primer login (escanea el QR con una app que muestre los códigos de 6 dígitos: Bitwarden Authenticator, Google Authenticator, Aegis…). Ojo: el gestor de contraseñas gratuito de Bitwarden guarda la clave pero no muestra los códigos; hace falta la app Bitwarden Authenticator, que es aparte. **Si se pierde el dispositivo:** Authentication › Users › el usuario › *Factors* › borrar el factor; en el siguiente login vuelve a pedir activarlo. Haz esto solo desde el panel, nunca desde la app.
 
 ## 3. Usuarios y datos de producción
 
@@ -54,19 +54,21 @@ update public.profiles set is_owner = true
 where id = (select id from auth.users where email = '<email>');
 ```
 
-**Admin de demo para el profesorado** (decisión 15-dic): cuenta **distinta** de la principal, para que si la bloquean o cambian datos la cuenta de Alicia siga a salvo. Contraseña propia, que solo se entrega en el formulario de la entrega.
+**Datos de producción (decisión 17-dic, #102):** se quedan la cuenta principal de Alicia, **12 técnicos** (con cuenta y contraseña aleatoria que nadie conoce; el admin puede darles una nueva), los **clientes** (solo registros de `clients`: no tienen cuenta) y **órdenes de ejemplo** con fechas relativas al día de la carga. Son datos inventados, los mismos del seed local, **sin** su contraseña `flow-dev-123`. Se cargan una sola vez:
+```powershell
+node scripts/load-demo-data.mjs            # simulación: muestra el destino y qué crearía
+node scripts/load-demo-data.mjs --apply    # carga real (se niega si ya hay técnicos o clientes)
+```
 
-**Datos de demo** (inventados, sin datos personales reales). Dos opciones:
-- **A. Crearlos a mano** desde la app con el admin de demo. Lo más seguro.
-- **B. Cargar `seed.sql`** en *SQL Editor* y, **en la misma sesión**, sustituir todas las contraseñas del seed:
-  ```sql
-  update auth.users
-  set encrypted_password = extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf'))
-  where email like '%@flow.local' or email like '%@example.com';
-  ```
-  Después, dar al admin de demo su contraseña propia desde el panel. Comprobar antes de entregar que `flow-dev-123` **no** entra con ningún usuario. Ojo: el seed desactiva triggers con `session_replication_role`; si el panel no lo permite, usar la opción A.
+**Usuarios de demo del profesorado** (`profiles.is_demo`, sin MFA, RN-14): un **admin de demo** y un **técnico de demo**, distintos de la cuenta principal. Solo los crea y retira el script; desde la app nadie puede marcar ni desmarcar `is_demo`.
+```powershell
+node scripts/demo-users.mjs create            # simulación
+node scripts/demo-users.mjs create --apply    # crea los dos y muestra sus contraseñas UNA sola vez
+node scripts/demo-users.mjs remove --apply    # tras el feedback: los retira
+```
+Guarda las contraseñas en Bitwarden y entrégalas solo en el formulario de la entrega. **Retirar** revoca sesiones, bloquea en Auth y, si el usuario no dejó rastro, lo borra; si dejó historial (órdenes, actividad), como las bajas son lógicas (RN-06), lo bloquea y lo anonimiza («Usuario de demo retirado», email y contraseña inutilizados). Para volver a enseñar la app, `create --apply` genera usuarios nuevos.
 
-**Restaurar la demo** si el profesorado la estropea: repetir la opción elegida (las bajas son lógicas; no se borra nada).
+Ambos scripts leen la URL y la clave `service_role` de variables de entorno de la terminal (nunca de un archivo del repo) y muestran el host de destino antes de cambiar nada. Comprueba antes de entregar que `flow-dev-123` **no** entra con ningún usuario.
 
 ## 4. Vercel
 
