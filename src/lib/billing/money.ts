@@ -70,11 +70,9 @@ export function weekendSurchargeAmounts(amounts: BillingAmounts): BillingAmounts
 }
 
 export type OrderAmounts = {
-  /* Suma de las líneas de servicio. */
   lines: BillingAmounts;
   /* Recargo de fin de semana; null si la orden no es de fin de semana. */
   surcharge: BillingAmounts | null;
-  /* Líneas + recargo. */
   total: BillingAmounts;
 };
 

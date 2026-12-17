@@ -53,7 +53,6 @@ export function fieldA11y(id: string, error: string | undefined, hint?: string) 
   };
 }
 
-/* Error general del formulario (role="alert"). */
 export function FormAlert({ message }: { message: string | null }) {
   if (!message) return null;
   return (

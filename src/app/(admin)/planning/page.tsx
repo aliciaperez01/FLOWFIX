@@ -46,7 +46,6 @@ const withState = (href: string, state: TechnicianState | null) => (state ? `${h
  * (Semana por defecto); Día usa `?date=YYYY-MM-DD` y Semana/Técnico
  * `?week=YYYY-MM-DD` (se normaliza a su lunes). Guard en la página y en la
  * consulta (RN-05); las órdenes se leen filtradas por rango en la BD.
- * Gráficos de Carga y Disponibilidad (F-PLAN-2, #42) del mismo rango y plan.
  * Desde #65 (F-PLAN-3): turnos reales, 7 días, tarjeta de técnico con estado,
  * filtro `?status=working|available|rest` y lista plegada en Día y Técnico.
  */

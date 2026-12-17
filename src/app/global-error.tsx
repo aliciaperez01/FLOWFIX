@@ -1,4 +1,4 @@
-"use client"; // Los límites de error son componentes cliente.
+"use client";
 
 import { ErrorState } from "@/components/flow/error-state";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";

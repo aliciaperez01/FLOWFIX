@@ -28,10 +28,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
  * En pantallas ≤ 760px empieza plegada; antes de hidratar lo resuelve el CSS
  * (.flow-side sin data-state) para que no haya salto.
  *
- * Las rutas de las secciones aún no existen: los enlaces se muestran con
- * href="#" y aria-disabled="true", y no navegan. Cuando exista la ruta,
- * se pone `available: true` y se cambiará <a> por <Link>.
- *
  * Debajo de la navegación, el interruptor de tema (único en el área privada;
  * el login tiene el suyo). TooltipProvider común para los textos recortados.
  *

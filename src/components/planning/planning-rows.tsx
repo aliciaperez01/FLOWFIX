@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * accesibilidad) mientras el grupo está plegado. El estado vive en
  * `ExpandableRowsProvider`, que envuelve el calendario y la columna de
  * gráficos: un único «Ver todos (n)» / «Ver menos» (botón real con
- * `aria-expanded`) pliega a la vez las filas y la Disponibilidad.
+ * `aria-expanded`) pliega las filas.
  */
 type ExpandApi = { expanded: boolean; total: number; toggle: () => void };
 

@@ -48,7 +48,6 @@ export function BentoCard({ span = 1, featured = false, className, ...props }: B
   );
 }
 
-/* Etiqueta y valor grandes de las tarjetas de indicador. */
 export function BentoStat({
   label,
   value,

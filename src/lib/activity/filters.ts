@@ -1,7 +1,6 @@
 import { z } from "@/lib/validation/zod";
 
 /* Registro de actividad (F-ACT-1): valores de `activity_logs` (DATABASE). */
-/* Desde #49: también servicios y presupuestos, con las acciones send, accept y reject. */
 export const ACTIVITY_ENTITY_TYPES = ["client", "technician", "work_order", "profile", "service", "quote"] as const;
 export type ActivityEntityType = (typeof ACTIVITY_ENTITY_TYPES)[number];
 
