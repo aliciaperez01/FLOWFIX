@@ -3,7 +3,7 @@
  * Variables (del entorno de la terminal, no lee archivos): NEXT_PUBLIC_SUPABASE_URL y
  * SUPABASE_SERVICE_ROLE_KEY, como scripts/clean-photo-orphans.mjs. Nunca imprime la clave.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const TZ = "Europe/Madrid";
@@ -66,9 +66,23 @@ export async function findOwner(supabase) {
   return data[0];
 }
 
-/* Contraseña aleatoria fuerte (32 caracteres base64url, 192 bits). */
+/* Contraseña aleatoria fuerte: 32 caracteres base64url (192 bits) más una
+   minúscula, una mayúscula, un dígito y un símbolo (política de Supabase Auth),
+   insertados en posiciones aleatorias. */
 export function randomPassword() {
-  return randomBytes(24).toString("base64url");
+  let pwd = randomBytes(24).toString("base64url");
+  const sets = [
+    "abcdefghijklmnopqrstuvwxyz",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "0123456789",
+    "!@#$%^&*()_+-=[]{};:,./?~",
+  ];
+  for (const set of sets) {
+    const ch = set[randomInt(set.length)];
+    const at = randomInt(pwd.length + 1);
+    pwd = pwd.slice(0, at) + ch + pwd.slice(at);
+  }
+  return pwd;
 }
 
 // ---------------------------------------------------------------------------
