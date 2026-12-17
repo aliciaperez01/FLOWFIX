@@ -31,7 +31,7 @@ test.beforeAll(async () => {
 async function newTech(): Promise<{ techId: string; email: string; password: string }> {
   const service = serviceClient();
   const email = `aviso-e2e-${randomUUID()}@flow.local`;
-  const password = randomUUID();
+  const password = `Aa1!${randomUUID()}`;
   const { data: user, error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await admin.from("profiles").insert({ id: user.user.id, full_name: "Técnico avisos E2E", role: "technician" }).throwOnError();

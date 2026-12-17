@@ -36,7 +36,7 @@ function futureDays() {
 async function seedTechnicianWithOrder(name: string, orderDate: string) {
   const db = serviceClient();
   const { data: user, error } = await db.auth.admin.createUser({
-    email: `e2e-turnos-${randomUUID()}@flow.local`, password: randomUUID(), email_confirm: true,
+    email: `e2e-turnos-${randomUUID()}@flow.local`, password: `Aa1!${randomUUID()}`, email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);
   await db.from("profiles").insert({ id: user.user.id, full_name: name, role: "technician" }).throwOnError();

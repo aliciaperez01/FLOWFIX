@@ -11,7 +11,7 @@ import { resetRateLimits } from "./rate-limits";
  */
 test.beforeAll(resetRateLimits);
 
-const PASSWORD = "mfa-e2e-123";
+const PASSWORD = "Mfa-e2e-123";
 const ADMIN_PAGES = ["/dashboard", "/clients", "/work-orders", "/users", "/planning", "/activity"];
 
 async function createAdmin() {

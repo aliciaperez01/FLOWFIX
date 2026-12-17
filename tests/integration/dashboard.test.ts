@@ -40,7 +40,7 @@ beforeAll(async () => {
 /* Técnico activo propio (usuario de auth vía service role; perfil y ficha vía admin). */
 async function createTechnician(name: string): Promise<{ id: string; client: SupabaseClient }> {
   const email = `dash-${randomUUID()}@flow.local`;
-  const password = randomUUID();
+  const password = `Aa1!${randomUUID()}`;
   const { data: user, error } = await serviceClient().auth.admin.createUser({
     email,
     password,

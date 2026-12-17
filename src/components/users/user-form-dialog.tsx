@@ -45,7 +45,7 @@ const ACCOUNT_FIELDS: readonly FieldConfig[] = [
     type: "password",
     required: true,
     autoComplete: "new-password",
-    hint: "Mínimo 8 caracteres. Comunícasela al usuario.",
+    hint: "10 a 72 caracteres, con minúscula, mayúscula, número y símbolo. Comunícasela al usuario.",
     wide: true,
   },
 ];

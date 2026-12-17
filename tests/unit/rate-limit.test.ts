@@ -98,7 +98,7 @@ function userForm(i: number) {
     full_name: `Usuario ${i}`,
     email: `u${i}@flow.local`,
     role: "admin",
-    password: "temporal-123",
+    password: "Temporal-123",
     phone: "",
     specialty: "",
   }))

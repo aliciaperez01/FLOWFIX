@@ -205,7 +205,7 @@ export async function createInProgressOrder(
 export async function createInactiveTechnician(admin: SupabaseClient): Promise<string> {
   const { data: user, error: userError } = await serviceClient().auth.admin.createUser({
     email: `inactivo-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (userError || !user.user) throw new Error(`crear usuario: ${userError?.message}`);

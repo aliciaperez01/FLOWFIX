@@ -48,7 +48,7 @@ function form(fields: Record<string, string>): FormData {
 async function createTechnician(name: string, specialty: string | null = null) {
   const { data: user, error } = await serviceClient().auth.admin.createUser({
     email: `tec-${randomUUID()}@flow.local`,
-    password: randomUUID(),
+    password: `Aa1!${randomUUID()}`,
     email_confirm: true,
   });
   if (error || !user.user) throw new Error(`crear usuario: ${error?.message}`);

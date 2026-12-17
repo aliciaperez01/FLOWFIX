@@ -13,7 +13,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 /*
  * Alta de usuario (F-USR-2). La contraseña temporal la comunica el admin.
- * Mínimo 8 (Issue #19); máximo 72 porque Supabase Auth (bcrypt) no admite más.
+ * Mínimo 10 con minúscula, mayúscula, número y símbolo (como Supabase cloud); máximo 72 porque Supabase Auth (bcrypt) no admite más.
  * `phone` y `specialty` solo se usan si el rol es técnico.
  */
 export const userSchema = z.object({
@@ -32,8 +32,21 @@ export const userSchema = z.object({
   role: z.enum(USER_ROLES, "Elige un rol."),
   password: z
     .string()
-    .min(8, "La contraseña temporal debe tener al menos 8 caracteres.")
-    .max(72, "La contraseña temporal no puede superar los 72 caracteres."),
+    .max(72, "La contraseña temporal no puede superar los 72 caracteres.")
+    .superRefine((value, ctx) => {
+      const missing: string[] = [];
+      if (value.length < 10) missing.push("al menos 10 caracteres");
+      if (!/[a-z]/.test(value)) missing.push("una minúscula");
+      if (!/[A-Z]/.test(value)) missing.push("una mayúscula");
+      if (!/[0-9]/.test(value)) missing.push("un número");
+      if (!/[!@#$%^&*()_+\-=\[\]{};'\\:"|<>?,./`~]/.test(value)) missing.push("un símbolo");
+      if (missing.length > 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `La contraseña temporal necesita ${missing.join(", ")}.`,
+        });
+      }
+    }),
   phone: optionalText(30, "El teléfono no puede superar los 30 caracteres."),
   specialty: optionalText(100, "La especialidad no puede superar los 100 caracteres."),
 });
