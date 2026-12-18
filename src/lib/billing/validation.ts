@@ -4,7 +4,7 @@ import { MAX_QUOTE_LINES, QUOTE_STATUSES, SERVICE_STATUS_FILTERS, type ServiceSt
 import { eurosToCents, parseDecimal } from "./money";
 
 /* Las constantes viven en ./constants (sin Zod, para el cliente); se reexportan para el servidor. */
-export { MAX_QUOTE_LINES, QUOTE_STATUSES, QUOTE_STATUS_LABEL, SERVICE_STATUS_FILTERS } from "./constants";
+export { MAX_QUOTE_LINES, QUOTE_STATUS_LABEL } from "./constants";
 export type { QuoteStatus, ServiceStatusFilter } from "./constants";
 
 /* z.guid y no z.uuid: los ids del seed no siguen la variante RFC 4122. */
@@ -44,7 +44,7 @@ export const serviceSchema = z.object({
   }),
 });
 
-export type ServiceInput = z.infer<typeof serviceSchema>;
+type ServiceInput = z.infer<typeof serviceSchema>;
 export type ServiceField = keyof ServiceInput;
 export const SERVICE_FIELDS = ["name", "description", "price", "vat_rate"] as const satisfies readonly ServiceField[];
 
@@ -90,7 +90,7 @@ function linesJsonSchema<T extends z.ZodType>(line: T, max: string) {
     .pipe(z.array(line, { error: "Las líneas no son válidas." }).max(MAX_QUOTE_LINES, max));
 }
 
-export const quoteLinesSchema = linesJsonSchema(
+const quoteLinesSchema = linesJsonSchema(
   quoteLineSchema,
   `Un presupuesto admite como máximo ${MAX_QUOTE_LINES} líneas.`,
 );
@@ -105,7 +105,7 @@ export const quoteSchema = z.object({
   lines: quoteLinesSchema,
 });
 
-export type QuoteInput = z.infer<typeof quoteSchema>;
+type QuoteInput = z.infer<typeof quoteSchema>;
 export type QuoteField = keyof QuoteInput;
 export const QUOTE_FIELDS = ["client_id", "notes", "lines"] as const satisfies readonly QuoteField[];
 
@@ -120,9 +120,9 @@ export const workOrderLinesSchema = z.object({
 });
 export type WorkOrderLinesField = keyof z.infer<typeof workOrderLinesSchema>;
 
-export const QUOTE_STATUS_FILTERS = ["all", ...QUOTE_STATUSES] as const;
+const QUOTE_STATUS_FILTERS = ["all", ...QUOTE_STATUSES] as const;
 
-export const quoteFiltersSchema = z.object({
+const quoteFiltersSchema = z.object({
   status: z.enum(QUOTE_STATUS_FILTERS).catch("all"),
   client: z.union([z.literal("all"), z.guid()]).catch("all"),
 });

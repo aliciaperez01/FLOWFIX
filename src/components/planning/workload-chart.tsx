@@ -29,7 +29,6 @@ const barName = (chart: WorkloadChart, label: string) =>
 function summaryOf(chart: WorkloadChart, rangeLabel: string) {
   const parts = [`${countLabel(chart.total)} con técnico ${rangeLabel}`];
   if (chart.pending > 0) parts.push(`${chart.pending} sin asignar`);
-  if (chart.weekend > 0) parts.push(`${chart.weekend} en fin de semana`);
   return `${parts.join(" · ")}.`;
 }
 

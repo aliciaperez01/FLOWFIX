@@ -9,7 +9,7 @@ import { classifyDbError, type DbErrorLike } from "./db";
  * valores simples y descarta claves sensibles: nunca contraseñas, tokens,
  * cookies, emails ni contenido de formularios.
  */
-export type LogCategory = "FLOW_AUTH" | "FLOW_VAL" | "FLOW_RES" | "FLOW_DB" | "FLOW_NET" | "FLOW_SYS";
+type LogCategory = "FLOW_AUTH" | "FLOW_VAL" | "FLOW_RES" | "FLOW_DB" | "FLOW_NET" | "FLOW_SYS";
 
 export type LogContext = Record<string, string | number | boolean | null | undefined>;
 

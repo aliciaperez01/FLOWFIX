@@ -59,7 +59,7 @@ docs/                      # (existe) documentación
 
 Por módulo de negocio no se crea una carpeta `features/` paralela: las rutas van en `src/app/`, los componentes en `src/components/<dominio>/` y la lógica en `src/lib/`, para que haya un único sitio para cada cosa.
 
-En la raíz quedan solo las configuraciones que las herramientas exigen ahí: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `next-env.d.ts`, `AGENTS.md` (lo regenera `next dev`), `CLAUDE.md`, `README.md`.
+En la raíz quedan solo las configuraciones que las herramientas exigen ahí: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.mts`, `playwright.config.ts`, `next-env.d.ts`, `AGENTS.md` (lo regenera `next dev`), `CLAUDE.md`, `README.md`.
 
 Las rutas protegidas se comprueban en **cada página y en cada Server Action o acceso a datos** con `requireRole` (validando la sesión con `getUser()`, que detecta sesiones cerradas). El layout y el `proxy` no bastan: Next renderiza layout y página en paralelo, y el proxy solo refresca la sesión y redirige a quien no la tiene.
 

@@ -24,7 +24,7 @@ docs/               SPEC · ARCHITECTURE · DATABASE · TEST-PLAN · GIT-WORKFLO
 .claude/settings.json        Configuración compartida · settings.local.json = personal, no se sube
 ```
 
-Configuraciones en la raíz por exigencia de las herramientas: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `AGENTS.md` (lo regenera `next dev`). Alias `@/*` → `src/*`.
+Configuraciones en la raíz por exigencia de las herramientas: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.mts`, `playwright.config.ts`, `AGENTS.md` (lo regenera `next dev`). Alias `@/*` → `src/*`.
 
 Documentación (fuente de verdad; se actualiza **antes** que el código): `docs/SPEC.md` (qué), `docs/ARCHITECTURE.md` (cómo, incluida la identidad visual §6), `docs/DATABASE.md` (datos), `docs/TEST-PLAN.md` (validación), `docs/GIT-WORKFLOW.md` (Git/GitHub). Si una tarea los contradice, se para y se pregunta.
 
@@ -34,7 +34,7 @@ Documentación (fuente de verdad; se actualiza **antes** que el código): `docs/
 |---|---|---|---|---|
 | **Orchestrator** | `.claude/agents/orchestrator.md` (cargado arriba) | Analiza, propone Issues, delega, verifica evidencias, redacta PR | `docs/`, `CLAUDE.md`, `.claude/`, `.github/` | Implementar ni escribir tests |
 | **Develop** | `.claude/agents/develop.md` | Implementa en la rama de su Issue | `src/`, `supabase/` | Validar su trabajo como definitivo; tocar `tests/` |
-| **Testing** | `.claude/agents/testing.md` | Valida de forma independiente, revisa seguridad, emite veredicto | `tests/`, `vitest.config.ts`, `playwright.config.ts` | Modificar producción ni rebajar tests |
+| **Testing** | `.claude/agents/testing.md` | Valida de forma independiente, revisa seguridad, emite veredicto | `tests/`, `vitest.config.mts`, `playwright.config.ts` | Modificar producción ni rebajar tests |
 
 Máximo 3 ciclos de corrección por unidad antes de escalar a Alicia.
 

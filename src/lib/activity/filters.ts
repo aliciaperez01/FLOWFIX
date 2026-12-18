@@ -26,7 +26,7 @@ const optionalDate = z.union([z.literal(""), z.iso.date()]).catch("");
  * Filtros de /activity (?type=&actor=&from=&to=&page=). Cualquier valor no
  * válido vuelve al valor por defecto. Las fechas son días en Europe/Madrid.
  */
-export const activityFiltersSchema = z.object({
+const activityFiltersSchema = z.object({
   type: z.enum(["all", ...ACTIVITY_ENTITY_TYPES]).catch("all"),
   /* z.guid: los ids del seed no siguen la variante RFC 4122. */
   actor: z.union([z.literal("all"), z.guid()]).catch("all"),

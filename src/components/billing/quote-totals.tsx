@@ -25,7 +25,7 @@ export function TotalsList({ amounts }: { amounts: BillingAmounts }) {
 }
 
 /* Rótulo de la línea calculada del recargo (RN-10): «Recargo fin de semana (25 %)». */
-export const WEEKEND_SURCHARGE_LABEL = `Recargo fin de semana (${formatVat(WEEKEND_SURCHARGE_RATE)})`;
+const WEEKEND_SURCHARGE_LABEL = `Recargo fin de semana (${formatVat(WEEKEND_SURCHARGE_RATE)})`;
 
 /*
  * Líneas congeladas de un presupuesto o una orden (solo lectura, RN-08).

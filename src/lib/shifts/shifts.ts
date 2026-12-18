@@ -44,10 +44,6 @@ export const WEEKDAY_LABEL: Record<Weekday, string> = {
 export type WeekShift = { weekday: Weekday; shift: ShiftKind };
 export type ShiftException = { date: string; kind: ShiftExceptionKind; shift: ShiftKind | null };
 
-export function isShiftKind(value: unknown): value is ShiftKind {
-  return typeof value === "string" && (SHIFT_KINDS as readonly string[]).includes(value);
-}
-
 /* «Mañana · 07:00–15:00». */
 export function shiftText(shift: ShiftKind): string {
   const { start, end } = SHIFT_WINDOWS[shift];

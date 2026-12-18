@@ -115,7 +115,7 @@ export const AXIS_HOURS = Array.from(
 );
 
 /* Órdenes de `orders` que no ocupan nada del eje `bounds` (de madrugada o de noche). */
-export function outsideOrders(orders: readonly PlanningEntry[], bounds: Interval): PlanningEntry[] {
+function outsideOrders(orders: readonly PlanningEntry[], bounds: Interval): PlanningEntry[] {
   return orders.filter((order) => {
     const interval = occupiedInterval(order);
     return !interval || clipInterval(interval, bounds) === null;

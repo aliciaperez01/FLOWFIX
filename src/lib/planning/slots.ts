@@ -15,7 +15,7 @@ export const AXIS = { startHour: 7, endHour: 22 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_DURATION_MS = HOUR_MS;
-export const MIN_SLOT_MS = HOUR_MS;
+const MIN_SLOT_MS = HOUR_MS;
 
 export type Schedulable = { scheduled_start: string | null; scheduled_end: string | null };
 export type Interval = { start: number; end: number };

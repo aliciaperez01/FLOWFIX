@@ -7,7 +7,7 @@ import { containsMarkup, detectImageFormat } from "./signature";
 
 export type PhotoRejection = "empty" | "too_large" | "not_image" | "too_many_pixels";
 
-export type ProcessedPhoto = { data: Buffer; width: number; height: number; size: number };
+type ProcessedPhoto = { data: Buffer; width: number; height: number; size: number };
 
 export type ProcessResult = { ok: true; photo: ProcessedPhoto } | { ok: false; reason: PhotoRejection };
 

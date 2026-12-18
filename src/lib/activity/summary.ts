@@ -66,7 +66,7 @@ const QUOTE_STATUS_TEXT: Record<string, string> = {
 
 type Details = Record<string, unknown>;
 
-export function asDetails(value: unknown): Details {
+function asDetails(value: unknown): Details {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Details) : {};
 }
 

@@ -51,10 +51,9 @@ export const CLIENT_FIELDS = [
 export const clientIdSchema = z.guid();
 
 /* Filtros de la lista (?q=&status=): cualquier valor desconocido vuelve al valor por defecto. */
-export const CLIENT_STATUS_FILTERS = ["active", "inactive", "all"] as const;
-export type ClientStatusFilter = (typeof CLIENT_STATUS_FILTERS)[number];
+const CLIENT_STATUS_FILTERS = ["active", "inactive", "all"] as const;
 
-export const clientFiltersSchema = z.object({
+const clientFiltersSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   status: z.enum(CLIENT_STATUS_FILTERS).catch("active"),
 });

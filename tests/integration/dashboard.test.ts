@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Issue #31 · Panel del admin; #51 · Técnicos hoy (ARCHITECTURE §6.4, §4). Consultas reales de
-// `getDashboardData` sobre Supabase local; solo se sustituyen las piezas de Next.
-// Este archivo corre solo, después del resto (vitest.config.ts, groupOrder), porque
+// `getWeekBoard`/`getDashboardSummary` sobre Supabase local; solo se sustituyen las piezas de Next.
+// Este archivo corre solo, después del resto (vitest.config.mts, groupOrder), porque
 // compara recuentos globales; aun así usa datos propios (semana lejana, técnico propio).
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { getDashboardData, getDashboardSummary, getTechniciansToday, getEarningsChart, getOrdersByType } = await import("@/lib/dashboard/queries");
+const { getWeekBoard, getDashboardSummary, getTechniciansToday, getEarningsChart, getOrdersByType } = await import("@/lib/dashboard/queries");
 const { orderAmounts, weekendSurchargeAmounts } = await import("@/lib/billing/money");
 const { loadWorkOrderDetailAction } = await import("@/lib/work-orders/detail-action");
 const { zonedTodayKey, startOfWeekKey, zonedMidnightToIso, zonedDateKey, addDaysToKey } = await import(
@@ -89,7 +89,7 @@ const complete = async (tech: SupabaseClient, id: string) => {
 const order = (fields: Record<string, unknown>) =>
   createOrder(admin, { client_id: clientId, title: `Dash ${randomUUID()}`, ...fields });
 
-describe("Issue #31 · getDashboardData", () => {
+describe("Issue #31 · panel del admin", () => {
   it("Semana (#41): órdenes no canceladas por día Madrid, siempre los 7 días lun→dom", async () => {
     // Semana lejana y aleatoria de 2091 para no chocar con otros tests.
     const monday = startOfWeekKey(`2091-0${1 + Math.floor(Math.random() * 9)}-1${Math.floor(Math.random() * 9)}`);
@@ -108,8 +108,7 @@ describe("Issue #31 · getDashboardData", () => {
     };
 
     await cancel(ids.cancelled);
-    const data = await getDashboardData(monday, zonedTodayKey());
-    const days = data.week.days;
+    const days = (await getWeekBoard(monday, zonedTodayKey())).days;
     expect(days.map((d) => d.date)).toEqual([0, 1, 2, 3, 4, 5, 6].map((n) => at(n, "").slice(0, 10)));
     expect(days[6].items).toEqual([]); // domingo vacío también se incluye
     const idsOf = (i: number) => days[i].items.map((o) => o.id);
@@ -123,9 +122,9 @@ describe("Issue #31 · getDashboardData", () => {
 
     // Sin órdenes el fin de semana, siguen los 7 días (#41).
     await cancel(ids.sat);
-    const after = await getDashboardData(monday, zonedTodayKey());
-    expect(after.week.days).toHaveLength(7);
-    expect(after.week.days[5].items.map((o) => o.id)).not.toContain(ids.sat);
+    const after = await getWeekBoard(monday, zonedTodayKey());
+    expect(after.days).toHaveLength(7);
+    expect(after.days[5].items.map((o) => o.id)).not.toContain(ids.sat);
   });
 
   it("Pendientes: total = pendientes reales, siguientes (hasta 100; la tarjeta pliega a 6, #64) con urgentes primero y por fecha (sin fecha al final)", async () => {
@@ -145,10 +144,10 @@ describe("Issue #31 · getDashboardData", () => {
       (await admin.from("work_orders").select("id", { count: "exact", head: true }).eq("status", "pending")).count;
     let before: number | null = null;
     let after: number | null = -1;
-    let data!: Awaited<ReturnType<typeof getDashboardData>>;
+    let data!: Awaited<ReturnType<typeof getDashboardSummary>>;
     for (let i = 0; i < 3 && before !== after; i++) {
       before = await count();
-      data = await getDashboardData(startOfWeekKey(zonedTodayKey()), zonedTodayKey());
+      data = await getDashboardSummary(zonedTodayKey());
       after = await count();
     }
     expect(before).toBe(after);
@@ -172,7 +171,7 @@ describe("Issue #31 · getDashboardData", () => {
     if (next.filter((o) => o.priority === "urgent").length < next.length) expect(ids).toContain(lowEarly);
   });
 
-  it("En curso hoy: completadas/total por técnico activo; un técnico desactivado desaparece", async () => {
+  it("Técnicos asignables: un técnico activo aparece y uno desactivado desaparece", async () => {
     const name = `Zz Dash ${randomUUID().slice(0, 6)}`;
     const tech = await createTechnician(name);
     const today = zonedTodayKey();
@@ -190,54 +189,13 @@ describe("Issue #31 · getDashboardData", () => {
     // Mañana no cuenta.
     await order({ status: "assigned", technician_id: tech.id, ...at(tomorrow, 7) });
 
-    const data = await getDashboardData(startOfWeekKey(today), today);
-    expect(data.today.find((l) => l.id === tech.id)).toEqual({ id: tech.id, name, completed: 1, total: 3 });
+    const data = await getDashboardSummary(today);
     expect(data.technicians.map((t) => t.id)).toContain(tech.id);
 
     const off = await admin.from("technicians").update({ is_active: false }).eq("id", tech.id);
     expect(off.error).toBeNull();
-    const after = await getDashboardData(startOfWeekKey(today), today);
-    expect(after.today.find((l) => l.id === tech.id)).toBeUndefined();
+    const after = await getDashboardSummary(today);
     expect(after.technicians.map((t) => t.id)).not.toContain(tech.id);
-  });
-
-  it("Completadas de la semana: por día según completed_at en la semana actual (lun→dom)", async () => {
-    const today = zonedTodayKey();
-    const monday = startOfWeekKey(today);
-    const from = zonedMidnightToIso(monday);
-    const to = zonedMidnightToIso(monday, 7);
-    const direct = async () => {
-      const { data } = await admin
-        .from("work_orders")
-        .select("completed_at")
-        .eq("status", "completed")
-        .gte("completed_at", from)
-        .lt("completed_at", to);
-      const map = new Map<string, number>();
-      for (const r of data ?? []) {
-        const k = zonedDateKey(r.completed_at as string)!;
-        map.set(k, (map.get(k) ?? 0) + 1);
-      }
-      return map;
-    };
-    await complete(await signIn("tecnico1@flow.local"), await order({ status: "assigned", technician_id: SEED.tech1 }));
-
-    let before = await direct();
-    let data = await getDashboardData(monday, today);
-    let after = await direct();
-    if (JSON.stringify([...before]) !== JSON.stringify([...after])) {
-      before = await direct();
-      data = await getDashboardData(monday, today);
-      after = await direct();
-    }
-    expect(data.completed.days.map((d) => d.date)).toHaveLength(7);
-    expect(data.completed.days[0].date).toBe(monday);
-    for (const d of data.completed.days) {
-      expect(d.count, d.date).toBe(after.get(d.date) ?? 0);
-      expect(d.isToday).toBe(d.date === today);
-    }
-    expect(data.completed.total).toBe([...after.values()].reduce((a, b) => a + b, 0));
-    expect(data.completed.days.find((d) => d.date === today)!.count).toBeGreaterThanOrEqual(1);
   });
 
   it("En curso ahora (#41): total real de órdenes en curso, todas (la tarjeta muestra 6 y despliega el resto, F1) con técnico y cliente", async () => {
@@ -257,7 +215,7 @@ describe("Issue #31 · getDashboardData", () => {
     const count = async () =>
       (await admin.from("work_orders").select("id", { count: "exact", head: true }).eq("status", "in_progress")).count;
     const before = await count();
-    const data = await getDashboardData(startOfWeekKey(zonedTodayKey()), zonedTodayKey());
+    const data = await getDashboardSummary(zonedTodayKey());
     expect(await count()).toBe(before);
     expect(data.inProgress.total).toBe(before);
     expect(data.inProgress.total).toBeGreaterThanOrEqual(7);
@@ -521,7 +479,7 @@ describe("Issue #31 · getDashboardData", () => {
     const id = await order({ scheduled_start: "2093-03-04T10:00:00Z", status: "assigned", technician_id: SEED.tech1 });
     session.client = await signIn("tecnico1@flow.local");
     try {
-      await expect(getDashboardData("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
+      await expect(getWeekBoard("2026-11-30", "2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getTechniciansToday("2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getEarningsChart("week", "2026-12-03")).rejects.toThrow(/REDIRECT/);
       await expect(getDashboardSummary("2026-12-03")).rejects.toThrow(/REDIRECT/);

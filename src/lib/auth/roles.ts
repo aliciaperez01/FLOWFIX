@@ -3,7 +3,7 @@ import type { Database } from "@/types/supabase";
 export type Role = Database["public"]["Enums"]["user_role"];
 
 /* Área de inicio de cada rol (F-AUTH-3). */
-export const ROLE_HOME: Record<Role, string> = {
+const ROLE_HOME: Record<Role, string> = {
   admin: "/dashboard",
   technician: "/my-orders",
 };
