@@ -60,6 +60,13 @@ node scripts/load-demo-data.mjs            # simulación: muestra el destino y q
 node scripts/load-demo-data.mjs --apply    # carga real (se niega si ya hay técnicos o clientes)
 ```
 
+**Renovar las órdenes de demo** (#132): las fechas de la carga quedan fijas, así que antes de la entrega (y cuando haga falta) se lanza `refresh-demo-orders.mjs`, con las mismas variables. Conserva técnicos, turnos y clientes; cierra las órdenes abiertas creadas por el admin principal (completa las que están en curso y cancela las no iniciadas) y crea otras nuevas, asignadas dentro de turno (RN-09) y repartidas desde hoy hasta un mes después. No borra nada (RN-06) ni toca las órdenes creadas por otros usuarios. La clave `service_role` no se entrega a nadie: lo ejecuta solo Alicia.
+
+```bash
+node scripts/refresh-demo-orders.mjs            # simulación: destino, qué cerraría y qué crearía
+node scripts/refresh-demo-orders.mjs --apply    # lo aplica
+```
+
 **Usuarios de demo del profesorado** (`profiles.is_demo`, sin MFA, RN-14): un **admin de demo** y un **técnico de demo**, distintos de la cuenta principal. Solo los crea y retira el script; desde la app nadie puede marcar ni desmarcar `is_demo`.
 ```powershell
 node scripts/demo-users.mjs create            # simulación
