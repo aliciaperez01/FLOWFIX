@@ -50,22 +50,9 @@ export type PendingQueue = {
 /* Órdenes en curso ahora (`in_progress`), por hora de inicio (#41). */
 export type InProgressList = { total: number; orders: DashboardOrder[] };
 
-export type TechnicianLoad = { id: string; name: string; completed: number; total: number };
-
-export type CompletedWeek = {
-  total: number;
-  /* Lunes → domingo de la semana actual. */
-  days: { date: string; count: number; isToday: boolean }[];
-};
-
-export type DashboardSummary = Omit<DashboardData, "week" | "today" | "completed">;
-
-export type DashboardData = {
-  week: WeekBoardData;
+export type DashboardSummary = {
   pending: PendingQueue;
-  today: TechnicianLoad[];
   inProgress: InProgressList;
-  completed: CompletedWeek;
   /* Técnicos asignables (activos) para el diálogo «Asignar». */
   technicians: WorkOrderOption[];
 };
@@ -90,84 +77,6 @@ const IN_PROGRESS_LIMIT = 100;
 function fail(operation: string, error: unknown): never {
   logServerError(operation, error);
   throw new Error("No se pudo cargar el panel.");
-}
-
-/*
- * Datos del panel. `monday` = semana mostrada en «Semana»; `today` (día en
- * Europe/Madrid) fija la carga de hoy y las completadas de la semana actual
- * (compatibilidad: el panel ya no las muestra). Guard aquí además de en la página (RN-05).
- */
-export async function getDashboardData(monday: string, today: string): Promise<DashboardData> {
-  const [summary, week, loads, completed] = await Promise.all([
-    getDashboardSummary(today),
-    getWeekBoard(monday, today),
-    getTodayLoads(today),
-    getCompletedWeek(today),
-  ]);
-  return { ...summary, week, today: loads, completed };
-}
-
-/*
- * Completadas por día de la semana actual (según `completed_at`). El panel ya
- * no la muestra (#41: «Programadas · semana»); se conserva en `getDashboardData`.
- */
-async function getCompletedWeek(today: string): Promise<CompletedWeek> {
-  await requireRole("admin");
-  const supabase = await createClient();
-  const currentMonday = startOfWeekKey(today);
-  const { data, error } = await supabase
-    .from("work_orders")
-    .select("completed_at")
-    .eq("status", "completed")
-    .gte("completed_at", zonedMidnightToIso(currentMonday))
-    .lt("completed_at", zonedMidnightToIso(currentMonday, 7))
-    .limit(5000);
-  if (error) fail("dashboard.completed", error);
-
-  const counts = new Map(weekDayKeys(currentMonday).map((date) => [date, 0]));
-  for (const { completed_at } of data) {
-    const key = completed_at ? zonedDateKey(completed_at) : null;
-    if (key && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return {
-    total: data.length,
-    days: [...counts].map(([date, count]) => ({ date, count, isToday: date === today })),
-  };
-}
-
-/*
- * Carga de hoy por técnico activo (ficha y acceso). El panel ya no la muestra
- * (#41: «En curso ahora»); se conserva solo en `getDashboardData`.
- */
-async function getTodayLoads(today: string): Promise<TechnicianLoad[]> {
-  await requireRole("admin");
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("work_orders")
-    .select(
-      "status, technician:technicians!inner(id, is_active, profile:profiles!inner(full_name, is_active))",
-    )
-    .neq("status", "cancelled")
-    .eq("technician.is_active", true)
-    .gte("scheduled_start", zonedMidnightToIso(today))
-    .lt("scheduled_start", zonedMidnightToIso(today, 1))
-    .limit(1000);
-  if (error) fail("dashboard.today", error);
-
-  const loads = new Map<string, TechnicianLoad>();
-  for (const { status, technician } of data) {
-    if (!technician.profile.is_active) continue;
-    const load = loads.get(technician.id) ?? {
-      id: technician.id,
-      name: technician.profile.full_name,
-      completed: 0,
-      total: 0,
-    };
-    load.total += 1;
-    if (status === "completed") load.completed += 1;
-    loads.set(technician.id, load);
-  }
-  return [...loads.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
 /* Órdenes no canceladas con inicio en [from, to) (zona de la aplicación), por hora. */
