@@ -597,6 +597,64 @@ body:has(main[inert]) .flow-skip-link {
   }
 }
 
+/*
+ * Técnico en ≤ 760px (§6.4): barra superior fija y menú oculto que entra desde
+ * la izquierda, debajo de la barra, como columna de solo iconos.
+ */
+@media (max-width: 760px) {
+  :root {
+    --topbar-h: 3.5rem;
+  }
+  /* La barra no tapa el elemento que recibe el foco ni el destino de un ancla. */
+  html:has(.flow-topbar) {
+    scroll-padding-top: calc(var(--topbar-h) + 0.5rem);
+  }
+  .flow-topbar {
+    display: flex;
+    height: var(--topbar-h);
+  }
+  .flow-shell[data-role="technician"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow-shell[data-role="technician"] > main {
+    padding-top: calc(var(--topbar-h) + 1.75rem);
+  }
+  .flow-shell[data-role="technician"] > .flow-side {
+    position: fixed;
+    inset: var(--topbar-h) auto 0 0;
+    z-index: 30;
+    width: var(--nav-w-collapsed);
+    margin: 0;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform var(--ease), visibility 0s linear 180ms, background-color var(--ease);
+  }
+  .flow-shell[data-role="technician"] > .flow-side[data-state="expanded"] {
+    visibility: visible;
+    transform: none;
+    transition: transform var(--ease), visibility 0s, background-color var(--ease);
+  }
+  .flow-shell[data-role="technician"] .flow-side-inner {
+    position: static;
+    width: 100%;
+    height: 100%;
+    overscroll-behavior: contain;
+  }
+  .flow-shell[data-role="technician"] .flow-side-top,
+  .flow-shell[data-role="technician"] .flow-side-extra {
+    display: none;
+  }
+  .flow-shell[data-role="technician"] .flow-side-label {
+    @apply sr-only;
+  }
+  .flow-shell[data-role="technician"] .flow-side-link {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Impresión (F-PRE-4): presupuesto en A4, sin menú ni controles,       */
 /* negro sobre blanco en cualquier tema (legible en blanco y negro).    */
@@ -609,6 +667,7 @@ body:has(main[inert]) .flow-skip-link {
 
 @media print {
   .flow-side,
+  .flow-topbar,
   [data-print-hide] {
     display: none !important;
   }

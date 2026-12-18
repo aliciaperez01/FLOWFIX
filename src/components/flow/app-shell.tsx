@@ -11,6 +11,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   ListChecks,
+  Menu,
   Users,
   Wrench,
   type LucideIcon,
@@ -28,6 +29,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
  * sr-only) y un title. Desplegada en móvil, va por encima del contenido.
  * En pantallas ≤ 760px empieza plegada; antes de hidratar lo resuelve el CSS
  * (.flow-side sin data-state) para que no haya salto.
+ *
+ * Técnico en ≤ 760px: sin carril. Barra superior fija y menú oculto que se abre
+ * por encima como columna de iconos; lo resuelve el CSS con data-role.
  *
  * Debajo de la navegación, el interruptor de tema (único en el área privada;
  * el login tiene el suyo). TooltipProvider común para los textos recortados.
@@ -153,6 +157,8 @@ export function AppShell({
    * «Saltar al contenido»); se pliega con Escape o al acceder a una sección.
    */
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const barToggleRef = useRef<HTMLButtonElement>(null);
+  const hasBar = role === "technician";
   const mobileOpen = narrow === true && collapsed === false;
 
   /* En document: al tocar el contenido inert, el foco pasa a <body>, fuera del menú. */
@@ -163,11 +169,11 @@ export function AppShell({
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       event.preventDefault();
       setManual({ collapsed: true, narrow: true });
-      toggleRef.current?.focus();
+      (hasBar ? barToggleRef : toggleRef).current?.focus();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [mobileOpen]);
+  }, [mobileOpen, hasBar]);
 
   function onItemClick(event: MouseEvent<HTMLAnchorElement>, item: NavItem) {
     if (!item.available) {
@@ -179,11 +185,60 @@ export function AppShell({
     if (mobileOpen) setManual({ collapsed: true, narrow });
   }
 
+  const toggleLabel = collapsed ? "Desplegar menú" : "Plegar menú";
   const state = collapsed === null ? undefined : collapsed ? "collapsed" : "expanded";
 
   return (
     <TooltipProvider>
-      <div className="grid min-h-screen grid-cols-[auto_minmax(0,1fr)]">
+      <div data-role={role} className="flow-shell grid min-h-screen grid-cols-[auto_minmax(0,1fr)]">
+        {hasBar ? (
+          <>
+            <header
+              className={cn(
+                "flow-topbar fixed inset-x-0 top-0 z-30 hidden items-center gap-2 bg-nav-bg px-1.5 text-nav-fg",
+                /* Con el menú abierto, tocar la barra fuera del botón llega al velo y lo cierra. */
+                mobileOpen && "pointer-events-none",
+              )}
+            >
+              <button
+                ref={barToggleRef}
+                type="button"
+                aria-controls={sideId}
+                aria-expanded={mobileOpen}
+                title={mobileOpen ? "Plegar menú" : "Desplegar menú"}
+                onClick={toggle}
+                className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-sm transition-colors hover:bg-nav-hover focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              >
+                <span className="relative">
+                  <Menu aria-hidden="true" className="size-5.5" strokeWidth={1.8} />
+                  <UnreadBadge count={unreadNotifications} />
+                </span>
+                <span className="sr-only">
+                  {mobileOpen ? "Plegar menú" : "Desplegar menú"}
+                  {unreadNotifications > 0 ? `, ${unreadLabel(unreadNotifications)}` : null}
+                </span>
+              </button>
+              <span className="flex min-w-0 items-center gap-2.5 pl-1 text-[0.9375rem]">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
+                  <BrandMark className="size-5.5" />
+                </span>
+                <Wordmark className="text-nav-fg" fixClassName="text-nav-brand-fix" />
+              </span>
+            </header>
+            {mobileOpen ? (
+              <div
+                aria-hidden="true"
+                data-slot="menu-backdrop"
+                onClick={() => {
+                  setManual({ collapsed: true, narrow });
+                  barToggleRef.current?.focus();
+                }}
+                className="fixed inset-0 z-20 cursor-pointer bg-overlay"
+              />
+            ) : null}
+          </>
+        ) : null}
+
         <aside
           id={sideId}
           aria-label="Menú lateral"
@@ -204,8 +259,8 @@ export function AppShell({
               type="button"
               aria-controls={sideId}
               aria-expanded={collapsed === null ? undefined : !collapsed}
-              aria-label={collapsed ? "Desplegar menú" : "Plegar menú"}
-              title={collapsed ? "Desplegar menú" : "Plegar menú"}
+              aria-label={toggleLabel}
+              title={toggleLabel}
               onClick={toggle}
               className="grid size-8 max-w-full shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
             >

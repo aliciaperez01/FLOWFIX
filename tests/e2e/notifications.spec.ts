@@ -22,6 +22,14 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación pr
 const bell = (page: Page) => nav(page).getByRole("link", { name: /^Avisos/ });
 const badge = (page: Page) => bell(page).locator('span[aria-hidden="true"]').filter({ hasText: /^\d+\+?$/ });
 
+/* #132: en móvil la campana está en el menú oculto; el contador se ve también en el botón de la barra. */
+const menuButton = (page: Page) => page.getByRole("button", { name: /^(Plegar|Desplegar) menú/ });
+async function openMenu(page: Page) {
+  await waitForHydration(page);
+  await menuButton(page).click();
+  await expect(bell(page)).toBeVisible();
+}
+
 let admin: SupabaseClient;
 
 test.beforeAll(async () => {
@@ -74,6 +82,10 @@ test.describe("técnico (390px)", () => {
     await admin.rpc("assign_work_order", { p_id: moved.id, p_technician_id: TECH2 }).throwOnError();
 
     await login(page, t.email, t.password, /\/my-orders$/);
+    await expect(menuButton(page)).toHaveAccessibleName("Desplegar menú, 12 avisos sin leer");
+    await expect(menuButton(page).getByText("12", { exact: true })).toBeVisible();
+    expect((await measureContrast(page, '.flow-topbar button span[aria-hidden="true"].absolute')).ratio).toBeGreaterThanOrEqual(4.5);
+    await openMenu(page);
     await expect(bell(page)).toHaveAccessibleName(/12 avisos sin leer/);
     await expect(badge(page)).toHaveText("12");
     // Tema claro (por defecto): contador legible.
@@ -83,8 +95,10 @@ test.describe("técnico (390px)", () => {
     await expect(page).toHaveURL(/\/my-orders\/notifications$/);
     await expect(page.getByRole("heading", { level: 1, name: "Avisos" })).toBeVisible();
     // Solo la campana marcada como actual (ruta más larga).
+    await openMenu(page);
     await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
     await expect(bell(page)).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
 
     const rows = page.getByRole("list", { name: "Avisos", exact: true }).getByRole("listitem");
     await expect(rows).toHaveCount(10);
@@ -106,6 +120,8 @@ test.describe("técnico (390px)", () => {
     // Abrir un aviso → su orden; el contador baja a 11.
     await page.getByRole("button", { name: new RegExp(orders[0].code) }).click();
     await expect(page).toHaveURL(new RegExp(`/my-orders/${orders[0].id}$`));
+    await expect(menuButton(page)).toHaveAccessibleName("Desplegar menú, 11 avisos sin leer");
+    await openMenu(page);
     await expect(bell(page)).toHaveAccessibleName(/11 avisos sin leer/);
     await expect(badge(page)).toHaveText("11");
 
@@ -114,6 +130,8 @@ test.describe("técnico (390px)", () => {
     await expect(page).toHaveURL(/\/my-orders\/notifications$/);
     await page.getByRole("button", { name: "Marcar todo como leído" }).click();
     await expect(appStatus(page).filter({ hasText: "Todos los avisos están marcados como leídos." })).toBeVisible();
+    await expect(menuButton(page)).toHaveAccessibleName("Desplegar menú");
+    await openMenu(page);
     await expect(badge(page)).toHaveCount(0);
     await expect(bell(page)).not.toHaveAccessibleName(/sin leer/);
     await expect(page.getByRole("button", { name: "Marcar todo como leído" })).toBeDisabled();
