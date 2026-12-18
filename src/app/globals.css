@@ -447,6 +447,67 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Esqueleto de carga (#118): visible tras ~150 ms, pulso suave         */
+/* ------------------------------------------------------------------ */
+
+/* Oculto al principio: si los datos llegan antes de 150 ms no se ve nada (sin JS). */
+.flow-skeleton {
+  padding: calc(var(--spacing) * 6);
+  opacity: 0;
+  animation: flow-skeleton-show 1ms 150ms forwards;
+}
+.flow-skeleton-bar {
+  height: calc(var(--spacing) * 3);
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--struct) 14%, transparent);
+  animation: flow-skeleton-pulse 1.6s ease-in-out 150ms infinite;
+}
+.flow-skeleton-title {
+  width: 55%;
+  height: 26px;
+}
+.flow-skeleton-subtitle {
+  width: 30%;
+  margin-top: calc(var(--spacing) * 3);
+}
+.flow-skeleton-cards {
+  display: grid;
+  gap: calc(var(--spacing) * 4);
+  margin-top: calc(var(--spacing) * 6);
+}
+.flow-skeleton-card {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background-color: var(--panel);
+}
+
+@keyframes flow-skeleton-show {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes flow-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Movimiento reducido: la regla general quita las animaciones; aquí se fija la opacidad. */
+@media (prefers-reduced-motion: reduce) {
+  .flow-skeleton,
+  .flow-skeleton-bar {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Navegación lateral plegable (AppShell)                              */
 /* ------------------------------------------------------------------ */
 

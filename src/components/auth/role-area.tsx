@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { AppShell } from "@/components/flow/app-shell";
+import { LoadingSkeleton } from "@/components/flow/loading-skeleton";
 import { NotificationsRefresher } from "@/components/notifications/notifications-refresher";
 import { requireRole } from "@/lib/auth/session";
 import type { Role } from "@/lib/auth/roles";
@@ -26,7 +27,7 @@ async function Guarded({ role, children }: { role: Role; children: ReactNode }) 
        * cliente solo a ella, dentro del único <main id="contenido">, y no deja
        * oculta una segunda copia del menú con su propio <main>.
        */}
-      <Suspense fallback={<p className="sr-only">Cargando…</p>}>{children}</Suspense>
+      <Suspense fallback={<LoadingSkeleton />}>{children}</Suspense>
     </AppShell>
   );
 }
@@ -34,7 +35,7 @@ async function Guarded({ role, children }: { role: Role; children: ReactNode }) 
 function AreaFallback() {
   return (
     <main id="contenido" tabIndex={-1} className="min-h-screen outline-none" aria-busy="true">
-      <p className="sr-only">Cargando…</p>
+      <LoadingSkeleton />
     </main>
   );
 }

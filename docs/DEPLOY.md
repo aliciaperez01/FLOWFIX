@@ -72,7 +72,7 @@ Ambos scripts leen la URL y la clave `service_role` de variables de entorno de l
 
 ## 4. Vercel
 
-1. *Add New › Project* e importar `aliciaperez01/FLOWFIX` (Vercel detecta Next.js; sin `vercel.json`).
+1. *Add New › Project* e importar `aliciaperez01/FLOWFIX` (Vercel detecta Next.js; sin `vercel.json`: la región y la protección se configuran en el panel).
 2. *Settings › Environment Variables*, solo en **Production**:
 
    | Variable | Valor | Pública |
@@ -81,9 +81,10 @@ Ambos scripts leen la URL y la clave `service_role` de variables de entorno de l
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | clave `anon` / publishable | sí |
    | `SUPABASE_SERVICE_ROLE_KEY` | clave `service_role` / secret | **no** |
 
-3. Desplegar y comprobar la URL de **producción** en una ventana de incógnito.
-4. *Settings › Deployment Protection*: desactivar *Vercel Authentication* (requisito de la entrega). Las vistas previas (*preview*) quedan también públicas: no usarlas con datos ni para pruebas.
-5. Límite de cuerpo de las funciones de Vercel: 4,5 MB. Las fotos ya están limitadas a 4 MB (#78).
+3. *Settings › Functions › Function Region*: **Dublin, Ireland (dub1)**, la más cercana a Supabase (`eu-west-1`, Irlanda). Por defecto Vercel usa Washington (`iad1`), y cada consulta cruzaba el Atlántico: con iad1 las páginas tardaban ~2 s y el modal de detalle 3,3 s; con dub1, ~0,5 s y 0,7 s (#118). El cambio solo se aplica en el siguiente despliegue (*Redeploy*). Si se recrea el proyecto, hay que volver a fijarla.
+4. Desplegar y comprobar la URL de **producción** en una ventana de incógnito.
+5. *Settings › Deployment Protection*: la URL de producción debe abrirse sin login de Vercel (requisito de la entrega). Con *Standard Protection*, las vistas previas (*preview*) siguen detrás del SSO de Vercel (comprobado el 18-dic): así deben quedarse, porque sus enlaces salen en los PR del repositorio público.
+6. Límite de cuerpo de las funciones de Vercel: 4,5 MB. Las fotos ya están limitadas a 4 MB (#78).
 
 ## 5. Repositorio
 
@@ -106,7 +107,8 @@ Estado a 18-dic (auditoría #117): las casillas marcadas se han comprobado; repe
 - [ ] CI de `main` en verde.
 
 **Producción** (https://flowfix-gamma.vercel.app)
-- [x] La URL abre en incógnito sin login de Vercel (Deployment Protection desactivada; `/login` responde 200).
+- [x] La URL abre en incógnito sin login de Vercel (`/login` responde 200) y las previews siguen protegidas por SSO.
+- [x] Funciones en `dub1` (Dublín), junto a Supabase (§4).
 - [x] El admin de demo y el técnico de demo entran y recorren sus pantallas sin errores de consola.
 - [ ] `flow-dev-123` no entra con ningún usuario.
 - [x] Registro público rechazado (`enable_signup: false` y panel, #109).
