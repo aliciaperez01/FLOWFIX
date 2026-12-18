@@ -1,5 +1,5 @@
 /*
- * Esqueleto de carga para los fallbacks de Suspense (#118). Componente de servidor,
+ * Esqueleto de carga para los fallbacks de Suspense (Issue 118). Componente de servidor,
  * sin JS: solo se hace visible si la carga pasa de ~150 ms (animation-delay en CSS).
  */
 const BAR_WIDTHS = ["70%", "45%", "28%"] as const;
