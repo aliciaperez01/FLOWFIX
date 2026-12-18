@@ -1,19 +1,14 @@
 import { z } from "@/lib/validation/zod";
 
+import { MAX_QUOTE_LINES, QUOTE_STATUSES, SERVICE_STATUS_FILTERS, type ServiceStatusFilter } from "./constants";
 import { eurosToCents, parseDecimal } from "./money";
+
+/* Las constantes viven en ./constants (sin Zod, para el cliente); se reexportan para el servidor. */
+export { MAX_QUOTE_LINES, QUOTE_STATUSES, QUOTE_STATUS_LABEL, SERVICE_STATUS_FILTERS } from "./constants";
+export type { QuoteStatus, ServiceStatusFilter } from "./constants";
 
 /* z.guid y no z.uuid: los ids del seed no siguen la variante RFC 4122. */
 export const billingIdSchema = z.guid();
-
-export const QUOTE_STATUSES = ["draft", "sent", "accepted", "rejected"] as const;
-export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
-
-export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
-  draft: "Borrador",
-  sent: "Enviado",
-  accepted: "Aceptado",
-  rejected: "Rechazado",
-};
 
 /* ------------------------------------------------------------------ */
 /* Servicios (F-SRV-1)                                                 */
@@ -53,9 +48,6 @@ export type ServiceInput = z.infer<typeof serviceSchema>;
 export type ServiceField = keyof ServiceInput;
 export const SERVICE_FIELDS = ["name", "description", "price", "vat_rate"] as const satisfies readonly ServiceField[];
 
-export const SERVICE_STATUS_FILTERS = ["active", "inactive", "all"] as const;
-export type ServiceStatusFilter = (typeof SERVICE_STATUS_FILTERS)[number];
-
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export function parseServiceFilters(params: Record<string, string | string[] | undefined>): {
@@ -67,8 +59,6 @@ export function parseServiceFilters(params: Record<string, string | string[] | u
 /* ------------------------------------------------------------------ */
 /* Presupuestos (F-PRE-1..3)                                           */
 /* ------------------------------------------------------------------ */
-
-export const MAX_QUOTE_LINES = 50;
 
 /* Líneas del editor: llegan como JSON en un campo oculto. Precio e IVA los copia la BD (RN-08). */
 const quoteLineSchema = z.object({

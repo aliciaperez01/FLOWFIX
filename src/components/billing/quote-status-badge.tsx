@@ -1,6 +1,6 @@
 import { Check, FilePen, Send, X, type LucideIcon } from "lucide-react";
 
-import { QUOTE_STATUS_LABEL, type QuoteStatus } from "@/lib/billing/validation";
+import { QUOTE_STATUS_LABEL, type QuoteStatus } from "@/lib/billing/constants";
 import { cn } from "@/lib/utils";
 
 /* Estado del presupuesto (F-PRE-2): siempre icono + texto, como el de las órdenes (§6.3). */

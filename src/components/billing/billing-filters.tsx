@@ -1,11 +1,7 @@
 import { FilterBar, FilterField, FilterSelect, type ActiveFilter } from "@/components/flow/filters";
 import type { BillingClientOption } from "@/lib/billing/queries";
-import {
-  QUOTE_STATUSES,
-  QUOTE_STATUS_LABEL,
-  type QuoteFilters,
-  type ServiceStatusFilter,
-} from "@/lib/billing/validation";
+import { QUOTE_STATUSES, QUOTE_STATUS_LABEL, type ServiceStatusFilter } from "@/lib/billing/constants";
+import type { QuoteFilters } from "@/lib/billing/validation";
 
 const SERVICE_STATUS_OPTIONS = [
   { value: "active", label: "Activos" },

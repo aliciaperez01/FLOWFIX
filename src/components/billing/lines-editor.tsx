@@ -17,7 +17,7 @@ import {
   type BillingLineInput,
 } from "@/lib/billing/money";
 import type { QuoteLineRow, ServiceRow } from "@/lib/billing/queries";
-import { MAX_QUOTE_LINES } from "@/lib/billing/validation";
+import { MAX_QUOTE_LINES } from "@/lib/billing/constants";
 
 /*
  * Editor de líneas de servicio compartido por el presupuesto (F-PRE-1) y la
