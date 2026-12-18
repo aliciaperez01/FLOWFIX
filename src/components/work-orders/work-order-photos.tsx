@@ -14,7 +14,7 @@ import { MAX_PHOTO_SIDE, MAX_PHOTOS_PER_ORDER } from "@/lib/photos/constants";
 import type { WorkOrderPhoto } from "@/lib/photos/queries";
 
 const initialState: PhotoActionState = { status: "idle", message: null };
-const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-4";
+const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)]";
 
 /*
  * Reduce la foto en el cliente a ≤ 2048 px (ARCHITECTURE §4 capa 1): menos datos

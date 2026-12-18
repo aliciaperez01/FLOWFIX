@@ -47,7 +47,7 @@ export default async function QuotePrintPage({ params }: Props) {
         <PrintButton />
       </div>
 
-      <article data-print-sheet className="flex flex-col gap-6 rounded-md border border-line bg-panel p-6">
+      <article data-print-sheet className="flex flex-col gap-6 rounded-md border border-line bg-panel p-[min(1.5rem,7.5vw)]">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground">Presupuesto</p>
@@ -56,7 +56,7 @@ export default async function QuotePrintPage({ params }: Props) {
           <p className="text-sm text-muted-foreground">FlowFix</p>
         </header>
 
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Cliente</dt>
           <dd className="font-medium text-text-strong">{quote.client_name}</dd>
           <dt className="text-muted-foreground">Fecha</dt>

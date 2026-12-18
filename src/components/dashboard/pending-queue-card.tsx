@@ -37,14 +37,16 @@ export function PendingQueueCard({ pending }: { pending: PendingQueue }) {
       {pending.next.length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay órdenes pendientes de asignar.</p>
       ) : (
-        <ul id={listId} className="flex flex-col gap-2" aria-label="Siguientes órdenes pendientes">
+        <ul id={listId} className="@container flex flex-col gap-2" aria-label="Siguientes órdenes pendientes">
           {visible.map((order) => (
             <li
               key={order.id}
               className={cn(
-                /* ≤ 560px: título a todo el ancho; debajo chip · Asignar y, en su línea, la fecha (#51: sin montarse).
-                   ≥ 561px: chip | título y fecha | Asignar. */
-                "group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-sm py-2 pr-2 pl-3 neo-inset outline-2 -outline-offset-2 transition-[transform,box-shadow,outline-color] duration-200 ease-out hover:-translate-y-0.5 hover:neo-soft focus-within:-translate-y-0.5 focus-within:neo-soft",
+                /* Según el ancho de la lista en rem (@container), para que valga también con el texto ampliado.
+                   < 14rem: apilado en una columna.
+                   < 26rem: título a todo el ancho; debajo chip · Asignar y, en su línea, la fecha (#51: sin montarse).
+                   ≥ 26rem: chip | título y fecha | Asignar. */
+                "group relative grid grid-cols-1 @min-[14rem]:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-sm py-2 pr-2 pl-3 neo-inset outline-2 -outline-offset-2 transition-[transform,box-shadow,outline-color] duration-200 ease-out hover:-translate-y-0.5 hover:neo-soft focus-within:-translate-y-0.5 focus-within:neo-soft",
                 order.priority === "urgent"
                   ? "outline-p-urgent"
                   : "outline-transparent hover:outline-struct/60 focus-within:outline-struct/60",
@@ -55,16 +57,16 @@ export function PendingQueueCard({ pending }: { pending: PendingQueue }) {
               <RowButton id={order.id} text={`${order.client_name} · ${order.title}`} />
               <PriorityChip
                 priority={order.priority}
-                className="col-start-1 row-start-2 min-[561px]:row-span-2 min-[561px]:row-start-1"
+                className="col-start-1 row-start-2 justify-self-start @min-[26rem]:row-span-2 @min-[26rem]:row-start-1"
               />
-              <p className="col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums max-[560px]:col-span-3 max-[560px]:col-start-1 max-[560px]:row-start-3">
+              <p className="col-start-1 row-start-3 text-xs text-muted-foreground tabular-nums @min-[14rem]:col-span-3 @min-[26rem]:col-span-1 @min-[26rem]:col-start-2 @min-[26rem]:row-start-2">
                 {formatDateTime(order.scheduled_start) ?? "Sin fecha"}
               </p>
-              <div className="relative z-10 col-start-3 row-start-2 justify-self-end min-[561px]:row-span-2 min-[561px]:row-start-1">
+              <div className="relative z-10 row-start-4 justify-self-start @min-[14rem]:col-start-3 @min-[14rem]:row-start-2 @min-[14rem]:justify-self-end @min-[26rem]:row-span-2 @min-[26rem]:row-start-1">
                 <WorkOrderAssignDialog order={{ ...order, technician_id: null }} />
               </div>
               {order.description ? (
-                <div className="col-span-3 grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-out group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-hover:grid-rows-[1fr] group-hover:opacity-100">
+                <div className="col-span-full grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-out group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-hover:grid-rows-[1fr] group-hover:opacity-100">
                   <p className="min-h-0 overflow-hidden">
                     <span className="block truncate pb-1.5 text-xs text-muted-foreground">{order.description}</span>
                   </p>
@@ -96,9 +98,9 @@ function RowButton({ id, text }: { id: string; text: string }) {
       aria-haspopup="dialog"
       onClick={(event) => openOrder(id, event.currentTarget)}
       data-order-id={id}
-      className="col-span-3 row-start-1 min-w-0 rounded-sm text-left font-medium text-text-strong group-hover:text-struct after:absolute after:inset-0 after:rounded-sm after:content-[''] min-[561px]:col-span-1 min-[561px]:col-start-2"
+      className="col-span-full row-start-1 min-w-0 rounded-sm text-left font-medium text-text-strong group-hover:text-struct after:absolute after:inset-0 after:rounded-sm after:content-[''] @min-[26rem]:col-span-1 @min-[26rem]:col-start-2"
     >
-      <TruncatedText multiline text={text} className="line-clamp-2 min-[561px]:line-clamp-1" />
+      <TruncatedText multiline text={text} className="line-clamp-2 @min-[26rem]:line-clamp-1" />
     </button>
   );
 }

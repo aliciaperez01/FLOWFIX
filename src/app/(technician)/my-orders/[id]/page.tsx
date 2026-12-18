@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /* Protegida por su propio guard (puede redirigir): fuera de la validación de `instant`. */
 export const instant = false;
 
-const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-4";
+const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)]";
 const EMPTY = <span className="text-muted-foreground">—</span>;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

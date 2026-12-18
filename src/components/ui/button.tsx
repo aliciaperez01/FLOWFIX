@@ -11,7 +11,7 @@ import { Slot } from "radix-ui"
  * El foco usa el anillo global (:focus-visible en globals.css).
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow,opacity] select-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-sm font-medium transition-[color,background-color,box-shadow,opacity] select-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -27,9 +27,9 @@ const buttonVariants = cva(
         link: "text-struct underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4",
-        sm: "h-8 px-3 text-xs",
-        lg: "h-10 px-5",
+        default: "min-h-9 px-4",
+        sm: "min-h-8 px-3 text-xs",
+        lg: "min-h-10 px-5",
         icon: "size-9",
         "icon-sm": "size-8 rounded-sm",
       },

@@ -192,7 +192,7 @@ function WorkOrderForm({ order, clients, technicians, onSuccess }: Props & { onS
       ) : null}
 
       {/* `key` con el valor: tras un error, React reinicia el formulario y así se rellena con lo enviado. */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {order ? null : (
           <FormField id={idOf("client_id")} label="Cliente" required wide error={errors.client_id}>
             <select

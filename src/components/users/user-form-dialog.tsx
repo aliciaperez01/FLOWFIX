@@ -155,7 +155,7 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {ACCOUNT_FIELDS.map(renderField)}
 
         <div className="flex flex-col gap-2 sm:col-span-2">

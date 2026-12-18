@@ -164,6 +164,8 @@ export function EarningsChart({ periods, title }: { periods: EarningsPeriod[]; t
                 period.isCurrent && "font-bold text-text-strong",
                 /* Móvil con muchos periodos: una etiqueta de cada dos (siempre la última). */
                 n > 6 && index % 2 !== (n - 1) % 2 && "max-[560px]:hidden",
+                /* Contenido muy estrecho (texto ampliado): solo la primera y la última. */
+                index > 0 && index < n - 1 && "@max-[13rem]:hidden",
               )}
               style={{ left: `${x(index)}%` }}
             >

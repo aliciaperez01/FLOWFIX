@@ -29,7 +29,7 @@ export function ListPagination({
       <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
         Página {page} de {pageCount}
       </p>
-      <div className="flex gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {hasPrev ? (
           <Button asChild variant="outline" size="sm">
             <Link href={prevHref} rel="prev">

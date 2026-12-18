@@ -20,8 +20,8 @@ export function UsersFilters({ filters }: { filters: UserFilters }) {
   }
 
   return (
-    <FilterBar action="/users" label="Buscar usuarios" submitLabel="Buscar" active={active} className="flex-1" fieldsClassName="md:flex-nowrap" collapsible>
-      <FilterField id="users-q" label="Buscar" className="min-w-56 flex-1">
+    <FilterBar action="/users" label="Buscar usuarios" submitLabel="Buscar" active={active} className="flex-1" collapsible>
+      <FilterField id="users-q" label="Buscar" className="min-w-[min(12rem,100%)] flex-1">
         <FilterSearch id="users-q" defaultValue={filters.q} placeholder="Nombre o email" />
       </FilterField>
       <FilterField id="users-status" label="Estado">

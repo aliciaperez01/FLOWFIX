@@ -77,7 +77,7 @@ export function OrdersByTypeCard({ data }: { data: OrdersByType }) {
           <figcaption className="sr-only">
             {`Órdenes por tipo, ${PERIOD[data.range]}: ${data.total} en total.`}
           </figcaption>
-          <svg aria-hidden="true" viewBox="0 0 140 140" className="size-40 shrink-0 overflow-visible">
+          <svg aria-hidden="true" viewBox="0 0 140 140" className="h-auto w-40 max-w-full shrink-0 overflow-visible">
             <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-line" />
             {sectors.map((sector) => (
               <circle
@@ -105,7 +105,7 @@ export function OrdersByTypeCard({ data }: { data: OrdersByType }) {
                     y={y}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    className="fill-text-strong text-[0.5rem] font-semibold tabular-nums"
+                    className="fill-text-strong text-[8px] font-semibold tabular-nums"
                   >
                     {formatPercent(sector.percent)}
                   </text>
@@ -116,7 +116,7 @@ export function OrdersByTypeCard({ data }: { data: OrdersByType }) {
               y={CENTER - 5}
               textAnchor="middle"
               dominantBaseline="central"
-              className="fill-text-strong text-[1.125rem] font-semibold tabular-nums"
+              className="fill-text-strong text-[18px] font-semibold tabular-nums"
             >
               {data.total}
             </text>
@@ -125,7 +125,7 @@ export function OrdersByTypeCard({ data }: { data: OrdersByType }) {
               y={CENTER + 10}
               textAnchor="middle"
               dominantBaseline="central"
-              className="fill-muted-foreground text-[0.5rem]"
+              className="fill-muted-foreground text-[8px]"
             >
               {data.total === 1 ? "orden" : "órdenes"}
             </text>
