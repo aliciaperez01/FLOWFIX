@@ -29,7 +29,7 @@ export function WorkOrderBillingSection({
   const amounts = orderAmounts(billing.lines, order.scheduled_start);
 
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-panel p-4">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <h2 id={headingId} className="text-base font-semibold text-text-strong">

@@ -31,24 +31,24 @@ export function ServicesList({ services }: { services: ServiceRow[] }) {
         {services.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_7rem_minmax(0,4.5rem)_6rem]"
+            className="grid-cols-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[minmax(0,2fr)_7rem_minmax(0,4.5rem)_6rem]"
           >
             <div className="min-w-0">
               <RowTrigger text={item.name} onOpen={(trigger) => dialog.open(item.id, trigger)} />
               <RowMeta>
-                <span className="tabular-nums md:hidden">{formatMoney(item.unit_price_cents)} · </span>
+                <span className="tabular-nums @min-[30rem]:hidden">{formatMoney(item.unit_price_cents)} · </span>
                 {item.description ?? "Sin descripción"}
               </RowMeta>
             </div>
-            <span className="hidden text-right text-sm tabular-nums md:block">
+            <span className="hidden text-right text-sm tabular-nums @min-[30rem]:block">
               <span className="sr-only">Precio sin IVA: </span>
               {formatMoney(item.unit_price_cents)}
             </span>
-            <span className="hidden text-right text-sm text-muted-foreground tabular-nums md:block">
+            <span className="hidden text-right text-sm text-muted-foreground tabular-nums @min-[30rem]:block">
               <span className="sr-only">IVA: </span>
               {formatVat(item.vat_rate)}
             </span>
-            <span className="justify-self-end">
+            <span className="justify-self-start @min-[13rem]:justify-self-end">
               <ActiveBadge active={item.is_active} />
             </span>
           </CompactRow>

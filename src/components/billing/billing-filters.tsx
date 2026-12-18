@@ -19,7 +19,7 @@ export function ServicesFilters({ status }: { status: ServiceStatusFilter }) {
 
   return (
     <FilterBar action="/activity/services" label="Filtrar servicios" submitLabel="Filtrar" active={active} collapsible>
-      <FilterField id="services-status" label="Estado" className="min-w-44">
+      <FilterField id="services-status" label="Estado" className="min-w-[min(11rem,100%)]">
         <FilterSelect id="services-status" name="status" defaultValue={status}>
           {SERVICE_STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -49,10 +49,9 @@ export function QuotesFilters({ filters, clients }: { filters: QuoteFilters; cli
       label="Filtrar presupuestos"
       submitLabel="Filtrar"
       active={active}
-      fieldsClassName="md:flex-nowrap"
       collapsible
     >
-      <FilterField id="quotes-status" label="Estado" className="min-w-40">
+      <FilterField id="quotes-status" label="Estado" className="min-w-[min(10rem,100%)]">
         <FilterSelect id="quotes-status" name="status" defaultValue={filters.status}>
           <option value="all">Todos</option>
           {QUOTE_STATUSES.map((status) => (
@@ -62,7 +61,7 @@ export function QuotesFilters({ filters, clients }: { filters: QuoteFilters; cli
           ))}
         </FilterSelect>
       </FilterField>
-      <FilterField id="quotes-client" label="Cliente" className="min-w-56 flex-1">
+      <FilterField id="quotes-client" label="Cliente" className="min-w-[min(14rem,100%)] flex-1">
         <FilterSelect id="quotes-client" name="client" defaultValue={filters.client}>
           <option value="all">Todos los clientes</option>
           {clients.map((client) => (

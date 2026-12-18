@@ -199,7 +199,7 @@ function AcceptForm({ quote, onAccepted }: { quote: QuoteRef; onAccepted?: (orde
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="id" value={quote.id} />
       <FormAlert message={state.status === "error" ? state.message : null} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField id={idOf("title")} label="Título de la orden" required wide error={errors.title}>
           <Input
             key={`title-${value("title")}`}
