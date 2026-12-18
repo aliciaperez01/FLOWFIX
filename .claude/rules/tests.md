@@ -1,7 +1,7 @@
 ---
 paths:
   - "tests/**"
-  - "vitest.config.ts"
+  - "vitest.config.mts"
   - "playwright.config.ts"
 ---
 
