@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   Activity,
@@ -23,8 +23,9 @@ import { ThemeNavToggle } from "@/components/flow/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 /*
- * Navegación lateral plegable (§6.4): 224px ↔ 68px. Plegada, cada enlace
- * conserva su nombre accesible (texto sr-only) y un title.
+ * Navegación lateral plegable (§6.4): 14rem ↔ 4.25rem (224px ↔ 68px con el
+ * texto normal). Plegada, cada enlace conserva su nombre accesible (texto
+ * sr-only) y un title. Desplegada en móvil, va por encima del contenido.
  * En pantallas ≤ 760px empieza plegada; antes de hidratar lo resuelve el CSS
  * (.flow-side sin data-state) para que no haya salto.
  *
@@ -147,6 +148,37 @@ export function AppShell({
     setManual({ collapsed: !isCollapsed, narrow });
   }
 
+  /*
+   * Móvil con el menú desplegado: el contenido queda inert (y el CSS retira
+   * «Saltar al contenido»); se pliega con Escape o al acceder a una sección.
+   */
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const mobileOpen = narrow === true && collapsed === false;
+
+  /* En document: al tocar el contenido inert, el foco pasa a <body>, fuera del menú. */
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      setManual({ collapsed: true, narrow: true });
+      toggleRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
+  function onItemClick(event: MouseEvent<HTMLAnchorElement>, item: NavItem) {
+    if (!item.available) {
+      event.preventDefault();
+      return;
+    }
+    /* Abrir en otra pestaña no sale de esta página: el menú sigue como estaba. */
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (mobileOpen) setManual({ collapsed: true, narrow });
+  }
+
   const state = collapsed === null ? undefined : collapsed ? "collapsed" : "expanded";
 
   return (
@@ -159,22 +191,23 @@ export function AppShell({
           className="flow-side bg-nav-bg text-nav-fg"
         >
           {/* El fondo (aside) se estira con toda la página; el contenido queda fijo a la altura visible. */}
-          <div className="sticky top-0 flex h-dvh flex-col gap-5 overflow-y-auto px-3 py-5">
-          <div className="flow-side-top flex min-h-8 items-center justify-between gap-2">
-            <div className="flow-side-brand flex items-center gap-2.5 overflow-hidden pl-2 text-[0.9375rem] whitespace-nowrap">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-sm bg-brand-tile">
+          <div className="flow-side-inner sticky top-0 flex h-dvh flex-col gap-5 overflow-y-auto px-[min(0.75rem,3.75vw)] py-5">
+          <div className="flow-side-top flex min-h-8 flex-wrap items-center justify-between gap-2">
+            <div className="flow-side-brand flex max-w-full items-center gap-2.5 pl-2 text-[0.9375rem]">
+              <span aria-hidden="true" className="grid size-8 max-w-full shrink-0 place-items-center rounded-sm bg-brand-tile">
                 <BrandMark className="size-5.5" />
               </span>
               <Wordmark className="flow-side-label text-nav-fg" fixClassName="text-nav-brand-fix" />
             </div>
             <button
+              ref={toggleRef}
               type="button"
               aria-controls={sideId}
               aria-expanded={collapsed === null ? undefined : !collapsed}
               aria-label={collapsed ? "Desplegar menú" : "Plegar menú"}
               title={collapsed ? "Desplegar menú" : "Plegar menú"}
               onClick={toggle}
-              className="grid size-8 shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
+              className="grid size-8 max-w-full shrink-0 place-items-center rounded-sm bg-nav-control text-nav-fg transition-colors hover:bg-nav-control-hover focus-visible:outline-accent"
             >
               <ChevronLeft aria-hidden="true" className="flow-side-chevron size-4.5 transition-transform" />
             </button>
@@ -197,9 +230,9 @@ export function AppShell({
                       aria-disabled={item.available ? undefined : true}
                       aria-current={isCurrent ? "page" : undefined}
                       title={title}
-                      onClick={item.available ? undefined : (event) => event.preventDefault()}
+                      onClick={(event) => onItemClick(event, item)}
                       className={cn(
-                        "group/link flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg transition-[background-color] hover:bg-nav-hover focus-visible:outline-accent",
+                        "group/link flow-side-link flex items-center gap-3 rounded-sm px-3 py-2.25 text-nav-fg transition-[background-color] hover:bg-nav-hover focus-visible:outline-accent",
                         isCurrent && "bg-nav-active shadow-[inset_3px_0_0_var(--accent)]",
                         !item.available && "cursor-not-allowed",
                       )}
@@ -212,7 +245,7 @@ export function AppShell({
                       ) : (
                         <Icon aria-hidden="true" className={cn("size-5 shrink-0", dim)} strokeWidth={1.8} />
                       )}
-                      <span className={cn("flow-side-label", dim)}>{item.label}</span>
+                      <span className={cn("flow-side-label min-w-0 wrap-break-word", dim)}>{item.label}</span>
                       {isBell && unreadNotifications > 0 ? (
                         <span className="sr-only">, {unreadLabel(unreadNotifications)}</span>
                       ) : null}
@@ -234,7 +267,8 @@ export function AppShell({
         <main
           id="contenido"
           tabIndex={-1}
-          className="flex min-w-0 flex-col gap-7 px-4 pt-7 pb-12 outline-none min-[761px]:px-8"
+          inert={mobileOpen}
+          className="flex min-w-0 flex-col gap-7 px-[min(1rem,5vw)] pt-7 pb-12 outline-none min-[761px]:px-[min(2rem,4.3vw)]"
         >
           {children}
         </main>

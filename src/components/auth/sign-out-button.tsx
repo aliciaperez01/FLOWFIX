@@ -9,10 +9,10 @@ export function SignOutButton() {
       <button
         type="submit"
         title="Cerrar sesión"
-        className="flow-side-link flex w-full items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent"
+        className="flow-side-link flex w-full items-center gap-3 rounded-sm px-3 py-2.25 text-left text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent"
       >
         <LogOut aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
-        <span className="flow-side-label">Cerrar sesión</span>
+        <span className="flow-side-label min-w-0 wrap-break-word">Cerrar sesión</span>
       </button>
     </form>
   );

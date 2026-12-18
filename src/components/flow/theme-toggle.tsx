@@ -119,11 +119,11 @@ export function ThemeNavToggle() {
       title={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
       onClick={toggle}
       data-slot="theme-toggle"
-      className="flow-side-link flex w-full items-center gap-3 rounded-sm px-3 py-2.25 whitespace-nowrap text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent active:bg-nav-control"
+      className="flow-side-link flex w-full items-center gap-3 rounded-sm px-3 py-2.25 text-nav-fg opacity-82 transition-[background-color,opacity] hover:bg-nav-hover hover:opacity-100 focus-visible:outline-accent active:bg-nav-control"
     >
       <Sun aria-hidden="true" className="size-5 shrink-0 dark:hidden" strokeWidth={1.8} />
       <Moon aria-hidden="true" className="hidden size-5 shrink-0 dark:block" strokeWidth={1.8} />
-      <span className="flow-side-label flex-1 text-left">Modo oscuro</span>
+      <span className="flow-side-label min-w-0 flex-1 text-left wrap-break-word">Modo oscuro</span>
       <span
         aria-hidden="true"
         className="flow-side-extra flow-side-neo relative h-5 w-9 shrink-0 rounded-full bg-nav-bg neo-inset"

@@ -104,3 +104,60 @@ test.describe("justo por encima del límite (761px)", () => {
     await expect.poll(() => sidebarWidth(page)).toBe(EXPANDED_W);
   });
 });
+
+/* §6.5 (Issue #120): en móvil el menú va por encima y se pliega al entrar en una sección, también en la actual. */
+test("móvil: el menú desplegado no empuja el contenido y se pliega al acceder a una sección", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("tecnico1@flow.local");
+  await page.getByLabel("Contraseña").fill("flow-dev-123");
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(page).toHaveURL(/\/my-orders$/);
+  await waitForHydration(page);
+  const btn = toggleButton(page);
+  // Next conserva oculta la página anterior (/login), con su propio #contenido: se mide el visible.
+  const content = page.locator("#contenido").filter({ visible: true });
+  const contentBox = () => content.evaluate((el) => {
+    const { left, width } = el.getBoundingClientRect();
+    return { left: Math.round(left), width: Math.round(width) };
+  });
+  const before = await contentBox();
+
+  for (const [name, url] of [["Avisos", /\/my-orders\/notifications$/], ["Avisos", /\/my-orders\/notifications$/], ["Tareas pendientes", /\/my-orders$/]] as const) {
+    await btn.click();
+    await expect(btn).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => sidebarWidth(page)).toBe(EXPANDED_W);
+    await expect.poll(contentBox).toEqual(before);
+    await expect(content).toHaveAttribute("inert", "");
+    await nav(page).getByRole("link", { name: new RegExp(name) }).click();
+    await expect(page).toHaveURL(url);
+    await waitForHydration(page);
+    await expect(btn).toHaveAttribute("aria-expanded", "false");
+    await expect(content).not.toHaveAttribute("inert");
+  }
+});
+
+/* A-01 (Issue #120): con el menú desplegado en móvil, el contenido no recibe el foco y Escape lo pliega. */
+test("móvil con el menú desplegado: el foco no entra en el contenido y Escape pliega el menú", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/guia-estilo");
+  await waitForHydration(page);
+  const btn = toggleButton(page);
+  const focusInContent = () => page.evaluate(() => !!document.activeElement?.closest("#contenido"));
+  await btn.focus();
+  await page.keyboard.press("Enter");
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press("Tab");
+    expect(await focusInContent(), `foco en el contenido tras ${i + 1} Tab`).toBe(false);
+  }
+
+  await nav(page).getByRole("link", { name: /Clientes/ }).focus();
+  await page.keyboard.press("Escape");
+  await expect(btn).toHaveAttribute("aria-expanded", "false");
+  await expect(btn).toHaveAccessibleName("Desplegar menú");
+  await expect(btn).toBeFocused();
+  // Plegado, el contenido vuelve a ser alcanzable.
+  await page.locator("#contenido").getByRole("button").first().focus();
+  expect(await focusInContent()).toBe(true);
+});
