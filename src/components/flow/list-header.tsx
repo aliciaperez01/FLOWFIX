@@ -19,7 +19,7 @@ export function ListHeader({
         <h1 className="text-2xl font-semibold text-text-strong">{title}</h1>
         <p className="text-sm text-muted-foreground">{summary}</p>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="max-w-full shrink-0">{action}</div> : null}
     </header>
   );
 }

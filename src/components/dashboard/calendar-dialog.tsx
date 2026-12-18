@@ -120,7 +120,7 @@ export function CalendarDialogProvider({ days, children }: { days: BoardDay[]; c
   );
 }
 
-const SWAP = "grid min-w-0 gap-4 animate-in fade-in-0 duration-150";
+const SWAP = "grid min-w-0 grid-cols-1 gap-4 animate-in fade-in-0 duration-150";
 
 function DayView({ days }: { days: BoardDay[] }) {
   const single = days.length === 1 ? days[0] : null;

@@ -22,7 +22,7 @@ import {
 } from "@/lib/shifts/shifts";
 
 const initialState: ShiftActionState = { status: "idle", message: null };
-const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-4";
+const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)]";
 
 type Draft = Record<Weekday, ShiftKind | "">;
 
@@ -80,11 +80,11 @@ export function WeekShiftEditor({ technicianId, week }: { technicianId: string; 
           </p>
         ) : null}
 
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="@container flex flex-col divide-y divide-line">
           {WEEKDAYS.map((weekday) => {
             const id = `week-day-${weekday}`;
             return (
-              <li key={weekday} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-3 py-2">
+              <li key={weekday} className="grid grid-cols-1 @min-[15.75rem]:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 py-2">
                 <Label htmlFor={id}>{WEEKDAY_LABEL[weekday]}</Label>
                 <select
                   id={id}

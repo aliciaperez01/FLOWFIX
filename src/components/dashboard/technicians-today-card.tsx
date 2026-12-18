@@ -84,16 +84,16 @@ export function TechniciansTodayCard({ technicians, today }: { technicians: Tech
           <CompactRow
             key={technician.id}
             data-technician-id={technician.id}
-            className="grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+            className="grid-cols-[auto_minmax(0,1fr)] @min-[26rem]:grid-cols-[minmax(0,1fr)_auto_auto]"
           >
-            {/* < sm: nombre en su línea; debajo, estado y n.º de órdenes. */}
+            {/* Lista < 26rem (@container): nombre en su línea; debajo, estado y n.º de órdenes. */}
             <RowTrigger
               text={technician.name}
               onOpen={(trigger) => dialog.open(technician.id, trigger)}
-              className="col-span-2 sm:col-span-1"
+              className="col-span-2 @min-[26rem]:col-span-1"
             />
             <StateBadge state={technician.state} />
-            <span className="text-right text-xs max-sm:justify-self-end sm:w-16 text-muted-foreground tabular-nums">
+            <span className="justify-self-end text-right text-xs @min-[26rem]:w-16 @min-[26rem]:justify-self-auto text-muted-foreground tabular-nums">
               {ordersLabel(technician.orders.length)}
             </span>
           </CompactRow>

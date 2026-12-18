@@ -147,8 +147,8 @@
   --glass-elevation: 0 8px 32px var(--glass-shadow);
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--struct);
   --ease: 180ms ease-out;
-  --nav-w: 224px;
-  --nav-w-collapsed: 68px;
+  --nav-w: min(14rem, 45vw);
+  --nav-w-collapsed: 4.25rem;
 
   /* Variables que esperan los componentes de shadcn/ui, mapeadas a FlowFix.
      --muted y --accent no se redefinen: son tokens propios de FlowFix;
@@ -411,6 +411,8 @@
     font-family: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     font-size: 0.875rem;
     line-height: 1.5;
+    /* Una palabra más ancha que su caja (texto al 200 %) se parte en vez de salirse (§6.5). */
+    overflow-wrap: break-word;
     color: var(--text);
     /* Fondo ambiental: gradientes fijos, sin animación (§6.1) */
     background:
@@ -520,13 +522,20 @@
 /* Sin capa: debe ganar a las utilidades de padding de los componentes. */
 .flow-side {
   width: var(--nav-w);
-  transition: width var(--ease), background-color var(--ease);
+  transition: width var(--ease), margin var(--ease), background-color var(--ease);
+  /* Solo durante la animación de ancho: el contenido ya tiene su ancho final y los nombres no cambian de línea. */
+  overflow-x: clip;
 }
-.flow-side[data-state="collapsed"] {
+.flow-side-inner {
+  width: var(--nav-w);
+}
+.flow-side[data-state="collapsed"],
+.flow-side[data-state="collapsed"] .flow-side-inner {
   width: var(--nav-w-collapsed);
 }
 .flow-side[data-state="collapsed"] .flow-side-top {
-  flex-direction: column;
+  flex-flow: column nowrap;
+  flex-shrink: 0;
 }
 .flow-side[data-state="collapsed"] .flow-side-brand {
   padding-left: 0;
@@ -545,13 +554,30 @@
   transform: rotate(180deg);
 }
 
+/* Menú móvil desplegado: el contenido está inert y el enlace no tendría destino. */
+body:has(main[inert]) .flow-skip-link {
+  display: none;
+}
+
 /* Antes de hidratar (sin data-state), en ≤ 760px ya se pinta plegada. */
 @media (max-width: 760px) {
-  .flow-side:not([data-state]) {
+  :root {
+    --nav-w: min(14rem, 85vw);
+    --nav-w-collapsed: min(4.25rem, 21.25vw);
+  }
+  /* Desplegada: por encima del contenido, que conserva su ancho (sin scroll horizontal). */
+  .flow-side[data-state="expanded"] {
+    position: relative;
+    z-index: 30;
+    margin-right: calc(var(--nav-w-collapsed) - var(--nav-w));
+  }
+  .flow-side:not([data-state]),
+  .flow-side:not([data-state]) .flow-side-inner {
     width: var(--nav-w-collapsed);
   }
   .flow-side:not([data-state]) .flow-side-top {
-    flex-direction: column;
+    flex-flow: column nowrap;
+    flex-shrink: 0;
   }
   .flow-side:not([data-state]) .flow-side-brand {
     padding-left: 0;

@@ -137,8 +137,8 @@ export function DayPlanView({
   );
 }
 
-/* Alto de cada carril de órdenes (barras de una línea). */
-const LANE_REM = 1.375;
+/* Alto de cada carril: con su margen de 1px, cada orden mide al menos 24px (WCAG 2.5.8). */
+const LANE_REM = 1.625;
 
 /* Tarjeta del técnico (nombre, contacto, estado) encima y, debajo, la línea de tiempo a todo el ancho. */
 function DayRowView({ row, bounds, className }: { row: DayRow; bounds: Interval; className?: string }) {

@@ -80,7 +80,7 @@ export function FilterBar({
       action={action}
       role="search"
       aria-label={label}
-      className={cn("flex min-w-0 flex-col gap-3 rounded-md bg-surface p-3 neo-soft", className)}
+      className={cn("flex min-w-0 flex-col gap-3 rounded-md bg-surface p-[min(0.75rem,3.75vw)] neo-soft", className)}
     >
       {collapsible ? (
         <FiltersDisclosure activeCount={active.length} className={fieldsClass}>
@@ -141,7 +141,7 @@ function FilterChip({ href, label, value }: { href: string; label: string; value
     <Link
       href={href}
       title={`Quitar filtro: ${label}`}
-      className="group/chip flex h-7 max-w-64 min-w-0 items-center gap-1 rounded-full border border-line-strong bg-panel pr-1.5 pl-2.5 text-xs text-text-strong transition-[border-color,background-color,transform] duration-150 ease-out hover:border-struct active:scale-[0.97]"
+      className="group/chip flex h-7 max-w-[min(16rem,100%)] min-w-0 items-center gap-1 rounded-full border border-line-strong bg-panel pr-1.5 pl-2.5 text-xs text-text-strong transition-[border-color,background-color,transform] duration-150 ease-out hover:border-struct active:scale-[0.97]"
     >
       <span className="sr-only">Quitar filtro </span>
       <span className="shrink-0 text-muted-foreground">{label}:</span>
@@ -262,7 +262,8 @@ export function SegmentedLinks({
     <nav aria-label={label}>
       <ul
         className={cn(
-          "gap-1 rounded-md p-1 neo-inset",
+          /* flex-wrap: si no caben (320px), pasan a otra línea en vez de desbordar. */
+          "flex-wrap gap-1 rounded-md p-1 neo-inset",
           fullWidth ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex",
           listClassName,
         )}

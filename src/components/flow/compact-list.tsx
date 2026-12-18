@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
  *   abre el detalle en un modal, sin navegar;
  * - las acciones secundarias son controles hermanos por encima (z-10), nunca
  *   anidados dentro del botón.
+ * La lista es @container: las columnas dependen de su ancho en rem, no del
+ * viewport, y así se reorganizan también con el texto ampliado (WCAG 1.4.4).
  */
 
 export function CompactList({
@@ -43,7 +45,7 @@ export function CompactList({
     );
   }
   return (
-    <ul id={id} className="flex flex-col gap-1.5" aria-label={label}>
+    <ul id={id} className="@container flex flex-col gap-1.5" aria-label={label}>
       {children}
     </ul>
   );
@@ -180,7 +182,7 @@ export function RowDialog({
           returnFocusRef.current = null;
         }}
       >
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           <DialogHeader className="pr-10">
             {eyebrow}
             <DialogTitle className="text-xl break-words">{title}</DialogTitle>
@@ -198,7 +200,7 @@ export function RowDialog({
 /* Datos del elemento en el modal. */
 export function DetailList({ children }: { children: ReactNode }) {
   return (
-    <dl className="grid gap-3 rounded-md border border-line bg-panel p-4 sm:grid-cols-2">{children}</dl>
+    <dl className="grid grid-cols-1 gap-3 rounded-md border border-line bg-panel p-4 sm:grid-cols-2">{children}</dl>
   );
 }
 

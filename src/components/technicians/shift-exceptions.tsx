@@ -22,7 +22,7 @@ import {
 import { formatDayLong } from "@/lib/work-orders/dates";
 
 const initialState: ShiftActionState = { status: "idle", message: null };
-const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-4";
+const SECTION_CLASS = "flex flex-col gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)]";
 
 function ErrorAlert({ message }: { message: string }) {
   return (
@@ -173,8 +173,8 @@ function AddExceptionForm({
 
       {state.status === "error" && state.message ? <ErrorAlert message={state.message} /> : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={`${prefix}-date`}>
             Fecha<span aria-hidden="true">*</span>
           </Label>
@@ -188,7 +188,7 @@ function AddExceptionForm({
           <FieldError id={`${prefix}-date-error`} message={errors.date} />
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={`${prefix}-kind`}>
             Tipo<span aria-hidden="true">*</span>
           </Label>

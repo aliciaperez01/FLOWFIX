@@ -48,7 +48,7 @@ export function UsersList({ users, currentUserId }: { users: UserRow[]; currentU
         {users.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_8rem_6.5rem]"
+            className="grid-cols-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[minmax(0,2fr)_8rem_6.5rem]"
           >
             <div className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-1">
@@ -60,8 +60,8 @@ export function UsersList({ users, currentUserId }: { users: UserRow[]; currentU
               </div>
               <RowMeta>{item.email}</RowMeta>
             </div>
-            <span className="hidden truncate text-sm md:block">{ROLE_LABEL[item.role]}</span>
-            <span className="justify-self-end">
+            <span className="hidden truncate text-sm @min-[30rem]:block">{ROLE_LABEL[item.role]}</span>
+            <span className="justify-self-start @min-[13rem]:justify-self-end">
               <ActiveBadge active={item.is_active} inactiveLabel="Bloqueado" />
             </span>
           </CompactRow>

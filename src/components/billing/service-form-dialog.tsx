@@ -91,7 +91,7 @@ function ServiceForm({ service, onSuccess }: { service?: ServiceRow; onSuccess: 
       {service ? <input type="hidden" name="id" value={service.id} /> : null}
       <FormAlert message={state.status === "error" ? state.message : null} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField id={idOf("name")} label="Nombre" required wide error={errors.name}>
           <Input
             key={`name-${value("name")}`}

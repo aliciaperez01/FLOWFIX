@@ -27,8 +27,8 @@ const elementLabel = (row: ActivityRow) => row.entity_label ?? typeLabel(row);
  * con cifras tabulares. La fila abre el detalle (persona, acción, tipo, resumen
  * de cambios) y, si es una orden, el enlace a su página.
  *
- * ≤ md: elemento y debajo persona · acción, con la hora a la derecha.
- * ≥ md: fecha | elemento y resumen | persona | acción · tipo.
+ * < 30rem: elemento y debajo persona · acción, con la hora a la derecha.
+ * ≥ 30rem: fecha | elemento y resumen | persona | acción · tipo.
  */
 export function ActivityList({ rows }: { rows: ActivityRow[] }) {
   const dialog = useRowDialog(rows);
@@ -43,20 +43,20 @@ export function ActivityList({ rows }: { rows: ActivityRow[] }) {
         {rows.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,10rem)_minmax(0,11rem)]"
+            className="grid-cols-1 @min-[16rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,10rem)_minmax(0,11rem)]"
           >
-            <span className="col-start-2 row-start-1 self-start text-xs whitespace-nowrap text-muted-foreground tabular-nums md:col-start-1 md:self-center md:text-sm md:text-text">
+            <span className="row-start-2 self-start @min-[16rem]:col-start-2 @min-[16rem]:row-start-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[30rem]:col-start-1 @min-[30rem]:self-center @min-[30rem]:text-sm @min-[30rem]:text-text">
               <time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>
             </span>
-            <div className="col-start-1 row-start-1 min-w-0 md:col-start-2">
+            <div className="col-start-1 row-start-1 min-w-0 @min-[30rem]:col-start-2">
               <RowTrigger text={elementLabel(item)} onOpen={(trigger) => dialog.open(item.id, trigger)} />
-              <RowMeta className="md:hidden">{`${item.actor_name} · ${actionLabel(item)} · ${typeLabel(item)}`}</RowMeta>
-              <RowMeta className="hidden md:block">{item.summary ?? typeLabel(item)}</RowMeta>
+              <RowMeta className="@min-[30rem]:hidden">{`${item.actor_name} · ${actionLabel(item)} · ${typeLabel(item)}`}</RowMeta>
+              <RowMeta className="hidden @min-[30rem]:block">{item.summary ?? typeLabel(item)}</RowMeta>
             </div>
-            <span className="hidden truncate text-sm text-text-strong md:col-start-3 md:row-start-1 md:block">
+            <span className="hidden truncate text-sm text-text-strong @min-[30rem]:col-start-3 @min-[30rem]:row-start-1 @min-[30rem]:block">
               {item.actor_name}
             </span>
-            <span className="hidden truncate text-sm md:col-start-4 md:row-start-1 md:block">
+            <span className="hidden truncate text-sm @min-[30rem]:col-start-4 @min-[30rem]:row-start-1 @min-[30rem]:block">
               {`${actionLabel(item)} · ${typeLabel(item)}`}
             </span>
           </CompactRow>

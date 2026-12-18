@@ -16,6 +16,10 @@ import { WORK_ORDER_PRIORITIES, WORK_ORDER_STATUSES } from "@/types/work-order";
 /*
  * Filtros de órdenes (F-OT-3) como formulario GET: se pueden compartir y
  * funcionan sin JavaScript. Las fechas filtran por inicio planificado.
+ *
+ * Columnas según el ancho del formulario en rem (@container), no del viewport,
+ * para que los campos bajen de línea con el texto ampliado (WCAG 1.4.4):
+ * 1 → 2 (24rem) → 4 (38rem) → una sola fila (60rem, escritorio; #48).
  */
 export function WorkOrdersFilters({
   filters,
@@ -45,66 +49,67 @@ export function WorkOrdersFilters({
   if (filters.to) active.push({ key: "to", label: "Inicio hasta", value: formatFilterDay(filters.to), param: filters.to });
 
   return (
-    <FilterBar
-      action="/work-orders"
-      label="Filtrar órdenes"
-      submitLabel="Filtrar"
-      active={active}
-      /* Escritorio (xl, 1280): una sola fila, sin cascada (#48). */
-      fieldsClassName="grid gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_repeat(2,8.75rem)_auto]"
-      submitClassName="justify-self-end sm:col-span-2 md:col-span-4 xl:col-span-1"
-      collapsible
-    >
-      <FilterField id="work-orders-q" label="Buscar" className="sm:col-span-2 xl:col-span-1">
-        <FilterSearch id="work-orders-q" defaultValue={filters.q} placeholder="Código o título" />
-      </FilterField>
-      <FilterField id="work-orders-status" label="Estado">
-        <FilterSelect id="work-orders-status" name="status" defaultValue={filters.status}>
-          <option value="all">Todos</option>
-          {WORK_ORDER_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {STATUS_LABEL[status]}
-            </option>
-          ))}
-        </FilterSelect>
-      </FilterField>
-      <FilterField id="work-orders-priority" label="Prioridad">
-        <FilterSelect id="work-orders-priority" name="priority" defaultValue={filters.priority}>
-          <option value="all">Todas</option>
-          {WORK_ORDER_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_LABEL[priority]}
-            </option>
-          ))}
-        </FilterSelect>
-      </FilterField>
-      <FilterField id="work-orders-client" label="Cliente">
-        <FilterSelect id="work-orders-client" name="client" defaultValue={filters.client}>
-          <option value="all">Todos</option>
-          {options.clients.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.is_active ? client.name : `${client.name} (inactivo)`}
-            </option>
-          ))}
-        </FilterSelect>
-      </FilterField>
-      <FilterField id="work-orders-technician" label="Técnico">
-        <FilterSelect id="work-orders-technician" name="technician" defaultValue={filters.technician}>
-          <option value="all">Todos</option>
-          <option value="none">Sin técnico</option>
-          {options.technicians.map((technician) => (
-            <option key={technician.id} value={technician.id}>
-              {technician.is_active ? technician.name : `${technician.name} (inactivo)`}
-            </option>
-          ))}
-        </FilterSelect>
-      </FilterField>
-      <FilterField id="work-orders-from" label="Inicio desde">
-        <FilterDate id="work-orders-from" name="from" defaultValue={filters.from} />
-      </FilterField>
-      <FilterField id="work-orders-to" label="Inicio hasta">
-        <FilterDate id="work-orders-to" name="to" defaultValue={filters.to} />
-      </FilterField>
-    </FilterBar>
+    <div className="@container">
+      <FilterBar
+        action="/work-orders"
+        label="Filtrar órdenes"
+        submitLabel="Filtrar"
+        active={active}
+        fieldsClassName="grid gap-2.5 @min-[24rem]:grid-cols-2 @min-[38rem]:grid-cols-4 @min-[60rem]:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_repeat(2,8.75rem)_auto]"
+        submitClassName="justify-self-end @min-[24rem]:col-span-2 @min-[38rem]:col-span-4 @min-[60rem]:col-span-1"
+        collapsible
+      >
+        <FilterField id="work-orders-q" label="Buscar" className="@min-[24rem]:col-span-2 @min-[60rem]:col-span-1">
+          <FilterSearch id="work-orders-q" defaultValue={filters.q} placeholder="Código o título" />
+        </FilterField>
+        <FilterField id="work-orders-status" label="Estado">
+          <FilterSelect id="work-orders-status" name="status" defaultValue={filters.status}>
+            <option value="all">Todos</option>
+            {WORK_ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABEL[status]}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterField>
+        <FilterField id="work-orders-priority" label="Prioridad">
+          <FilterSelect id="work-orders-priority" name="priority" defaultValue={filters.priority}>
+            <option value="all">Todas</option>
+            {WORK_ORDER_PRIORITIES.map((priority) => (
+              <option key={priority} value={priority}>
+                {PRIORITY_LABEL[priority]}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterField>
+        <FilterField id="work-orders-client" label="Cliente">
+          <FilterSelect id="work-orders-client" name="client" defaultValue={filters.client}>
+            <option value="all">Todos</option>
+            {options.clients.map((client) => (
+              <option key={client.id} value={client.id}>
+                {client.is_active ? client.name : `${client.name} (inactivo)`}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterField>
+        <FilterField id="work-orders-technician" label="Técnico">
+          <FilterSelect id="work-orders-technician" name="technician" defaultValue={filters.technician}>
+            <option value="all">Todos</option>
+            <option value="none">Sin técnico</option>
+            {options.technicians.map((technician) => (
+              <option key={technician.id} value={technician.id}>
+                {technician.is_active ? technician.name : `${technician.name} (inactivo)`}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterField>
+        <FilterField id="work-orders-from" label="Inicio desde">
+          <FilterDate id="work-orders-from" name="from" defaultValue={filters.from} />
+        </FilterField>
+        <FilterField id="work-orders-to" label="Inicio hasta">
+          <FilterDate id="work-orders-to" name="to" defaultValue={filters.to} />
+        </FilterField>
+      </FilterBar>
+    </div>
   );
 }

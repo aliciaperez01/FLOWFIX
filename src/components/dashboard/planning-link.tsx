@@ -8,7 +8,7 @@ export function PlanningLink({ className }: { className?: string }) {
     <Link
       href="/planning"
       className={cn(
-        "inline-flex min-h-9 items-center rounded-sm px-1 text-xs font-semibold whitespace-nowrap text-struct hover:underline",
+        "inline-flex min-h-9 items-center rounded-sm px-1 text-xs font-semibold text-struct hover:underline",
         className,
       )}
     >

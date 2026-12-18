@@ -37,14 +37,14 @@ export function TechniciansList({ technicians }: { technicians: TechnicianRow[] 
         {technicians.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_minmax(0,9rem)_6rem]"
+            className="grid-cols-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[minmax(0,2fr)_minmax(0,9rem)_6rem]"
           >
             <div className="min-w-0">
               <RowTrigger text={item.full_name} onOpen={(trigger) => dialog.open(item.id, trigger)} />
               <RowMeta>{item.specialty ?? "Sin especialidad"}</RowMeta>
             </div>
-            <span className="hidden truncate text-sm tabular-nums md:block">{item.phone ?? "—"}</span>
-            <span className="justify-self-end">
+            <span className="hidden truncate text-sm tabular-nums @min-[30rem]:block">{item.phone ?? "—"}</span>
+            <span className="justify-self-start @min-[13rem]:justify-self-end">
               <ActiveBadge active={item.is_active} />
             </span>
           </CompactRow>

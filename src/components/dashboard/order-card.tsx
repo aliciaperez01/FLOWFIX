@@ -54,13 +54,13 @@ export function OrderCard({ order }: { order: BoardOrder }) {
       )}
     >
       <span className="flex items-start justify-between gap-1.5 text-muted-foreground">
-        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.6875rem] font-medium tabular-nums">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.6875rem] font-medium tabular-nums">
           {order.continued ? (
             <span className="rounded-full bg-line px-1.5 text-[0.625rem] font-bold tracking-wide text-text-strong uppercase">
               En proceso
             </span>
           ) : null}
-          {time ? <span className="whitespace-nowrap">{time}</span> : null}
+          {time ? <span>{time}</span> : null}
         </span>
         <StatusDot status={order.status} className="mt-0.5" />
       </span>

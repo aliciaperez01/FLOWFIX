@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { shiftSlot, signIn } from "../integration/helpers";
-import { appStatus, BG_RGB, listRow, openRow, passMfa } from "./helpers";
+import { appStatus, BG_RGB, listRow, openRow, passMfa, waitForHydration } from "./helpers";
 
 /*
  * Issue #21 — Órdenes de trabajo del admin (F-OT-1..3, RN-05). Usuarios de supabase/seed.sql (solo local).
@@ -182,4 +182,58 @@ test("CA-8: un técnico que abre /work-orders es redirigido y el HTML no contien
   for (const leaked of [title, "Revisión de caldera", "Talleres Guadalquivir"]) {
     expect(html, leaked).not.toContain(leaked);
   }
+});
+
+/* A-08 (Issue #120, WCAG 1.4.4): con el texto al 200 %, los filtros bajan de línea en vez de solaparse. */
+test("filtros con el texto al 200 % a 1280: sin solapes ni desborde", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, "admin@flow.local");
+  await page.goto("/work-orders");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const form = page.getByRole("search", { name: "Filtrar órdenes" });
+  await expect(form.getByRole("button", { name: "Filtrar" })).toBeVisible();
+  const problems = await form.evaluate((el) => {
+    const limit = el.getBoundingClientRect().right;
+    const fields = [...el.querySelectorAll<HTMLElement>("input, select, label, button")].filter((f) => f.offsetWidth > 1);
+    const found: string[] = [];
+    fields.forEach((field, i) => {
+      const a = field.getBoundingClientRect();
+      const name = field.id || field.textContent;
+      if (a.right > limit + 1) found.push(`${name} se sale del formulario`);
+      for (const other of fields.slice(i + 1)) {
+        const b = other.getBoundingClientRect();
+        const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (overlapX > 1 && overlapY > 1) found.push(`${name} solapa con ${other.id || other.textContent}`);
+      }
+    });
+    return found;
+  });
+  expect(problems).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+/* §6.5 (Issue #120): a 390 el diálogo cabe en la pantalla y se llega a su último botón. */
+test("«Nueva orden» a 390: cabe en la pantalla y «Crear orden» es alcanzable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "admin@flow.local");
+  await page.goto("/work-orders");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Nueva orden" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nueva orden" });
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(250); // animación de entrada
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), "scroll horizontal del diálogo").toBe(0);
+
+  // Con la rueda, como una persona: el último botón queda a la vista y no lo tapa nada.
+  await page.mouse.move(195, 422);
+  await page.mouse.wheel(0, 5000);
+  const submit = dialog.getByRole("button", { name: "Crear orden" });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click({ trial: true });
 });

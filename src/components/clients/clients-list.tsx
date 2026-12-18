@@ -29,15 +29,15 @@ export function ClientsList({ clients }: { clients: ClientRow[] }) {
         {clients.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_minmax(0,7rem)_minmax(0,8rem)_6rem]"
+            className="grid-cols-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[minmax(0,2fr)_minmax(0,7rem)_minmax(0,8rem)_6rem]"
           >
             <div className="min-w-0">
               <RowTrigger text={item.name} onOpen={(trigger) => dialog.open(item.id, trigger)} />
               <RowMeta>{[item.contact_name, item.email].filter(Boolean).join(" · ") || "Sin contacto"}</RowMeta>
             </div>
-            <span className="hidden truncate font-mono text-xs text-muted-foreground md:block">{item.tax_id ?? "—"}</span>
-            <span className="hidden truncate text-sm tabular-nums md:block">{item.phone ?? "—"}</span>
-            <span className="justify-self-end">
+            <span className="hidden truncate font-mono text-xs text-muted-foreground @min-[30rem]:block">{item.tax_id ?? "—"}</span>
+            <span className="hidden truncate text-sm tabular-nums @min-[30rem]:block">{item.phone ?? "—"}</span>
+            <span className="justify-self-start @min-[13rem]:justify-self-end">
               <ActiveBadge active={item.is_active} />
             </span>
           </CompactRow>

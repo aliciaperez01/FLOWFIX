@@ -107,6 +107,12 @@ test("admin (F-OT-7): «Servicios e importe» en el detalle; error en la línea 
   await dialog.getByRole("button", { name: "Guardar servicios" }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText("96,80 €").first()).toBeVisible(); // precio guardado × 2
+  // #120 F1: a 390 px la tabla de servicios no desborda su contenedor.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const table = section.getByRole("table");
+  const [tb, sb] = [await table.boundingBox(), await section.boundingBox()];
+  expect(tb!.x + tb!.width).toBeLessThanOrEqual(sb!.x + sb!.width + 1);
+  expect(await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
 });
 
 test("técnico: no accede a Servicios ni a Presupuestos ni ve precios (RN-07)", async ({ page }) => {

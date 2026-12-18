@@ -413,7 +413,7 @@ test("Pendientes (1280): ratón o foco destacan la fila y muestran la descripci�
   await waitForHydration(page);
 
   const row = page.getByRole("list", { name: "Siguientes órdenes pendientes" }).getByRole("listitem").filter({ hasText: title });
-  const descBox = row.locator("div.col-span-3").filter({ hasText: "Descripción breve E2E" });
+  const descBox = row.locator(":scope > div").filter({ hasText: "Descripción breve E2E" });
   const shown = () => descBox.evaluate((el) => Number(getComputedStyle(el).opacity) > 0.9 && el.getBoundingClientRect().height > 8);
   const desc = { toBe: (v: boolean) => expect.poll(shown, { timeout: 5_000 }).toBe(v) };
   await page.mouse.move(5, 890); // el puntero queda donde estaba «Iniciar sesión», que puede caer sobre la fila
@@ -459,7 +459,7 @@ test("Pendientes (1280): ratón o foco destacan la fila y muestran la descripci�
 
   // Reduced-motion: sin transición, mismo comportamiento.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const durations = await row.evaluate((el) => [el, el.querySelector("div.col-span-3") as HTMLElement].map((e) => getComputedStyle(e).transitionDuration));
+  const durations = await row.evaluate((el) => [el, el.querySelector(":scope > div:has(p.overflow-hidden)") as HTMLElement].map((e) => getComputedStyle(e).transitionDuration));
   expect(durations.every((d) => /^0s(, 0s)*$/.test(d)), JSON.stringify(durations)).toBe(true);
   await row.hover();
   await desc.toBe(true);

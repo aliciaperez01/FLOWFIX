@@ -16,20 +16,25 @@ import { WorkOrderAssignDialog } from "./work-order-assign-dialog";
  * (#41: se pide al abrir, con las acciones según el estado y enlace a la
  * página de la orden). «Asignar»/«Reasignar» es un control hermano (desde md).
  *
- * ≤ md: título a todo el ancho y debajo prioridad · fecha · estado.
- * ≥ md: prioridad | título | estado | fecha | acción.
+ * Disposición según el ancho de la lista en rem (@container), no del viewport,
+ * para que también se reorganice con el texto ampliado (WCAG 1.4.4):
+ * < 13rem: todo apilado en una columna.
+ * < 40rem: título a todo el ancho, debajo prioridad · fecha · estado y, desde md, la acción.
+ * ≥ 40rem: prioridad | título | estado | fecha | acción.
  */
 export function WorkOrdersList({ orders }: { orders: WorkOrderRow[] }) {
   return (
     <CalendarDialogProvider days={[]}>
-      <CompactList
-        label="Órdenes de trabajo"
-        empty={orders.length === 0 ? "No hay órdenes que coincidan con los filtros." : null}
-      >
-        {orders.map((order) => (
-          <OrderRow key={order.id} order={order} />
-        ))}
-      </CompactList>
+      <div className="@container">
+        <CompactList
+          label="Órdenes de trabajo"
+          empty={orders.length === 0 ? "No hay órdenes que coincidan con los filtros." : null}
+        >
+          {orders.map((order) => (
+            <OrderRow key={order.id} order={order} />
+          ))}
+        </CompactList>
+      </div>
     </CalendarDialogProvider>
   );
 }
@@ -43,31 +48,33 @@ function OrderRow({ order }: { order: WorkOrderRow }) {
     <CompactRow
       urgent={order.priority === "urgent"}
       data-priority={order.priority}
-      className="grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[6rem_minmax(0,1fr)_7.5rem_8.5rem_6.5rem]"
+      className="grid-cols-1 @min-[13rem]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_7.5rem_8.5rem_6.5rem]"
     >
-      <div className="col-span-3 row-start-1 min-w-0 md:col-span-1 md:col-start-2">
+      <div className="row-start-1 min-w-0 @min-[13rem]:col-span-3 @min-[40rem]:col-span-1 @min-[40rem]:col-start-2">
         <RowTrigger text={order.title} onOpen={(trigger) => openOrder(order.id, trigger)} />
         <RowMeta>
           <span className="font-mono">{order.code}</span>
           {` · ${order.client_name} · ${order.technician_name ?? "Sin técnico"}`}
         </RowMeta>
       </div>
-      <span className="col-start-1 row-start-2 md:row-start-1">
+      <span className="col-start-1 row-start-2 @min-[40rem]:row-start-1">
         <PriorityChip priority={order.priority} />
       </span>
-      <span className="col-start-3 row-start-2 justify-self-end md:col-start-3 md:row-start-1 md:justify-self-start">
+      <span className="row-start-3 @min-[13rem]:col-start-3 @min-[13rem]:row-start-2 @min-[13rem]:justify-self-end @min-[40rem]:row-start-1 @min-[40rem]:justify-self-start">
         <StatusBadge status={order.status} />
       </span>
-      <span className="col-start-2 row-start-2 truncate text-xs text-muted-foreground tabular-nums md:col-start-4 md:row-start-1 md:text-sm md:text-text">
+      <span className="row-start-4 truncate @min-[13rem]:col-start-2 @min-[13rem]:row-start-2 text-xs text-muted-foreground tabular-nums @min-[40rem]:col-start-4 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-text">
         {scheduled && order.scheduled_start ? (
           <time dateTime={order.scheduled_start}>{scheduled}</time>
         ) : (
           "Sin fecha"
         )}
       </span>
-      <RowActions className="hidden md:col-start-5 md:row-start-1 md:flex">
-        {canAssign ? <WorkOrderAssignDialog order={order} /> : null}
-      </RowActions>
+      {canAssign ? (
+        <RowActions className="row-start-5 hidden @min-[13rem]:col-span-3 @min-[13rem]:col-start-1 @min-[13rem]:row-start-3 md:flex @min-[40rem]:col-span-1 @min-[40rem]:col-start-5 @min-[40rem]:row-start-1">
+          <WorkOrderAssignDialog order={order} />
+        </RowActions>
+      ) : null}
     </CompactRow>
   );
 }

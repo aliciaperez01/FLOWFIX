@@ -361,9 +361,26 @@ test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 t
   await expect(visibleRows).toHaveCount(6);
 
   // Filtro: solo el estado elegido; «Sin asignar» sigue visible.
-  const filter = page.getByRole("navigation", { name: "Filtrar técnicos por estado" });
-  await expect(filter.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
-  await filter.getByRole("link", { name: "Descanso" }).click();
+  // Desplegable (#120): el botón dice el estado elegido; las opciones son enlaces con aria-current.
+  const filter = (state: string) => page.getByRole("button", { name: `Filtrar técnicos por estado: ${state}`, exact: true });
+  const option = (state: string) => page.getByRole("menu").getByRole("menuitem", { name: state, exact: true });
+  await filter("Todos").click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Todos", "Trabajando", "Disponible", "Descanso"]);
+  await expect(option("Todos")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[role="menuitem"][aria-current]')).toHaveCount(1);
+  await expect(option("Descanso")).toHaveAttribute("href", /status=rest/);
+  await page.waitForTimeout(250); // fin de la animación de entrada: axe mide los colores finales
+  expect((await new AxeBuilder({ page }).include('[role="menu"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  // Escape cierra sin cambiar nada y devuelve el foco.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(filter("Todos")).toBeFocused();
+  // Con teclado: Intro abre, Fin va a la última opción e Intro la elige.
+  await page.keyboard.press("Enter");
+  await expect(option("Todos")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(option("Descanso")).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/[?&]status=rest/);
   await expect(visibleRows.first()).toBeVisible();
   for (const name of await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) {
@@ -371,7 +388,8 @@ test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 t
   }
   await expect(busyRow).toHaveCount(0);
   await expect(region.getByRole("listitem", { name: /^Sin asignar:/ })).toBeVisible();
-  await filter.getByRole("link", { name: "Trabajando" }).click();
+  await filter("Descanso").click();
+  await option("Trabajando").click();
   await expect(page).toHaveURL(/[?&]status=working/);
   await expect(busyRow).toBeVisible();
   for (const name of await visibleRows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) {
@@ -382,7 +400,9 @@ test("#65 tarjeta con estado, filtro por estado conservado y lista plegada a 6 t
   await expect(page).toHaveURL(new RegExp(`date=${addDaysToKey(day, 1)}.*status=working|status=working.*date=${addDaysToKey(day, 1)}`));
   await page.getByRole("navigation", { name: "Vista de planificación" }).getByRole("link", { name: "Técnico" }).click();
   await expect(page).toHaveURL(/view=technician.*status=working/);
-  await expect(filter.getByRole("link", { name: "Trabajando" })).toHaveAttribute("aria-current", "page");
+  await filter("Trabajando").click();
+  await expect(option("Trabajando")).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   // Técnico fuera de la semana de hoy: estado del lunes → la fila del técnico con orden el lunes.
   const techHead = page.getByRole("region", { name: /^Planificación por técnico de la / }).getByRole("rowheader", { name: new RegExp(`${tag} Busy`) });
   await expect(techHead).toContainText("611222333 · Gas E2E");
@@ -496,4 +516,24 @@ test("#42/#69 gráficos: Carga con tabla en Día/Semana/Técnico y sin Disponibi
   await waitForHydration(page);
   await expect(page.getByRole("complementary", { name: "Gráficos de la planificación" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Disponibilidad" })).toHaveCount(0);
+});
+
+/* A-04 (Issue #120, WCAG 2.5.8): en móvil, las órdenes de la línea de tiempo miden al menos 24px de alto. */
+test("Día a 390 y 1280: los enlaces de orden miden al menos 24 px de alto", async ({ page }) => {
+  const tag = `E2E Alto ${uid()}`;
+  const day = farMonday();
+  const ids = [
+    await insertOrder({ title: tag, scheduled_start: madrid(`${day}T10:00`), scheduled_end: madrid(`${day}T12:00`) }),
+    await insertOrder({ title: `${tag} solapada`, scheduled_start: madrid(`${day}T11:00`), scheduled_end: madrid(`${day}T13:00`) }),
+  ];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  for (const [w, h] of [[390, 844], [1280, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`/planning?view=day&date=${day}`);
+    await waitForHydration(page);
+    for (const id of ids) {
+      expect((await box(page.locator(`main a[href="/work-orders/${id}"]`))).height, `${w}px`).toBeGreaterThanOrEqual(24);
+    }
+  }
 });

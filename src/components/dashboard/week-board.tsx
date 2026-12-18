@@ -20,9 +20,7 @@ import { DayHeader, DayOrders, EmptyDay, OrderList, WeekendNotice } from "./day-
 
 type Day = BoardDay;
 
-/* Lunes a viernes: reparten el ancho en escritorio; en tablet, scroll horizontal. */
-const COLUMNS = "grid-cols-[repeat(5,minmax(10.5rem,1fr))] min-[1101px]:grid-cols-[repeat(5,minmax(0,1fr))]";
-/* Móvil: órdenes visibles por día antes de «+N más». */
+/* Lista de días (contenido < 44rem): órdenes visibles por día antes de «+N más». */
 const MOBILE_VISIBLE = 3;
 
 const isWeekend = (day: Day) => weekdayIndex(day.date) >= 5;
@@ -32,7 +30,9 @@ const isWeekend = (day: Day) => weekdayIndex(day.date) >= 5;
  * `basePath` y sus controles en `tools`): navegación por `?week=`, leyendas de
  * prioridad y estado, y una columna hundida por día laborable con su avance y
  * hasta 4 órdenes (el resto, y el fin de semana, en el modal del día).
- * ≥ 561px: columnas por día. ≤ 560px: lista vertical de días desde hoy.
+ * Según el ancho del contenido en rem (@container): ≥ 44rem, columnas que se
+ * reparten el ancho; por debajo, lista vertical de días desde hoy, sin scroll
+ * horizontal (§6.5).
  */
 export function WeekBoard({
   week,
@@ -56,16 +56,16 @@ export function WeekBoard({
     <BentoCard span={4} featured aria-labelledby={titleId}>
       <CalendarDialogProvider days={days}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 @max-[16rem]:flex-wrap">
               <Button asChild variant="neo" size="icon-sm">
                 <Link href={href(-1)} aria-label="Semana anterior">
                   <ChevronLeft aria-hidden="true" />
                 </Link>
               </Button>
-              <div className="min-w-0">
+              <div className="min-w-0 @max-[16rem]:order-first @max-[16rem]:basis-full">
                 {/* En móvil cabe en una línea: «Semana del» queda solo para el lector de pantalla. */}
-                <h2 id={titleId} className="text-base font-semibold whitespace-nowrap text-text-strong min-[561px]:text-lg">
+                <h2 id={titleId} className="text-base font-semibold text-text-strong min-[561px]:text-lg">
                   <span className="max-[560px]:sr-only">Semana del </span>
                   {formatWeekRange(monday).replace(/^Semana del /, "")}
                 </h2>
@@ -83,8 +83,8 @@ export function WeekBoard({
             )}
             <WeekendNotice days={weekend} />
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <PriorityScale />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <PriorityScale className="min-w-0" />
             <StatusLegend />
             {tools}
           </div>
@@ -94,21 +94,21 @@ export function WeekBoard({
           <p className="text-sm text-muted-foreground">No hay órdenes programadas esta semana.</p>
         ) : null}
 
-        {/* Escritorio y tablet: una columna por día laborable, cada una con su propia altura. */}
+        {/* Escritorio: una columna por día laborable, cada una con su propia altura. */}
         <div
           role="region"
           aria-label={regionLabel}
           tabIndex={0}
-          className="-mx-1 overflow-x-auto p-1 max-[560px]:hidden"
+          className="-mx-1 hidden p-1 @min-[44rem]:block"
         >
-          <ol className={cn("grid items-start gap-3 min-[1101px]:gap-2.5", COLUMNS)}>
+          <ol className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-start gap-2.5">
             {workdays.map((day) => (
               <li
                 key={day.date}
                 aria-label={dayLabel(day)}
                 data-today={day.isToday || undefined}
                 className={cn(
-                  "flex min-w-0 flex-col gap-2 rounded-md p-2.5 neo-inset min-[1101px]:p-2",
+                  "flex min-w-0 flex-col gap-2 rounded-md p-2 neo-inset",
                   day.isToday && "outline-2 -outline-offset-2 outline-accent",
                 )}
               >
@@ -119,7 +119,7 @@ export function WeekBoard({
           </ol>
         </div>
 
-        {/* Móvil: días laborables apilados desde hoy; los pasados, plegados al final. */}
+        {/* Móvil y tablet: días laborables apilados desde hoy; los pasados, plegados al final. */}
         <MobileWeek days={workdays} today={today} isCurrent={isCurrent} label={regionLabel} />
       </CalendarDialogProvider>
     </BentoCard>
@@ -148,11 +148,11 @@ function MobileWeek({
         : `${formatDayShort(past[0].date)} – ${formatDayShort(past[past.length - 1].date)}`;
 
   return (
-    <div role="region" aria-label={label} className="flex flex-col gap-3 min-[561px]:hidden">
+    <div role="region" aria-label={label} className="flex flex-col gap-3 @min-[44rem]:hidden">
       {upcoming.length > 0 ? <MobileDayList days={upcoming} /> : null}
       {past.length > 0 ? (
         <details className="group rounded-md neo-inset">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3.5 py-3 text-[0.8125rem] [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-3.5 py-3 text-[0.8125rem] [&::-webkit-details-marker]:hidden">
             <span className="font-bold text-text-strong">
               <span className="sr-only">Días pasados: </span>
               {pastRange}
@@ -186,7 +186,7 @@ function MobileDayList({ days }: { days: Day[] }) {
             aria-label={dayLabel(day)}
             data-today={day.isToday || undefined}
             className={cn(
-              "flex min-w-0 flex-col gap-2 rounded-md p-2.5 neo-inset",
+              "flex min-w-0 flex-col gap-2 rounded-md p-[min(0.625rem,3.2vw)] neo-inset",
               day.isToday && "outline-2 -outline-offset-2 outline-accent",
             )}
           >

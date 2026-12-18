@@ -57,3 +57,41 @@ test("detalle de orden con servicios sin desborde horizontal a 390", async ({ pa
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });
+
+/* A-02 y A-03 (Issue #120, WCAG 1.4.10): sin scroll horizontal a 320. */
+test("Actividad y Planificación sin desborde horizontal a 320", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await login(page);
+  for (const path of [
+    "/activity",
+    "/activity/services",
+    "/activity/quotes",
+    "/planning?view=day",
+    "/planning?view=week",
+    "/planning?view=technician",
+  ]) {
+    await page.goto(path);
+    await waitForHydration(page);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, path).toBe(0);
+  }
+});
+
+/* §6.5 «Solo scroll vertical» (Issue #120): texto al 200 % a 390, con el menú plegado y desplegado. */
+test("sin desborde horizontal con el texto al 200 % a 390", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  for (const path of ["/dashboard", "/work-orders", "/planning?view=week", "/activity"]) {
+    await page.goto(path);
+    await waitForHydration(page);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow(), path).toBe(0);
+    await page.getByRole("button", { name: "Desplegar menú" }).click();
+    await expect(page.getByRole("button", { name: "Plegar menú" })).toBeVisible();
+    await page.waitForTimeout(250); // transición de ancho (180 ms)
+    expect(await overflow(), `${path} con el menú desplegado`).toBe(0);
+  }
+});

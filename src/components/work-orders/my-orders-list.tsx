@@ -30,12 +30,12 @@ export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[
       {orders.map((order) => {
         const scheduled = formatDateTime(order.scheduled_start);
         return (
-          <li key={order.id}>
+          <li key={order.id} className="@container">
             <Link
               href={`/my-orders/${order.id}`}
               data-priority={order.priority}
               className={cn(
-                "flex items-center gap-3 rounded-md border border-line bg-panel p-4 transition-colors hover:border-struct",
+                "flex items-center gap-3 rounded-md border border-line bg-panel p-[min(1rem,5vw)] transition-colors hover:border-struct",
                 order.priority === "urgent" && URGENT_CARD,
               )}
             >
@@ -58,7 +58,7 @@ export function MyOrdersList({ orders, emptyMessage }: { orders: MyWorkOrderRow[
                   <span>{scheduled ?? "Sin fecha planificada"}</span>
                 </p>
               </div>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground @max-[10rem]:hidden" />
             </Link>
           </li>
         );

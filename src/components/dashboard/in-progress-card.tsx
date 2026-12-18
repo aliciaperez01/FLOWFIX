@@ -35,10 +35,12 @@ export function InProgressCard({ inProgress }: { inProgress: InProgressList }) {
         {inProgress.orders.length === 0 ? (
           <p className="text-sm text-muted-foreground">Ninguna orden en curso ahora.</p>
         ) : (
+          /* Columnas según el ancho de la tarjeta en rem (@container). */
+          <div className="@container">
           <ul
             id={listId}
             aria-label="Órdenes en curso"
-            className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 min-[1101px]:grid-cols-3"
+            className="grid grid-cols-1 gap-2.5 @min-[17.5rem]:grid-cols-2 @min-[33rem]:grid-cols-3"
           >
             {visible.map((order) => (
               <li key={order.id}>
@@ -53,6 +55,7 @@ export function InProgressCard({ inProgress }: { inProgress: InProgressList }) {
                 ))
               : null}
           </ul>
+          </div>
         )}
         {rest.length > 0 ? (
           <button
@@ -98,7 +101,7 @@ function InProgressTile({ order }: { order: DashboardOrder }) {
       <TruncatedText text={order.client_name} className="text-text" side="bottom" />
       <span className="mt-auto flex min-w-0 pt-1 text-muted-foreground">
         <span className="sr-only">Técnico: </span>
-        <TruncatedText text={order.technician_name ?? "Sin técnico"} side="bottom" />
+        <TruncatedText text={order.technician_name ?? "Sin técnico"} side="bottom" focusSide="right" />
       </span>
       <span className="sr-only">{`. Prioridad ${PRIORITY_LABEL[order.priority].toLowerCase()}. ${order.code}`}</span>
     </button>

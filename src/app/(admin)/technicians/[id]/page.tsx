@@ -56,9 +56,12 @@ export default async function TechnicianShiftsPage({ params }: Props) {
       </header>
 
       <ActionAnnouncer>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        {/* Columnas por el ancho del contenido en rem (@container): también con el texto ampliado. */}
+        <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-4 @min-[44rem]:grid-cols-2">
           <WeekShiftEditor technicianId={technician.id} week={week} />
           <ShiftExceptions technicianId={technician.id} week={week} exceptions={exceptions} today={today} />
+        </div>
         </div>
       </ActionAnnouncer>
     </div>

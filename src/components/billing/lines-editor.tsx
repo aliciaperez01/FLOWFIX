@@ -181,7 +181,7 @@ export function LinesEditor({
             return (
               <li
                 key={line.key}
-                className="grid gap-x-3 gap-y-2 rounded-sm border border-line bg-panel p-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,9rem)_auto] sm:items-start"
+                className="grid grid-cols-1 gap-x-3 gap-y-2 rounded-sm border border-line bg-panel p-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,9rem)_auto] sm:items-start"
               >
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <label htmlFor={serviceId} className="text-xs font-medium text-muted-foreground">

@@ -31,7 +31,7 @@ export default function LoginPage() {
         <RedirectIfSignedIn />
       </Suspense>
 
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-md bg-panel p-8 neo-raised">
+      <div className="flex w-full max-w-sm flex-col gap-6 rounded-md bg-panel p-[min(2rem,10vw)] neo-raised">
         <div className="flex flex-col gap-1.5">
           <p className="flex items-center gap-2 text-lg text-text-strong">
             <BrandMark className="size-7" />

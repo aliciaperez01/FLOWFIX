@@ -38,8 +38,8 @@ export function BentoCard({ span = 1, featured = false, className, ...props }: B
     <article
       data-slot="bento-card"
       className={cn(
-        "flex min-w-0 flex-col gap-3.5 bg-surface px-5 py-4.5 neo-raised transition-colors",
-        featured ? "rounded-lg px-5.5 py-5" : "rounded-md",
+        "flex min-w-0 flex-col gap-3.5 bg-surface px-[min(1.25rem,6.3vw)] py-4.5 neo-raised transition-colors",
+        featured ? "rounded-lg px-[min(1.375rem,6.9vw)] py-5" : "rounded-md",
         SPAN[span],
         className,
       )}

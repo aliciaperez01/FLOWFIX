@@ -109,7 +109,7 @@ function ClientForm({ client, onSuccess }: { client?: ClientRow; onSuccess: () =
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {FIELDS.map((field) => {
           const id = `${idPrefix}-${field.name}`;
           const error = state.fieldErrors[field.name];

@@ -25,7 +25,7 @@ export function MfaShell({
       tabIndex={-1}
       className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-12 outline-none"
     >
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-md bg-panel p-8 neo-raised">
+      <div className="flex w-full max-w-sm flex-col gap-6 rounded-md bg-panel p-[min(2rem,10vw)] neo-raised">
         <div className="flex flex-col gap-1.5">
           <p className="flex items-center gap-2 text-lg text-text-strong">
             <BrandMark className="size-7" />

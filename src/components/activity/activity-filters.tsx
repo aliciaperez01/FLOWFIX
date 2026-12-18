@@ -6,7 +6,7 @@ import { ENTITY_TYPE_LABEL } from "@/lib/activity/summary";
 /*
  * Filtros del registro (F-ACT-1) como formulario GET: se pueden compartir y
  * funcionan sin JavaScript. Al filtrar (o quitar un filtro) se vuelve a la
- * primera página.
+ * primera página. Columnas según el ancho del formulario en rem (@container).
  */
 export function ActivityFilters({
   filters,
@@ -27,13 +27,14 @@ export function ActivityFilters({
   if (filters.to) active.push({ key: "to", label: "Hasta", value: formatFilterDay(filters.to), param: filters.to });
 
   return (
+    <div className="@container">
     <FilterBar
       action="/activity"
       label="Filtrar actividad"
       submitLabel="Filtrar"
       active={active}
-      fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
-      submitClassName="justify-self-end sm:col-span-2 lg:col-span-1"
+      fieldsClassName="grid @min-[24rem]:grid-cols-2 @min-[46rem]:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
+      submitClassName="justify-self-end @min-[24rem]:col-span-2 @min-[46rem]:col-span-1"
       collapsible
     >
       <FilterField id="activity-type" label="Tipo de elemento">
@@ -63,5 +64,6 @@ export function ActivityFilters({
         <FilterDate id="activity-to" name="to" defaultValue={filters.to} />
       </FilterField>
     </FilterBar>
+    </div>
   );
 }

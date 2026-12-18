@@ -72,25 +72,25 @@ export function QuotesList({
         {quotes.map((item) => (
           <CompactRow
             key={item.id}
-            className="grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,2fr)_7rem_minmax(0,8rem)_6rem]"
+            className="grid-cols-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:grid-cols-[minmax(0,2fr)_7rem_minmax(0,8rem)_6rem]"
           >
             <div className="min-w-0">
               <RowTrigger text={item.code} onOpen={(trigger) => dialog.open(item.id, trigger)} className="font-mono" />
               <RowMeta>{item.client_name}</RowMeta>
             </div>
-            <span className="flex flex-col items-end gap-0.5 justify-self-end md:block md:justify-self-start">
+            <span className="flex flex-col gap-0.5 @min-[13rem]:items-end @min-[13rem]:justify-self-end @min-[30rem]:block @min-[30rem]:justify-self-start">
               <QuoteStatusBadge status={item.status} />
               {/* En móvil el total va bajo el estado (el texto secundario se recorta). */}
-              <span className="text-xs font-medium text-text-strong tabular-nums md:hidden">
+              <span className="text-xs font-medium text-text-strong tabular-nums @min-[30rem]:hidden">
                 <span className="sr-only">Total: </span>
                 {formatMoney(item.amounts.total_cents)}
               </span>
             </span>
-            <span className="hidden text-right text-sm font-medium text-text-strong tabular-nums md:block">
+            <span className="hidden text-right text-sm font-medium text-text-strong tabular-nums @min-[30rem]:block">
               <span className="sr-only">Total: </span>
               {formatMoney(item.amounts.total_cents)}
             </span>
-            <span className="hidden text-right text-xs text-muted-foreground tabular-nums md:block">
+            <span className="hidden text-right text-xs text-muted-foreground tabular-nums @min-[30rem]:block">
               <span className="sr-only">Creado el </span>
               {formatDate(item.created_at)}
             </span>

@@ -30,7 +30,7 @@ export function DayHeader({ day }: { day: BoardDay }) {
         </span>
       </div>
       {total > 0 ? (
-        <div className="flex items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-x-2 px-1">
           <span aria-hidden="true" className="h-1 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <span
               className="block h-full bg-[linear-gradient(90deg,var(--struct),var(--accent))]"
