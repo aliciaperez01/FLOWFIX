@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { SEED_ADMIN_TOTP_SECRET, totp } from "../totp";
+import { withTotpLock } from "./totp-lock";
 
 type LocalEnv = { url: string; anonKey: string; serviceKey: string };
 
@@ -46,16 +47,28 @@ export function serviceClient(): SupabaseClient {
 }
 
 export const SEED_PASSWORD = "flow-dev-123";
+const SEED_ADMIN_EMAIL = "admin@flow.local"; // único usuario del seed con TOTP
 
 /*
  * Sesión con contraseña. RN-14 (#101): si el usuario tiene un factor TOTP verificado, completa el
  * segundo paso (sesión aal2) con su secreto (por defecto, el del admin del seed). `aal1: true` deja
- * la sesión solo con contraseña.
+ * la sesión solo con contraseña. Los logins con TOTP del mismo usuario van de uno en uno (#121).
  */
 export async function signIn(
   email: string,
   password = SEED_PASSWORD,
   opts: { aal1?: boolean; totpSecret?: string } = {},
+): Promise<SupabaseClient> {
+  const usesTotp = !opts.aal1 && (email === SEED_ADMIN_EMAIL || opts.totpSecret !== undefined);
+  return usesTotp
+    ? withTotpLock(email, () => signInUnlocked(email, password, opts))
+    : signInUnlocked(email, password, opts);
+}
+
+async function signInUnlocked(
+  email: string,
+  password: string,
+  opts: { aal1?: boolean; totpSecret?: string },
 ): Promise<SupabaseClient> {
   // Supabase Auth, al verificar un factor, invalida las sesiones aal1 del mismo usuario: si otro
   // archivo en paralelo completa su MFA entre nuestra contraseña y nuestro código, se repite el login.
