@@ -299,14 +299,14 @@ Por capas, cada mecanismo para lo suyo. No hay clase `AppError` ni catálogo glo
 
 | Capa | Mecanismo | Qué hace |
 |---|---|---|
-| Petición | `src/proxy.ts` | Solo refresca la sesión y manda a `/login` sin sesión. No captura errores. |
-| Autenticación / permisos | `requireRole` + RLS | Sin sesión → `/login`; rol ajeno → su área; recurso ajeno → `notFound()` (no se revela que existe). |
+| Petición | `src/proxy.ts` | Solo refresca la sesión y manda a `/login` sin sesión. Si Supabase Auth no responde (red o 5xx), deja pasar la petición: decide el guard de la página (#121). |
+| Autenticación / permisos | `requireRole` + RLS | Sin sesión → `/login`; rol ajeno → su área; recurso ajeno → `notFound()` (no se revela que existe). Si no se puede comprobar la sesión o el perfil (red o 5xx), el guard lanza → página de error con «Reintentar»; nunca da acceso (#121). |
 | Validación | Zod en `src/lib/validation/*` | Mismo esquema en servidor; errores por campo junto al campo, valores conservados. |
 | Server Actions | Estado serializable `{ status, message, … }` | Errores esperados → mensaje en español dentro del diálogo; nunca el texto de la BD. |
-| Base de datos | `src/lib/errors/db.ts` → `classifyDbError` | Única traducción de códigos: `42501` forbidden, `P0002`/`PGRST116` not_found, `23505` conflict, `23514`/`P0001` rule, fallo de fetch network, resto unknown. Cada módulo mapea la categoría a su mensaje (los detalles de regla, como RN-01, siguen en su módulo). |
+| Base de datos | `src/lib/errors/db.ts` → `classifyDbError` | Única traducción de códigos: `42501` forbidden, `P0002`/`PGRST116` not_found, `23505` conflict, `23514`/`P0001` rule, fallo de fetch network (un `TypeError` del propio código no lo es), resto unknown. Cada módulo mapea la categoría a su mensaje (los detalles de regla, como RN-01, siguen en su módulo). |
 | Carga de páginas | `queries.ts` lanza → `error.tsx` | `error.tsx` en `(admin)` y `(technician)` (dentro del menú) y en la raíz; `global-error.tsx` si falla el layout raíz. Mensaje en español, «Reintentar» (`retry()`), código de referencia = `digest`. |
 | No encontrado | `notFound()` → `not-found.tsx` | 404 propio en español. En rutas dinámicas (`/work-orders/[id]`, `/my-orders/[id]`) la respuesta es HTTP 200 con `noindex`: con Cache Components la shell prerenderizada sale antes de comprobar la petición (docs de Next: streaming «The HTTP contract»). Un 404 real exigiría consultar en Proxy; aceptado como limitación (#43). |
-| Registro | `src/lib/errors/log.ts` → `logServerError(operation, error, context?)` + `instrumentation.ts` (`onRequestError`) | Una línea JSON: categoría `FLOW_AUTH|VAL|RES|DB|NET|SYS`, operación, código PG, constraint, `digest`, fecha. En producción sin `message`/`details`/`hint` (pueden llevar datos); en desarrollo, completo. Nunca contraseñas, tokens, cookies, emails ni contenido de formularios. Ningún error se descarta sin registrarse. |
+| Registro | `src/lib/errors/log.ts` → `logServerError(operation, error, context?)` + `instrumentation.ts` (`onRequestError`) | Una línea JSON: categoría `FLOW_AUTH|VAL|RES|DB|NET|SYS`, operación, código PG, constraint, `digest`, fecha. Nivel `warn` para lo esperado (`conflict` y `rule`, categoría `FLOW_VAL`); el resto, `error`. En producción sin `message`/`details`/`hint` (pueden llevar datos); en desarrollo, completo. Nunca contraseñas, tokens, cookies, emails ni contenido de formularios. Ningún error se descarta sin registrarse. |
 
 - Lista vacía ≠ error: el estado vacío se muestra como hasta ahora.
 - `src/lib/errors/*` es `server-only`; los componentes de error son cliente y solo leen `digest`.

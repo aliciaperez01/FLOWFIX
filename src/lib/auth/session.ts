@@ -2,8 +2,12 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { logServerError } from "@/lib/errors/log";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, mfaPathFor, type Role } from "./roles";
+import { isAuthUnavailable } from "./unavailable";
+
+const SESSION_CHECK_ERROR = "No se pudo comprobar la sesión.";
 
 export type CurrentUser = {
   id: string;
@@ -23,7 +27,8 @@ export type CurrentUser = {
 /*
  * Usuario actual con su rol leído en servidor desde `profiles` (RN-05).
  * Nunca se confía en datos del cliente. Devuelve null si no hay sesión
- * válida, no hay perfil o el perfil está dado de baja.
+ * válida, no hay perfil o el perfil está dado de baja. Si no se puede comprobar
+ * (Supabase caído), lanza: la página de error ofrece reintentar.
  * `cache` de React: una sola lectura por petición.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -34,16 +39,24 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // getUser() valida el token contra Supabase Auth: detecta sesiones revocadas
   // (cierre de sesión) aunque el JWT aún no haya caducado. getClaims no lo hace.
   const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (isAuthUnavailable(authError)) {
+    logServerError("auth.get_user", authError);
+    throw new Error(SESSION_CHECK_ERROR);
+  }
   const authUser = authError ? undefined : auth?.user;
   if (!authUser) return null;
 
   // El perfil propio se lee también con sesión aal1 (política profiles_select: id = auth.uid()).
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("id, full_name, role, is_active, is_demo")
     .eq("id", authUser.id)
     .maybeSingle();
 
+  if (profileError) {
+    logServerError("auth.get_profile", profileError);
+    throw new Error(SESSION_CHECK_ERROR);
+  }
   if (!profile || !profile.is_active) return null;
 
   const hasVerifiedTotp = (authUser.factors ?? []).some(
