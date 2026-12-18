@@ -77,6 +77,6 @@ Una unidad se valida con los cuatro en verde.
 
 ## Estado
 
-Fase 1 completa: base técnica (#1), estructura (#3), identidad visual (#5, #7), base de datos con RLS (#9) y autenticación por rol (#11). Siguiente fase: pendiente de instrucciones (módulos de negocio de SPEC §3).
+Todos los módulos de SPEC §3 implementados y desplegados (Vercel + Supabase), auditoría de seguridad cerrada (epic #82: límite de peticiones, MFA de admins, cabeceras y CSP, ZAP). En curso: epic #116 (auditoría final, rendimiento, limpieza, accesibilidad, robustez y panel Bento del técnico en escritorio).
 Guards: `requireRole` en cada página, Server Action y acceso a datos (ARCHITECTURE §3).
 Decisiones confirmadas: bajas lógicas y cancelación (sin borrado físico), el técnico no cancela, solo el admin da de alta usuarios.

@@ -87,7 +87,7 @@ Ambos scripts leen la URL y la clave `service_role` de variables de entorno de l
 
 ## 5. Repositorio
 
-Privado, con acceso para el profesorado (decisión 15-dic): *Settings › Collaborators › Add people*, rol **Read**, nunca Write: escribir en el repo permitiría colar comentarios o instrucciones que los agentes leen como contexto (S8, #111). Comprobar que `claude/`, `.claude/settings.local.json` y los `.env*` reales no están versionados.
+**Público** desde la entrega (decisión 18-dic, #124): se entrega el repositorio original con su historial, Issues y PRs. Antes de abrirlo se auditó el historial completo (sin claves; las previews de Vercel siguen protegidas por SSO). Al hacerlo público: activar *Settings › Code security › Secret scanning* y *Push protection*. Solo Alicia tiene escritura; colaboradores, si los hay, con rol **Read**, nunca Write: escribir en el repo permitiría colar comentarios o instrucciones que los agentes leen como contexto (S8, #111). Comprobar que `claude/`, `.claude/settings.local.json` y los archivos de entorno reales no están versionados.
 
 ## 6. Pausa del plan gratuito
 
@@ -116,10 +116,9 @@ Estado a 18-dic (auditoría #117): las casillas marcadas se han comprobado; repe
 - [ ] Copia de esquema y datos (`supabase db dump --remote` y `--data-only`) del día de la entrega.
 
 **Repositorios**
-- [ ] Repositorio privado: profesorado con rol **Read** (§5).
-- [x] Repositorio público `flowfix-demo`: un solo commit con correo *noreply*, sin secretos ni `claude/`, README con los 3 agentes (#124).
-- [ ] `flowfix-demo` actualizado con el `main` final si hubo cambios después del 17-dic: volver a copiar con `git archive`, quitar el keep-alive y conservar el README público.
-- [x] Tabla «Demo» del README público con los correos de prueba; contraseñas entregadas aparte.
+- [ ] Repositorio `FLOWFIX` público, con Secret scanning y Push protection activados (§5).
+- [x] README con los 3 agentes, local, esquema/RLS y tabla «Demo» con los correos de prueba; contraseñas entregadas aparte (#124).
+- [ ] `flowfix-demo` (copia limpia del 17-dic) archivado o borrado para que no haya dos versiones.
 
 ## 8. Mantenimiento: fotos huérfanas
 
