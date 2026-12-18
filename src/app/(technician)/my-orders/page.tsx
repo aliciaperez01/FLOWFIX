@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 
+import { MyOrdersBento } from "@/components/work-orders/my-orders-bento";
 import { MyOrdersList } from "@/components/work-orders/my-orders-list";
 import { MyOrdersViewFilter } from "@/components/work-orders/my-orders-view-filter";
 import { ListHeader } from "@/components/flow/list-header";
 import { requireRole } from "@/lib/auth/session";
 import { parseMyOrdersView, type MyOrdersView } from "@/lib/validation/work-orders";
+import { zonedTodayKey } from "@/lib/work-orders/dates";
+import { groupMyOrders } from "@/lib/work-orders/my-orders-groups";
 import { listMyWorkOrders } from "@/lib/work-orders/queries";
 
 /* El título también va tras el guard: si fuera estático, saldría en el <head> para otros roles. */
@@ -36,11 +39,22 @@ export default async function MyOrdersPage({
   const view = parseMyOrdersView(await searchParams);
   const orders = await listMyWorkOrders(view);
 
+  const list = <MyOrdersList orders={orders} emptyMessage={EMPTY_MESSAGE[view]} />;
+
   return (
     <div className="flex flex-col gap-6">
       <ListHeader title="Tareas pendientes" summary={orders.length === 1 ? "1 orden" : `${orders.length} órdenes`} />
       <MyOrdersViewFilter view={view} />
-      <MyOrdersList orders={orders} emptyMessage={EMPTY_MESSAGE[view]} />
+      {view === "active" && orders.length > 0 ? (
+        <>
+          <div className="lg:hidden">{list}</div>
+          <div className="hidden lg:block">
+            <MyOrdersBento groups={groupMyOrders(orders, zonedTodayKey())} />
+          </div>
+        </>
+      ) : (
+        list
+      )}
     </div>
   );
 }
