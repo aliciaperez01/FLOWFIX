@@ -37,7 +37,7 @@ export type LineIssues = { service?: string; quantity?: string };
 let lineSeq = 0;
 const newKey = () => `line-${++lineSeq}`;
 
-export const emptyLine = (): EditorLine => ({ key: newKey(), service_id: "", quantity: "1" });
+const emptyLine = (): EditorLine => ({ key: newKey(), service_id: "", quantity: "1" });
 
 export function editorLinesFrom(rows: readonly QuoteLineRow[] | undefined, emptyWhenNone = false): EditorLine[] {
   if (!rows || rows.length === 0) return emptyWhenNone ? [] : [emptyLine()];
@@ -50,7 +50,7 @@ export function editorLinesFrom(rows: readonly QuoteLineRow[] | undefined, empty
 }
 
 /* Mismas reglas que el esquema del servidor: servicio elegido y cantidad > 0 con hasta 2 decimales. */
-export function lineIssues(line: EditorLine): LineIssues {
+function lineIssues(line: EditorLine): LineIssues {
   const issues: LineIssues = {};
   if (line.service_id === "") issues.service = "Elige un servicio";
   const quantity = parseDecimal(line.quantity);
@@ -59,7 +59,7 @@ export function lineIssues(line: EditorLine): LineIssues {
 }
 
 /* Línea guardada que conserva su precio: solo con keepPrices y si no ha cambiado de servicio. */
-export function frozenLine(line: EditorLine, keepPrices: boolean): QuoteLineRow | null {
+function frozenLine(line: EditorLine, keepPrices: boolean): QuoteLineRow | null {
   return keepPrices && line.saved && line.saved.service_id === line.service_id ? line.saved : null;
 }
 
@@ -92,7 +92,7 @@ export function computeLines(lines: readonly EditorLine[], byId: Map<string, Ser
   return { computed, totals };
 }
 
-export const lineFieldId = (uid: string, key: string, field: "service" | "quantity") => `${uid}-${field}-${key}`;
+const lineFieldId = (uid: string, key: string, field: "service" | "quantity") => `${uid}-${field}-${key}`;
 
 /*
  * Primer campo con error tras un intento de envío (o null). Así el formulario

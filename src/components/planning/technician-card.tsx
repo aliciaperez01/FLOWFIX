@@ -14,7 +14,7 @@ export const TECHNICIAN_STATE: Record<TechnicianState, { label: string; icon: Lu
   rest: { label: "Descanso", icon: Moon, className: "bg-line text-text-strong" },
 };
 
-export function TechnicianStateBadge({ state, className }: { state: TechnicianState; className?: string }) {
+function TechnicianStateBadge({ state, className }: { state: TechnicianState; className?: string }) {
   const { label, icon: Icon, className: tone } = TECHNICIAN_STATE[state];
   return (
     <span

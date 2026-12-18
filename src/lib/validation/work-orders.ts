@@ -81,7 +81,7 @@ export const workOrderCreateSchema = z
   })
   .refine(scheduleIsCoherent, { message: SCHEDULE_ERROR, path: ["scheduled_end"] });
 
-export type WorkOrderCreateInput = z.infer<typeof workOrderCreateSchema>;
+type WorkOrderCreateInput = z.infer<typeof workOrderCreateSchema>;
 export type WorkOrderField = keyof WorkOrderCreateInput;
 export const WORK_ORDER_UPDATE_FIELDS = [
   "title",
@@ -123,12 +123,12 @@ export type AssignableQuery = z.input<typeof assignableQuerySchema>;
 /* Filtros de la lista (F-OT-3): ?q=&status=&priority=&technician=&client=&from=&to= */
 /* ------------------------------------------------------------------ */
 
-export const WORK_ORDER_STATUS_FILTERS = ["all", ...WORK_ORDER_STATUSES] as const;
-export const WORK_ORDER_PRIORITY_FILTERS = ["all", ...WORK_ORDER_PRIORITIES] as const;
+const WORK_ORDER_STATUS_FILTERS = ["all", ...WORK_ORDER_STATUSES] as const;
+const WORK_ORDER_PRIORITY_FILTERS = ["all", ...WORK_ORDER_PRIORITIES] as const;
 
 const optionalDate = z.union([z.literal(""), z.iso.date()]).catch("");
 
-export const workOrderFiltersSchema = z.object({
+const workOrderFiltersSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   status: z.enum(WORK_ORDER_STATUS_FILTERS).catch("all"),
   priority: z.enum(WORK_ORDER_PRIORITY_FILTERS).catch("all"),
@@ -181,7 +181,7 @@ export function compareWorkOrders(
 /* ------------------------------------------------------------------ */
 
 /* Filtro de /my-orders: activas (asignadas y en curso), completadas o todas. */
-export const MY_ORDERS_VIEWS = ["active", "completed", "all"] as const;
+const MY_ORDERS_VIEWS = ["active", "completed", "all"] as const;
 export type MyOrdersView = (typeof MY_ORDERS_VIEWS)[number];
 
 export function parseMyOrdersView(params: Record<string, string | string[] | undefined>): MyOrdersView {

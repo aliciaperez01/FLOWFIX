@@ -31,7 +31,7 @@ import {
 
 type Values<F extends string> = Partial<Record<F, string>>;
 
-export type FormState<F extends string> = {
+type FormState<F extends string> = {
   status: "idle" | "error" | "success";
   message: string | null;
   fieldErrors: Partial<Record<F, string>>;

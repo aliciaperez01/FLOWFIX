@@ -8,7 +8,7 @@ const optionalText = (max: number, message: string) =>
     .max(max, message)
     .transform((value) => (value === "" ? null : value));
 
-export const USER_ROLES = ["admin", "technician"] as const;
+const USER_ROLES = ["admin", "technician"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 /*
@@ -51,7 +51,7 @@ export const userSchema = z.object({
   specialty: optionalText(100, "La especialidad no puede superar los 100 caracteres."),
 });
 
-export type UserInput = z.infer<typeof userSchema>;
+type UserInput = z.infer<typeof userSchema>;
 export type UserField = keyof UserInput;
 export const USER_FIELDS = [
   "full_name",
@@ -66,10 +66,10 @@ export const USER_FIELDS = [
 export const userIdSchema = z.guid();
 
 /* Filtros de la lista (?q=&status=): cualquier valor desconocido vuelve al valor por defecto. */
-export const USER_STATUS_FILTERS = ["active", "inactive", "all"] as const;
+const USER_STATUS_FILTERS = ["active", "inactive", "all"] as const;
 export type UserStatusFilter = (typeof USER_STATUS_FILTERS)[number];
 
-export const userFiltersSchema = z.object({
+const userFiltersSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   status: z.enum(USER_STATUS_FILTERS).catch("active"),
 });

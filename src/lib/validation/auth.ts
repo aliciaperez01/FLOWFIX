@@ -5,8 +5,6 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
-
 /* Código TOTP de 6 dígitos (RN-14). Se aceptan espacios al copiarlo de la app. */
 export const mfaCodeSchema = z.object({
   code: z

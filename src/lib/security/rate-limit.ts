@@ -27,12 +27,12 @@ export type RateLimitResult =
   /* La BD no respondió: cada llamador decide (el login falla de forma cerrada). */
   | { ok: false };
 
-export function sha256(value: string): string {
+function sha256(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 /* Email normalizado como en Supabase Auth (minúsculas, sin espacios). */
-export function normalizeEmail(email: string): string {
+function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 

@@ -4,7 +4,7 @@
  * navegador o el servidor: tabla, filtros y `datetime-local` de los formularios
  * (el servidor convierte la hora de pared a UTC, con horario de verano).
  */
-export const APP_TIME_ZONE = "Europe/Madrid";
+const APP_TIME_ZONE = "Europe/Madrid";
 
 /* Hora de pared de `timeZone` en ese instante, en sus partes. */
 function zonedParts(utcMs: number, timeZone: string) {

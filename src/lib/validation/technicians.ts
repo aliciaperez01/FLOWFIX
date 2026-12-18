@@ -23,7 +23,7 @@ export const technicianSchema = z.object({
   specialty: optionalText(100, "La especialidad no puede superar los 100 caracteres."),
 });
 
-export type TechnicianInput = z.infer<typeof technicianSchema>;
+type TechnicianInput = z.infer<typeof technicianSchema>;
 export type TechnicianField = keyof TechnicianInput;
 export const TECHNICIAN_FIELDS = [
   "full_name",
@@ -35,10 +35,9 @@ export const TECHNICIAN_FIELDS = [
 export const technicianIdSchema = z.guid();
 
 /* Filtros de la lista (?q=&status=): cualquier valor desconocido vuelve al valor por defecto. */
-export const TECHNICIAN_STATUS_FILTERS = ["active", "inactive", "all"] as const;
-export type TechnicianStatusFilter = (typeof TECHNICIAN_STATUS_FILTERS)[number];
+const TECHNICIAN_STATUS_FILTERS = ["active", "inactive", "all"] as const;
 
-export const technicianFiltersSchema = z.object({
+const technicianFiltersSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   status: z.enum(TECHNICIAN_STATUS_FILTERS).catch("active"),
 });

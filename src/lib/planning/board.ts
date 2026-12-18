@@ -15,7 +15,7 @@ import { weekDayKeys, type WeekColumn } from "@/lib/work-orders/dates";
  */
 
 export type PlanningView = "day" | "week" | "technician";
-export const PLANNING_VIEWS: readonly PlanningView[] = ["day", "week", "technician"];
+const PLANNING_VIEWS: readonly PlanningView[] = ["day", "week", "technician"];
 
 export function parseViewParam(value: string | string[] | undefined): PlanningView {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -84,7 +84,7 @@ export type DayRow = { row: PlanningRow; orders: PlanningEntry[]; slots: Slot[];
 export type DayPlan = { date: string; today: string; rows: DayRow[] };
 
 export type TechnicianCell = { date: string; orders: PlanningEntry[]; slots: Slot[]; shift: ShiftKind | null };
-export type TechnicianRow = { row: PlanningRow; cells: TechnicianCell[] };
+type TechnicianRow = { row: PlanningRow; cells: TechnicianCell[] };
 export type TechnicianPlan = {
   monday: string;
   today: string;
@@ -144,7 +144,7 @@ export function technicianShiftOn(technician: PlanningTechnician, date: string):
  * Estado en `reference` con sus entradas de ese día (`entries`). Si es hoy,
  * trabaja si tiene una en curso o una asignada cuyo intervalo contiene `now`.
  */
-export function technicianState(
+function technicianState(
   technician: PlanningTechnician,
   reference: string,
   today: string,

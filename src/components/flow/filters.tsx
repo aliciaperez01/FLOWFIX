@@ -136,7 +136,7 @@ function ActiveFilters({ action, active }: { action: string; active: readonly Ac
 }
 
 /* Chip de filtro activo: enlace que quita ese filtro. */
-export function FilterChip({ href, label, value }: { href: string; label: string; value: string }) {
+function FilterChip({ href, label, value }: { href: string; label: string; value: string }) {
   return (
     <Link
       href={href}
