@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState, type RefObject } from "react";
 import { AlertCircle, Play } from "lucide-react";
 
 import { useAnnounce } from "@/components/flow/action-announcer";
@@ -21,26 +21,57 @@ const initialState: WorkOrderActionState = { status: "idle", message: null };
 
 type StartOrder = { id: string; code: string; title: string };
 
-/* Iniciar con confirmación (F-OT-5): `assigned → in_progress`. Botón grande para campo. */
-export function WorkOrderStartDialog({ order }: { order: StartOrder }) {
+/*
+ * Iniciar con confirmación (F-OT-5): `assigned → in_progress`. Botón grande para campo; `compact`, para las filas del panel de escritorio.
+ * `focusAfterStart`: destino del foco al iniciar, si el botón desaparece con su fila.
+ */
+export function WorkOrderStartDialog({
+  order,
+  compact = false,
+  focusAfterStart,
+}: {
+  order: StartOrder;
+  compact?: boolean;
+  focusAfterStart?: RefObject<HTMLElement | null>;
+}) {
   const [open, setOpen] = useState(false);
+  const started = useRef(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="lg" className="h-12 w-full text-base sm:w-auto">
-          <Play aria-hidden="true" />
-          Iniciar orden
-        </Button>
+        {compact ? (
+          <Button size="sm">
+            <Play aria-hidden="true" />
+            Iniciar<span className="sr-only"> {order.code}</span>
+          </Button>
+        ) : (
+          <Button size="lg" className="h-12 w-full text-base sm:w-auto">
+            <Play aria-hidden="true" />
+            Iniciar orden
+          </Button>
+        )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (!started.current || !focusAfterStart?.current) return;
+          event.preventDefault();
+          focusAfterStart.current.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>¿Iniciar la orden {order.code}?</DialogTitle>
           <DialogDescription>
             «{order.title}» pasará a «En curso» y se registrará la hora de inicio.
           </DialogDescription>
         </DialogHeader>
-        <StartForm order={order} onSuccess={() => setOpen(false)} />
+        <StartForm
+          order={order}
+          onSuccess={() => {
+            started.current = true;
+            setOpen(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
