@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { WeekBoard } from "@/components/dashboard/week-board";
 import { DayPlanView } from "@/components/planning/day-plan";
 import { ExpandableRowsProvider } from "@/components/planning/planning-rows";
-import { PlanningStateFilter, PlanningViewSwitch } from "@/components/planning/planning-toolbar";
+import { PlanningStateFilter } from "@/components/planning/planning-state-filter";
+import { PlanningViewSwitch } from "@/components/planning/planning-toolbar";
 import { TechnicianPlanView } from "@/components/planning/technician-plan";
 import { WorkloadChartCard } from "@/components/planning/workload-chart";
 import { requireRole } from "@/lib/auth/session";
@@ -143,7 +144,7 @@ export default async function PlanningPage({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold text-text-strong">Planificación</h1>
+        <h1 className="text-2xl font-semibold text-text-strong">Planifica<wbr />ción</h1>
         <p className="text-sm text-muted-foreground">
           Órdenes programadas por día, semana y técnico, con los huecos libres dentro del turno de cada técnico.
         </p>

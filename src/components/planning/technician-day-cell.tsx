@@ -101,8 +101,8 @@ export function TechnicianDayCell({
         ) : (
           <ul aria-label="Órdenes del día" className="flex flex-col gap-1.5">
             {cell.orders.map((order) => (
-              <li key={order.id} className="h-7">
-                <PlanOrderCard order={order} className="h-full text-xs" />
+              <li key={order.id} className="flex min-h-7">
+                <PlanOrderCard order={order} wrap className="w-full py-0.5 text-xs" />
               </li>
             ))}
           </ul>
@@ -110,8 +110,8 @@ export function TechnicianDayCell({
         {cell.slots.length > 0 ? (
           <ul aria-label="Huecos libres" className="flex flex-wrap gap-1.5">
             {cell.slots.map((slot) => (
-              <li key={slot.start} className="h-6">
-                <FreeSlot slot={slot} className="h-full" />
+              <li key={slot.start} className="flex min-h-6 max-w-full">
+                <FreeSlot slot={slot} wrap />
               </li>
             ))}
           </ul>

@@ -49,14 +49,17 @@ export function InProcessTag({ className }: { className?: string }) {
 /*
  * Barra de orden de una línea: franja de prioridad, hora y cliente recortados.
  * Urgentes con borde rojo. Tooltip nativo con la descripción completa.
+ * `wrap` (diálogos): nada se recorta; lo que no cabe baja de línea.
  */
 export function PlanOrderCard({
   order,
   className,
   dense = false,
+  wrap = false,
 }: {
   order: PlanningEntry;
   className?: string;
+  wrap?: boolean;
   /* Solo hora (el cliente queda en el tooltip y en la descripción). */
   dense?: boolean;
 }) {
@@ -72,18 +75,22 @@ export function PlanOrderCard({
       data-continued={order.continued || undefined}
       className={cn(
         "flex min-w-0 items-center gap-1 overflow-hidden rounded-xs border-l-[3px] border-(--p) bg-panel pr-1.5 pl-1.5 text-[0.6875rem] leading-4 whitespace-nowrap transition-colors hover:bg-hover-row",
+        wrap && "flex-wrap overflow-visible px-[min(0.375rem,1.5vw)] whitespace-normal",
         PRIORITY_VAR[order.priority],
         urgent &&
           "bg-[color-mix(in_srgb,var(--p-urgent)_12%,var(--panel))] outline-2 -outline-offset-2 outline-p-urgent hover:bg-[color-mix(in_srgb,var(--p-urgent)_18%,var(--panel))]",
         className,
       )}
     >
-      {order.continued ? <InProcessTag /> : null}
-      <span aria-hidden="true" className="shrink-0 font-mono text-[0.625rem] text-muted-foreground tabular-nums">
+      {order.continued ? <InProcessTag className={wrap ? "px-1" : undefined} /> : null}
+      <span
+        aria-hidden="true"
+        className={cn("font-mono text-[0.625rem] text-muted-foreground tabular-nums", !wrap && "shrink-0")}
+      >
         {entryTime(order)}
       </span>
       {dense ? null : (
-        <span aria-hidden="true" className="min-w-0 truncate font-semibold text-text-strong">
+        <span aria-hidden="true" className={cn("min-w-0 font-semibold text-text-strong", wrap ? "wrap-anywhere" : "truncate")}>
           {order.client_name}
         </span>
       )}
@@ -93,18 +100,19 @@ export function PlanOrderCard({
 }
 
 /* Hueco libre (≥ 1 h) con borde discontinuo. */
-export function FreeSlot({ slot, className }: { slot: Slot; className?: string }) {
+export function FreeSlot({ slot, className, wrap = false }: { slot: Slot; className?: string; wrap?: boolean }) {
   const range = timeRange(slot.start, slot.end);
   return (
     <span
       title={`Libre ${range}`}
       className={cn(
         "flex min-w-0 items-center gap-1 overflow-hidden rounded-xs border border-dashed border-line-strong px-1.5 text-[0.625rem] leading-4 whitespace-nowrap text-muted-foreground",
+        wrap && "flex-wrap overflow-visible",
         className,
       )}
     >
       <span className="font-semibold">Libre</span>
-      <span className="truncate font-mono tabular-nums">{range}</span>
+      <span className={cn("font-mono tabular-nums", !wrap && "truncate")}>{range}</span>
     </span>
   );
 }
@@ -146,7 +154,7 @@ export function OutsideOrders({
       <span className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground">Fuera de horario:</span>
       <ul className="flex min-w-0 gap-1">
         {outside.slice(0, max).map((order) => (
-          <li key={order.id} className="h-5 w-36 min-w-0 shrink">
+          <li key={order.id} className="h-6 w-36 min-w-0 shrink">
             <PlanOrderCard order={order} className="h-full" />
           </li>
         ))}
@@ -207,7 +215,10 @@ export function PlanTimeline({
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-1 rounded-sm p-1 neo-inset", className)}>
-      <div className="relative" style={{ height: `${count * laneRem}rem` }}>
+      <div
+        className="relative"
+        style={{ height: `${count * laneRem}rem` }}
+      >
         {/* Una línea por hora; en las celdas estrechas (`dense`), cada 3 h. */}
         {AXIS_HOURS.slice(1, -1)
           .filter((hour) => !dense || (hour - AXIS.startHour) % 3 === 0)
