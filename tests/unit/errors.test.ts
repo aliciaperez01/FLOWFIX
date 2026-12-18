@@ -38,6 +38,11 @@ describe("classifyDbError (criterio 3)", () => {
     expect(classifyDbError({ code: "22P02", message: "invalid input" })).toBe("unknown");
     expect(classifyDbError(null)).toBe("unknown");
   });
+
+  it("#121: un TypeError propio es unknown; con causa de red, network", () => {
+    expect(classifyDbError(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe("unknown");
+    expect(classifyDbError(new TypeError("terminated", { cause: { code: "ECONNRESET" } }))).toBe("network");
+  });
 });
 
 describe("logServerError (criterio 4)", () => {
@@ -48,13 +53,17 @@ describe("logServerError (criterio 4)", () => {
     hint: "pista-secreta",
   };
   const context = { clientId: "c1", password: "p", accessToken: "t", email: "a@b.c", cookie: "k", apiKey: "s" };
+  // conflict y rule se registran con console.warn; el resto, con console.error (#121).
   let spy: ReturnType<typeof vi.spyOn>;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
     spy.mockRestore();
+    errorSpy.mockRestore();
     vi.unstubAllEnvs();
   });
 
@@ -78,6 +87,22 @@ describe("logServerError (criterio 4)", () => {
     expect(entry.message).toBe(error.message);
     expect(entry.context).toEqual({ clientId: "c1" });
   });
+
+  it("#121: conflict y rule → warn; el resto, incluido forbidden → error", () => {
+    const cases = [
+      ["23505", "warn"], ["23514", "warn"], ["P0001", "warn"],
+      ["42501", "error"], ["P0002", "error"], ["22P02", "error"],
+    ] as const;
+    for (const [code, level] of cases) {
+      spy.mockClear();
+      errorSpy.mockClear();
+      logServerError("op", { code });
+      const [used, unused] = level === "warn" ? [spy, errorSpy] : [errorSpy, spy];
+      expect(used, code).toHaveBeenCalledTimes(1);
+      expect(unused, code).not.toHaveBeenCalled();
+      expect(JSON.parse(String(used.mock.calls[0][0])).level, code).toBe(level);
+    }
+  });
 });
 
 describe("usuarios: SELF_BLOCK solo con 23514 (criterio 5)", () => {
@@ -88,7 +113,7 @@ describe("usuarios: SELF_BLOCK solo con 23514 (criterio 5)", () => {
     return fd;
   };
 
-  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+  beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => {}));
   afterEach(() => vi.restoreAllMocks());
 
   it("23514 → autobloqueo; P0001 → mensaje genérico", async () => {
