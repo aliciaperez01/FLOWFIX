@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoWithSystemTheme, THEMES, passMfa } from "./helpers";
+import { gotoWithSystemTheme, THEMES, passMfa, waitForHydration } from "./helpers";
 import { resetRateLimits } from "./rate-limits";
 
 /* Issue #11 — Autenticación (SPEC F-AUTH-1…3, RN-05). Usuarios de supabase/seed.sql (solo local). */
@@ -104,6 +104,40 @@ test("CA-5: cerrar sesión invalida la sesión y vuelve a /login", async ({ page
   await replayPage.goto("/my-orders");
   await expect(replayPage, "cookies anteriores al cierre").toHaveURL(/\/login$/);
   await replay.close();
+});
+
+/* §6.4 «Ver contraseña» (Issue #132). */
+test("ver contraseña: oculta al empezar y tras un error; con teclado cambia icono y nombre, conserva lo escrito y no envía", async ({ page }) => {
+  await page.goto("/login");
+  await waitForHydration(page);
+  let posts = 0;
+  page.on("request", (request) => { if (request.method() === "POST") posts++; });
+  const input = page.getByLabel("Contraseña");
+  const show = page.getByRole("button", { name: "Ver contraseña", exact: true });
+  const hide = page.getByRole("button", { name: "Ocultar contraseña", exact: true });
+
+  await page.getByLabel("Email").fill("no-existe@flow.local");
+  await input.fill("contrasena-erronea");
+  await expect(input).toHaveAttribute("type", "password");
+  const hiddenIcon = await show.locator("svg").innerHTML();
+  await input.press("Tab");
+  await expect(show).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveAttribute("type", "text");
+  await expect(hide).toBeFocused();
+  expect(await hide.locator("svg").innerHTML()).not.toBe(hiddenIcon);
+  await page.keyboard.press("Space");
+  await expect(input).toHaveAttribute("type", "password");
+  await page.keyboard.press("Space");
+  await expect(input).toHaveAttribute("type", "text");
+  await expect(input).toHaveValue("contrasena-erronea");
+  expect(posts, "el botón no envía el formulario").toBe(0);
+
+  // Se envía con la contraseña a la vista: tras el error vuelve a estar oculta.
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: GENERIC_ERROR })).toBeVisible();
+  await expect(input).toHaveAttribute("type", "password");
+  await expect(show).toBeVisible();
 });
 
 test("CA-6: /login sin violaciones de axe en claro y oscuro", async ({ page }) => {
