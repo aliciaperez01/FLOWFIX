@@ -75,7 +75,6 @@ describe("Issue #42 · carga de trabajo (criterios 1 y 2)", () => {
     expect(chart.bars.map((b) => b.counts.in_progress)).toEqual([1, 1, 1, 0, 0, 0, 0]);
     expect(chart.bars.map((b) => b.counts.assigned)).toEqual([0, 0, 0, 0, 1, 1, 0]);
     expect(chart.bars[0].isToday).toBe(true);
-    expect(chart.weekend).toBe(0);
     // Cada columna = órdenes del calendario ese día.
     plan.days.forEach((day, i) => {
       const n = plan.rows.reduce((acc, r) => acc + r.cells[i].orders.length, 0);

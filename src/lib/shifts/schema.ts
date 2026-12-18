@@ -59,5 +59,4 @@ export const shiftExceptionSchema = z
     reason: value.reason === "" ? null : value.reason,
   }));
 
-export type ShiftExceptionInput = z.infer<typeof shiftExceptionSchema>;
 export type ShiftExceptionField = "date" | "kind" | "shift" | "reason";

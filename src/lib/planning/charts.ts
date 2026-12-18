@@ -20,7 +20,7 @@ import type { ShiftKind } from "@/lib/shifts/shifts";
 export const WORKLOAD_STATUSES = ["assigned", "in_progress", "completed"] as const;
 export type WorkloadStatus = (typeof WORKLOAD_STATUSES)[number];
 
-export type WorkloadBar = {
+type WorkloadBar = {
   key: string;
   label: string;
   isToday: boolean;
@@ -38,8 +38,6 @@ export type WorkloadChart = {
   total: number;
   /* Pendientes de asignar del rango (no van en ninguna columna). */
   pending: number;
-  /* Órdenes fuera de las columnas. Desde #65 las columnas son los 7 días: siempre 0. */
-  weekend: number;
 };
 
 const emptyCounts = (): Record<WorkloadStatus, number> => ({ assigned: 0, in_progress: 0, completed: 0 });
@@ -70,7 +68,7 @@ export function dayWorkload(plan: DayPlan, state: TechnicianState | null = null)
     ...technicians.map((row, index) => bar(row, index >= activeLimit)),
     ...inactive.map((row, index) => bar(row, index >= COLLAPSED_ROWS)),
   ];
-  return { by: "technician", bars, total: sum(bars), pending, weekend: 0 };
+  return { by: "technician", bars, total: sum(bars), pending };
 }
 
 /* Vistas Semana y Técnico: una columna por día, de lunes a domingo. */
@@ -83,13 +81,13 @@ export function weekWorkload(plan: TechnicianPlan): WorkloadChart {
     pending += dayPending;
     bars.push({ key: day.date, label: day.date, isToday: day.isToday, inactive: false, counts, total });
   });
-  return { by: "day", bars, total: sum(bars), pending, weekend: 0 };
+  return { by: "day", bars, total: sum(bars), pending };
 }
 
 const sum = (bars: readonly WorkloadBar[]) => bars.reduce((acc, bar) => acc + bar.total, 0);
 
 /* Une intervalos solapados (entrada sin ordenar). */
-export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
+function mergeIntervals(intervals: readonly Interval[]): Interval[] {
   const sorted = [...intervals].sort((a, b) => a.start - b.start);
   const merged: Interval[] = [];
   for (const interval of sorted) {
