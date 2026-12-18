@@ -30,13 +30,22 @@ function asErrorLike(error: unknown): DbErrorLike | null {
   return typeof error === "object" && error !== null ? (error as DbErrorLike) : null;
 }
 
-/* Fallo de red hacia Supabase: fetch rechazado (supabase-js lo envuelve con código vacío). */
+const NETWORK_TEXT =
+  /fetch failed|failed to fetch|TypeError: fetch|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|UND_ERR_/i;
+
+/*
+ * Fallo de red hacia Supabase: fetch rechazado (supabase-js lo envuelve con código
+ * vacío). Un TypeError de nuestro código no lo es: se mira el mensaje y la causa.
+ */
 function isNetworkError(error: unknown): boolean {
-  if (error instanceof TypeError) return true;
+  if (error instanceof TypeError) {
+    const cause = asErrorLike(error.cause);
+    return NETWORK_TEXT.test([error.message, cause?.code, cause?.message].filter(Boolean).join(" "));
+  }
   const e = asErrorLike(error);
   if (!e) return false;
   if (e.name === "AuthRetryableFetchError" || e.name === "FetchError") return true;
-  return !e.code && /fetch failed|TypeError: fetch|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/.test(e.message ?? "");
+  return !e.code && NETWORK_TEXT.test(e.message ?? "");
 }
 
 export function classifyDbError(error: unknown): DbErrorCategory {

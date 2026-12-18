@@ -40,6 +40,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Reservar los puertos de Supabase local (evita «address already in use»)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: npx supabase start
       - name: Exportar URL y claves de Supabase local (efímero, solo CI)
         run: |
@@ -58,5 +60,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Reservar los puertos de Supabase local (evita «address already in use»)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: npx supabase start
       - run: npm run test:integration

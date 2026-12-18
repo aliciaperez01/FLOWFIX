@@ -334,11 +334,14 @@ describe("ampliación #56", () => {
     for (const table of tables) expect(catalog.output, table).toMatch(new RegExp(`^\\s*${table}\\s*$`, "m"));
 
     // Vaciado real en una tabla hoja (sin CASCADE: no bloquea otras tablas en la batería paralela).
-    const before = (await service.from("quote_lines").select("*", { count: "exact", head: true })).count;
+    // Se comprueban líneas propias: otros archivos insertan en paralelo y el recuento global varía (#121).
+    const quote = await draftQuote();
+    const before = await snapshot("quotes", quote);
+    expect(before.lines).toHaveLength(1);
     const r = sqlAsServiceRole("truncate public.quote_lines");
     expect(r.ok, "TRUNCATE quote_lines debía fallar").toBe(false);
     expect(r.output).toContain("42501");
-    expect((await service.from("quote_lines").select("*", { count: "exact", head: true })).count).toBe(before);
+    expect(await snapshot("quotes", quote)).toEqual(before);
   });
 
   it("criterio 3: sent → accepted con orden de otro cliente: QUOTE_CLIENT_MISMATCH; del mismo cliente: permitido", async () => {

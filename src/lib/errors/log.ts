@@ -4,6 +4,7 @@ import { classifyDbError, type DbErrorLike } from "./db";
 
 /*
  * Registro de errores del servidor (ARCHITECTURE §8): una línea JSON por error.
+ * Nivel `warn` para lo esperado (FLOW_VAL: conflict y rule); el resto, `error`.
  * En producción no se incluyen `message`/`details`/`hint` (pueden llevar datos
  * de la fila o del formulario); en desarrollo, sí. El contexto admite solo
  * valores simples y descarta claves sensibles: nunca contraseñas, tokens,
@@ -53,9 +54,12 @@ export function logServerError(operation: string, error: unknown, context?: LogC
   const text = [e?.message, e?.details, e?.hint].filter(Boolean).join(" ");
   const isProduction = process.env.NODE_ENV === "production";
 
+  const category = categoryOf(error);
+  const level = category === "FLOW_VAL" ? "warn" : "error";
+
   const entry = {
-    level: "error",
-    category: categoryOf(error),
+    level,
+    category,
     operation,
     code: e?.code || undefined,
     constraint: constraintOf(text),
@@ -71,5 +75,5 @@ export function logServerError(operation: string, error: unknown, context?: LogC
         }),
   };
 
-  console.error(JSON.stringify(entry));
+  console[level](JSON.stringify(entry));
 }

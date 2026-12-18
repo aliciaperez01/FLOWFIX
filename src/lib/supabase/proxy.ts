@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { isAuthUnavailable } from "@/lib/auth/unavailable";
 import type { Database } from "@/types/supabase";
 import { supabaseEnv } from "./env";
 
@@ -13,7 +14,8 @@ function isPublic(pathname: string): boolean {
 
 /*
  * Refresca la sesión de Supabase (reescribe las cookies si el token rota) y
- * redirige a /login a quien no tiene sesión. No comprueba roles: eso lo hacen
+ * redirige a /login a quien no tiene sesión. Si Auth no responde, deja pasar:
+ * el guard de la página vuelve a comprobarla y nunca da acceso sin ella. No comprueba roles: eso lo hacen
  * los layouts de cada grupo y los guards de las Server Actions (src/lib/auth).
  */
 export async function updateSession(request: NextRequest) {
@@ -37,10 +39,10 @@ export async function updateSession(request: NextRequest) {
   });
 
   // No meter código entre la creación del cliente y getClaims (lo exige @supabase/ssr).
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const hasSession = Boolean(data?.claims?.sub);
 
-  if (!hasSession && !isPublic(request.nextUrl.pathname)) {
+  if (!hasSession && !isAuthUnavailable(error) && !isPublic(request.nextUrl.pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
