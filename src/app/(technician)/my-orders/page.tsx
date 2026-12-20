@@ -26,7 +26,7 @@ const EMPTY_MESSAGE: Record<MyOrdersView, string> = {
 };
 
 /*
- * Órdenes del técnico (F-OT-4): activas por defecto, urgentes primero.
+ * Órdenes del técnico (F-OT-4): activas por defecto; orden de la lista en §6.3.
  * Guard en la página además del layout (el layout no impide que la página se
  * renderice); la consulta lo vuelve a comprobar y la RLS es la última barrera.
  */

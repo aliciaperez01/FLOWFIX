@@ -6,6 +6,7 @@ import {
   WORK_ORDER_STATUSES,
   WORK_ORDER_TYPES,
   type WorkOrderPriority,
+  type WorkOrderStatus,
 } from "@/types/work-order";
 
 /* z.guid y no z.uuid: los ids del seed no siguen la variante RFC 4122. */
@@ -158,20 +159,33 @@ export function parseWorkOrderFilters(
   });
 }
 
+type SortableWorkOrder = {
+  status: WorkOrderStatus;
+  priority: WorkOrderPriority;
+  scheduled_start: string | null;
+  code: string;
+};
+
+const isClosed = (status: WorkOrderStatus) => status === "completed" || status === "cancelled";
+
 /*
- * Orden de la tabla (§6.3): urgentes primero; después por inicio planificado
- * (las que no tienen fecha, al final) y por código.
+ * Orden de las listas de órdenes (§6.3): abiertas primero (urgentes primero y
+ * por inicio planificado ascendente) y después las cerradas, de más reciente a
+ * más antigua, sin adelantar urgentes. Sin fecha, al final de cada bloque; a
+ * igualdad, por código.
  */
-export function compareWorkOrders(
-  a: { priority: WorkOrderPriority; scheduled_start: string | null; code: string },
-  b: { priority: WorkOrderPriority; scheduled_start: string | null; code: string },
-): number {
-  const urgent = Number(b.priority === "urgent") - Number(a.priority === "urgent");
-  if (urgent !== 0) return urgent;
+export function compareWorkOrders(a: SortableWorkOrder, b: SortableWorkOrder): number {
+  const closed = isClosed(a.status);
+  if (closed !== isClosed(b.status)) return closed ? 1 : -1;
+  if (!closed) {
+    const urgent = Number(b.priority === "urgent") - Number(a.priority === "urgent");
+    if (urgent !== 0) return urgent;
+  }
   if (a.scheduled_start !== b.scheduled_start) {
     if (!a.scheduled_start) return 1;
     if (!b.scheduled_start) return -1;
-    return new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime();
+    const diff = new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime();
+    if (diff !== 0) return closed ? -diff : diff;
   }
   return a.code.localeCompare(b.code);
 }

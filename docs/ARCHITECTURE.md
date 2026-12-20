@@ -221,7 +221,9 @@ Nunca valores sueltos en componentes: siempre tokens o utilidades derivadas.
 | Alta | `--p-high` | `#D06A2B` naranja | `#F09358` |
 | Urgente | `--p-urgent` | `#C23B3B` rojo | `#EC6A6A` |
 
-**Orden urgente**: toda la orden queda rodeada por un borde rojo de 2px (`--p-urgent`) con fondo rojo al 10–12 %, en la tabla (fila completa) y en la semana (tarjeta). En la tabla, la celda de prioridad muestra icono de aviso + «URGENTE» en `--err-fg` (`#A23B3B` claro / `#F09A9A` oscuro). Las urgentes se ordenan primero.
+**Orden urgente**: toda la orden queda rodeada por un borde rojo de 2px (`--p-urgent`) con fondo rojo al 10–12 %, en la tabla (fila completa) y en la semana (tarjeta). En la tabla, la celda de prioridad muestra icono de aviso + «URGENTE» en `--err-fg` (`#A23B3B` claro / `#F09A9A` oscuro).
+
+**Orden de las listas de órdenes** (`/work-orders` y `/my-orders`; decisión de Alicia, 20-dic): primero las abiertas —urgentes primero y, dentro, por inicio planificado ascendente (sin fecha, al final)— y después las cerradas (`completed`, `cancelled`), de más reciente a más antigua por inicio planificado (sin fecha, al final), sin adelantar las urgentes. A igualdad, por código.
 
 **Estados de la orden**: no usan la escala de prioridad, para no confundirlas. Siempre etiqueta con icono + texto.
 
