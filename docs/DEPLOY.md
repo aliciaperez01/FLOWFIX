@@ -60,11 +60,12 @@ node scripts/load-demo-data.mjs            # simulación: muestra el destino y q
 node scripts/load-demo-data.mjs --apply    # carga real (se niega si ya hay técnicos o clientes)
 ```
 
-**Renovar las órdenes de demo** (#132): las fechas de la carga quedan fijas, así que antes de la entrega (y cuando haga falta) se lanza `refresh-demo-orders.mjs`, con las mismas variables. Conserva técnicos, turnos y clientes; cierra las órdenes abiertas creadas por el admin principal (completa las que están en curso y cancela las no iniciadas) y crea otras nuevas, asignadas dentro de turno (RN-09) y repartidas desde hoy hasta un mes después. No borra nada (RN-06) ni toca las órdenes creadas por otros usuarios. La clave `service_role` no se entrega a nadie: lo ejecuta solo Alicia.
+**Renovar las órdenes de demo** (#132): las fechas de la carga quedan fijas, así que antes de la entrega (y cuando haga falta) se lanza `refresh-demo-orders.mjs`, con las mismas variables. Conserva técnicos, turnos y clientes; cierra las órdenes abiertas creadas por el admin principal (completa las que están en curso y cancela las no iniciadas) y crea otras nuevas, asignadas dentro de turno (RN-09) y repartidas desde hoy hasta un mes después. Con `--from AAAA-MM-DD` las nuevas abiertas empiezan ese día (hasta un mes después) y no se crea ninguna en curso ni abierta antes. Además, completa el historial: órdenes ya completadas en los laborables de las 4 semanas anteriores, hasta 3 por día contando las que ya haya, también para el técnico de demo, con sus servicios e importes. No borra nada (RN-06) ni toca las órdenes creadas por otros usuarios. La clave `service_role` no se entrega a nadie: lo ejecuta solo Alicia.
 
 ```bash
 node scripts/refresh-demo-orders.mjs            # simulación: destino, qué cerraría y qué crearía
 node scripts/refresh-demo-orders.mjs --apply    # lo aplica
+node scripts/refresh-demo-orders.mjs --from 2026-12-21 --apply    # desde el lunes 21
 ```
 
 **Usuarios de demo del profesorado** (`profiles.is_demo`, sin MFA, RN-14): un **admin de demo** y un **técnico de demo**, distintos de la cuenta principal. Solo los crea y retira el script; desde la app nadie puede marcar ni desmarcar `is_demo`.
@@ -109,9 +110,9 @@ Supabase Free pausa el proyecto tras unos 7 días sin actividad. Mientras está 
 Estado a 18-dic (auditoría #117): las casillas marcadas se han comprobado; repetir el día de la entrega las que dependen de datos o de despliegues posteriores.
 
 **Código y pruebas**
-- [ ] `npm ci` antes de la batería final, para que `node_modules` coincida con el lock (lo que despliega Vercel).
-- [ ] Batería completa en verde: lint, typecheck, unit, integración, E2E (`--workers=1`) y build.
-- [ ] CI de `main` en verde.
+- [x] `npm ci` antes de la batería final, para que `node_modules` coincida con el lock (lo que despliega Vercel).
+- [x] Batería completa en verde: lint, typecheck, unit, integración, E2E (`--workers=1`) y build.
+- [x] CI de `main` en verde.
 
 **Producción** (https://flowfix-gamma.vercel.app)
 - [x] La URL abre en incógnito sin login de Vercel (`/login` responde 200) y las previews siguen protegidas por SSO.
@@ -119,15 +120,15 @@ Estado a 18-dic (auditoría #117): las casillas marcadas se han comprobado; repe
 - [x] El admin de demo y el técnico de demo entran y recorren sus pantallas sin errores de consola.
 - [ ] `flow-dev-123` no entra con ningún usuario.
 - [x] Registro público rechazado (`enable_signup: false` y panel, #109).
-- [ ] Subida de una foto desde el móvil: funciona y se ve en el detalle de la orden.
+- [x] Subida de una foto desde el móvil: funciona y se ve en el detalle de la orden.
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` no aparece en el código del navegador (DevTools › Sources, buscar `service_role`).
 - [x] La Action de keep-alive ha corrido en verde al menos una vez.
-- [ ] Copia de esquema y datos (`supabase db dump --remote` y `--data-only`) del día de la entrega.
+- [x] Copia de esquema y datos (`supabase db dump --remote` y `--data-only`) del día de la entrega.
 
 **Repositorios**
-- [ ] Repositorio `FLOWFIX` público, con Secret scanning y Push protection activados (§5).
+- [x] Repositorio `FLOWFIX` público, con Secret scanning y Push protection activados (§5).
 - [x] README con los 3 agentes, local, esquema/RLS y tabla «Demo» con los correos de prueba; contraseñas entregadas aparte (#124).
-- [ ] `flowfix-demo` (copia limpia del 17-dic) archivado o borrado para que no haya dos versiones.
+- [x] `flowfix-demo` (copia limpia del 17-dic) archivado o borrado para que no haya dos versiones.
 
 ## 8. Mantenimiento: fotos huérfanas
 
