@@ -6,6 +6,7 @@ import { waitForHydration, passMfa } from "./helpers";
  * Issue #48 — listas compactas con modal de detalle, paginación (?page=) y filtros plegables en móvil.
  * Las acciones de cada lista se cubren en clients/technicians/users/work-orders.spec.ts; el acotado de
  * página, en tests/unit/pagination.test.ts y activity.spec.ts.
+ * /clients son tarjetas altas (ARCHITECTURE §6.4): 6 por página y con scroll vertical permitido a 1280×900.
  */
 
 const PASSWORD = "flow-dev-123";
@@ -29,7 +30,7 @@ async function login(page: Page) {
 
 const rows = (page: Page, list: string) => page.getByRole("list", { name: list, exact: true }).getByRole("listitem");
 
-test("CA-1/CA-2/CA-4: filas compactas sin scroll a 1280×900, filtros en una fila / plegados a 390, sin desbordes en claro y oscuro", async ({ page }) => {
+test("CA-1/CA-2/CA-4: filas compactas sin scroll a 1280×900 (salvo /clients), filtros en una fila / plegados a 390, sin desbordes en claro y oscuro", async ({ page }) => {
   test.slow(); // 5 rutas × 2 anchos × 2 temas
   await login(page);
 
@@ -44,7 +45,8 @@ test("CA-1/CA-2/CA-4: filas compactas sin scroll a 1280×900, filtros en una fil
 
         const items = rows(page, list);
         expect(await items.count(), `${where}: filas`).toBeGreaterThan(0);
-        expect(await items.count(), `${where}: ≤ 10 filas`).toBeLessThanOrEqual(10);
+        const max = path === "/clients" ? 6 : 10;
+        expect(await items.count(), `${where}: ≤ ${max} filas`).toBeLessThanOrEqual(max);
         // Sin controles anidados en el botón de la fila.
         expect(await page.locator("li button :is(button, a, input, select)").count(), `${where}: anidados`).toBe(0);
         const size = await page.evaluate(() => ({
@@ -59,7 +61,7 @@ test("CA-1/CA-2/CA-4: filas compactas sin scroll a 1280×900, filtros en una fil
         const toggle = form.getByRole("button", { name: /^Filtros/ });
         const fields = form.locator("input:not([type=hidden]), select, button[type=submit]");
         if (width === 1280) {
-          expect(size.h, `${where}: sin scroll vertical`).toBeLessThanOrEqual(size.vh);
+          if (path !== "/clients") expect(size.h, `${where}: sin scroll vertical`).toBeLessThanOrEqual(size.vh);
           await expect(toggle, where).toBeHidden();
           const tops = await fields.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
           expect(tops.length, where).toBeGreaterThan(1);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LIST_PAGE_SIZE, listHref, paginate, parsePage } from "@/lib/pagination";
+import { CLIENTS_PAGE_SIZE, LIST_PAGE_SIZE, listHref, paginate, parsePage } from "@/lib/pagination";
 
 /* Issue #48 · criterio 5: página fuera de rango se acota y los enlaces conservan los filtros. */
 describe("#48 CA-5 paginación de listas compactas", () => {
@@ -19,5 +19,11 @@ describe("#48 CA-5 paginación de listas compactas", () => {
 
     expect(listHref("/clients", { q: "Triana", status: "all" }, 3)).toBe("/clients?q=Triana&status=all&page=3");
     expect(listHref("/clients", { q: "", status: "" }, 1)).toBe("/clients");
+  });
+
+  it("clientes: 6 por página (ARCHITECTURE §6.4)", () => {
+    expect(CLIENTS_PAGE_SIZE).toBe(6);
+    const list = paginate(Array.from({ length: 13 }, (_, i) => i), 2, CLIENTS_PAGE_SIZE);
+    expect(list).toMatchObject({ items: [6, 7, 8, 9, 10, 11], page: 2, pageCount: 3 });
   });
 });
