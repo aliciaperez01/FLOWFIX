@@ -13,6 +13,7 @@ import { WorkOrderStartDialog } from "@/components/work-orders/work-order-start-
 import { WorkOrderPhotos } from "@/components/work-orders/work-order-photos";
 import { requireRole } from "@/lib/auth/session";
 import { listWorkOrderPhotos } from "@/lib/photos/queries";
+import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/work-orders/dates";
 import { getMyWorkOrder, listMyWorkOrderHistory } from "@/lib/work-orders/queries";
 
@@ -87,10 +88,22 @@ export default async function MyOrderDetailPage({ params }: Props) {
           </h2>
           <p className="text-sm font-medium break-words text-text-strong">{order.client_name}</p>
           {order.client_address ? (
-            <p className="flex items-start gap-2 text-sm text-text-strong">
+            /* Con teléfono debajo no lleva margen inferior negativo: las dos áreas táctiles no se solapan. */
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.client_address)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "-mt-3 inline-flex items-start gap-2 self-start py-3 text-sm text-text-strong underline decoration-line-strong underline-offset-4 hover:decoration-current",
+                !order.client_phone && "-mb-3",
+              )}
+            >
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{order.client_address}</span>
-            </p>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {order.client_address}
+                <span className="sr-only"> (abre el mapa en otra pestaña)</span>
+              </span>
+            </a>
           ) : null}
           {order.client_phone ? (
             <a
