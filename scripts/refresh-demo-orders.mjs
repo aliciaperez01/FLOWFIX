@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /*
  * Renueva las órdenes de demo (DEPLOY §3): cierra las abiertas creadas por el admin principal
- * (completa las que están en curso y cancela las no iniciadas) y crea otras desde hoy hasta un
- * mes después. No borra nada (RN-06) ni toca las órdenes de otros autores. Se puede repetir.
+ * (completa las que están en curso y cancela las no iniciadas) y crea otras desde hoy, o desde
+ * --from, hasta un mes después. Completa también el historial de las 4 semanas anteriores.
+ * No borra nada (RN-06) ni toca las órdenes de otros autores. Se puede repetir.
  *
  * El plan se calcula en memoria con las reglas de RN-09 (turno con excepciones, 40 h por semana,
  * 2 días libres) y sin solapar a un técnico; la base de datos lo vuelve a comprobar todo.
  * Como en load-demo-data.mjs, en work_order_history el autor es el admin principal; la actividad
- * del técnico (status_change) se registra a su nombre.
+ * del técnico (status_change) se registra a su nombre. Las fechas de work_order_history son
+ * siempre las de la carga: las pone un trigger y la tabla es de solo inserción (RN-04).
  *
  * Sin --apply solo lee y muestra el plan. Variables: NEXT_PUBLIC_SUPABASE_URL y
  * SUPABASE_SERVICE_ROLE_KEY (del entorno; no imprime la clave).
- * Uso: node scripts/refresh-demo-orders.mjs [--apply]
+ * Uso: node scripts/refresh-demo-orders.mjs [--from AAAA-MM-DD] [--apply]
  */
 import { randomUUID } from "node:crypto";
 import * as D from "./demo-data.mjs";
@@ -22,9 +24,11 @@ import {
 const MINUTE = 60000;
 const MAX_WEEK_HOURS = 40;
 const MIN_REST_DAYS = 2;
+const HISTORY_DAYS = 28;
 const COMPLETED_PER_DAY = 3;
+const DEMO_COMPLETED_PER_WEEK = 3;
 const IN_PROGRESS_TODAY = 3;
-/* Pendientes sin técnico: días desde hoy (null = sin fecha). */
+/* Pendientes sin técnico: días desde la primera fecha (null = sin fecha). */
 const PENDING_OFFSETS = [1, 3, 6, 10, 17, null];
 const SHIFT_HOURS = { morning: ["07:00", "15:00"], afternoon: ["14:00", "22:00"] };
 const TYPES_BY_SPECIALTY = {
@@ -37,11 +41,12 @@ const TYPES_BY_SPECIALTY = {
 };
 const STATUS_LABEL = { completed: "completadas", in_progress: "en curso", assigned: "asignadas", pending: "pendientes" };
 
-const apply = process.argv.includes("--apply");
-const { host, supabase } = connect();
 const now = new Date();
 const today = madridDay(now);
-const lastDay = nextMonth(today);
+const { apply, from } = readArgs(process.argv.slice(2));
+const firstDay = from ?? today;
+const lastDay = nextMonth(firstDay);
+const { host, supabase } = connect();
 
 // ---------------------------------------------------------------------------
 // Lectura
@@ -89,11 +94,17 @@ console.log(`Destino: ${host}`);
 console.log(`Autor (admin principal): ${owner.full_name}`);
 console.log(`Cerraría ${toClose.length} órdenes abiertas suyas: completa ${countBy(toClose, "to", "completed")} · cancela ${countBy(toClose, "to", "cancelled")}`);
 console.log(`Órdenes abiertas de otros autores (no se tocan): ${foreignOpen}`);
-console.log(`Crearía ${plan.length} órdenes (${summary(plan)}), hasta el ${lastDay}:`);
-printWeeks(plan);
+const isPast = (o) => o.status === "completed";
+const history = plan.filter(isPast);
+const open = plan.filter((o) => !isPast(o));
+console.log(`Historial: crearía ${history.length} completadas (máximo ${COMPLETED_PER_DAY} por día laborable, contando las que ya hay):`);
+printWeeks(history, ["completed"]);
+const openStatuses = ["in_progress", "assigned", "pending"];
+console.log(`Abiertas: crearía ${open.length} (${summary(open, openStatuses)}), del ${firstDay} al ${lastDay}:`);
+printWeeks(open, openStatuses);
 const demo = techs.find((t) => t.isDemo);
 console.log(demo
-  ? `Para el técnico de demo: ${plan.filter((o) => o.tech?.id === demo.id).length}`
+  ? `Para el técnico de demo: ${open.filter((o) => o.tech?.id === demo.id).length} abiertas · ${history.filter((o) => o.tech?.id === demo.id).length} completadas`
   : "Aviso: no hay técnico de demo activo.");
 if (techs.length === 0 || clients.length === 0) {
   console.error("Faltan técnicos o clientes activos: carga antes los datos (load-demo-data.mjs). No se hace nada.");
@@ -101,7 +112,7 @@ if (techs.length === 0 || clients.length === 0) {
 }
 if (services.length === 0) console.log("Aviso: no hay servicios activos; las órdenes irían sin líneas (sin ganancias).");
 if (!apply) {
-  console.log("Simulación: no se ha cambiado nada. Para aplicarlo: node scripts/refresh-demo-orders.mjs --apply");
+  console.log(`Simulación: no se ha cambiado nada. Para aplicarlo: node scripts/refresh-demo-orders.mjs${from ? ` --from ${from}` : ""} --apply`);
   process.exit(0);
 }
 
@@ -174,15 +185,23 @@ for (const rows of chunks(logs)) {
   if (error) warnings.push(`no se pudo registrar parte de la actividad (${error.message})`);
 }
 /* Sin leer quedan solo los avisos de las órdenes asignadas de la próxima semana. */
-const soon = at(addDays(today, 7), "00:00");
+const soon = at(addDays(firstDay, 7), "00:00");
 const readIds = [
   ...closed.map((o) => o.id),
-  ...created.filter((o) => o.tech && (o.status !== "assigned" || o.start >= soon)).map((o) => o.id),
+  ...created.filter((o) => o.tech && !isPast(o) && (o.status !== "assigned" || o.start >= soon)).map((o) => o.id),
 ];
 for (const ids of chunks(readIds)) {
   const { error } = await supabase.from("notifications")
     .update({ read_at: new Date().toISOString() }).in("work_order_id", ids).is("read_at", null);
   if (error) warnings.push(`no se pudo marcar como leída parte de los avisos (${error.message})`);
+}
+
+/* Los avisos del historial, con la fecha de su orden. */
+for (const o of created.filter(isPast)) {
+  const { error } = await supabase.from("notifications").update({
+    created_at: plus(o.createdAt, 10 * MINUTE).toISOString(), read_at: plus(o.createdAt, hours(2)).toISOString(),
+  }).eq("work_order_id", o.id);
+  if (error) warnings.push(`no se pudo fechar parte de los avisos (${error.message})`);
 }
 
 console.log("Resultado:");
@@ -203,12 +222,18 @@ function buildPlan(closing) {
   const closingById = new Map(closing.map((o) => [o.id, o]));
   const busy = new Map(techs.map((t) => [t.id, []]));
   const openByDay = new Map();
-  const completedDays = new Set();
+  const completedByDay = new Map();
+  const doneByTechWeek = new Map();
   for (const o of orderRows) {
     const closeTo = closingById.get(o.id);
     if (closeTo?.to === "cancelled") continue;
     const completedAt = o.completed_at ?? (closeTo ? closeTo.completedAt ?? now : null);
-    if (completedAt) completedDays.add(madridDay(new Date(completedAt)));
+    if (completedAt) {
+      const day = madridDay(new Date(completedAt));
+      completedByDay.set(day, (completedByDay.get(day) ?? 0) + 1);
+      const key = `${o.technician_id}|${monday(day)}`;
+      doneByTechWeek.set(key, (doneByTechWeek.get(key) ?? 0) + 1);
+    }
     if (!o.scheduled_start) continue;
     const start = new Date(o.scheduled_start);
     const end = o.scheduled_end ? new Date(o.scheduled_end) : null;
@@ -223,7 +248,7 @@ function buildPlan(closing) {
   const orders = [];
 
   function pickTemplate(type, day) {
-    const urgentOk = day !== null && day <= addDays(today, 2);
+    const urgentOk = day !== null && day <= addDays(firstDay, 2);
     const pool = templates.filter((t) => (type === null || type.includes(t.type)) && (urgentOk || t.priority !== "urgent"));
     const fewest = Math.min(...pool.map((t) => used.get(t.n) ?? 0));
     return pick(pool.filter((t) => (used.get(t.n) ?? 0) === fewest), random);
@@ -277,39 +302,53 @@ function buildPlan(closing) {
   const anyHour = (win, dur) => grid(win.start, plus(win.end, -dur), 60);
   const afterNow = (win, dur) => anyHour(win, dur).filter((s) => s > now);
 
-  // Completadas: laborables de la última semana en los que no hay ninguna.
-  for (let d = addDays(today, -7); d < today; d = addDays(d, 1)) {
-    if (isoDow(d) > 5 || completedDays.has(d)) continue;
-    for (let i = 0; i < COMPLETED_PER_DAY; i++) schedule(d, "completed", byLoad(d), anyHour);
+  // Historial: completadas en los laborables de las 4 semanas anteriores, sin contar hoy.
+  const pastDays = [];
+  for (let d = addDays(today, -HISTORY_DAYS); d < today; d = addDays(d, 1)) if (isoDow(d) <= 5) pastDays.push(d);
+  function complete(day, candidates) {
+    if ((completedByDay.get(day) ?? 0) >= COMPLETED_PER_DAY || !schedule(day, "completed", candidates, anyHour)) return false;
+    completedByDay.set(day, (completedByDay.get(day) ?? 0) + 1);
+    return true;
   }
+  /* Primero el técnico de demo, mejor en días alternos de su turno. */
+  for (const t of techs.filter((x) => x.isDemo)) {
+    for (const week of new Set(pastDays.map(monday))) {
+      const days = weekDays(week).filter((d) => shiftWindow(t.id, d));
+      let done = doneByTechWeek.get(`${t.id}|${week}`) ?? 0;
+      for (const d of [...days.filter((_, i) => i % 2 === 0), ...days.filter((_, i) => i % 2 === 1)]) {
+        if (done < DEMO_COMPLETED_PER_WEEK && pastDays.includes(d) && complete(d, [t])) done++;
+      }
+    }
+  }
+  for (const d of pastDays) while (complete(d, byLoad(d, techs.filter((t) => !t.isDemo))));
 
   // En curso hoy: turnos ya empezados, antes los que aún no han terminado.
   const started = techs.filter((t) => shiftWindow(t.id, today)?.start < now);
   const current = started.filter((t) => shiftWindow(t.id, today).end > now);
   let inProgress = 0;
-  for (let i = 0; i < IN_PROGRESS_TODAY; i++) {
+  for (let i = 0; firstDay === today && i < IN_PROGRESS_TODAY; i++) {
     const free = (list) => demoFirst(byLoad(today, list)).filter((t) => !orders.some((o) => o.tech === t && o.status === "in_progress"));
     const slots = (win, dur) => grid(win.start, min(plus(win.end, -dur), now), 30);
     if (schedule(today, "in_progress", [...free(current), ...free(started.filter((t) => !current.includes(t)))], slots)) inProgress++;
   }
 
   // Asignadas: 4–6 por laborable y 1–2 en fin de semana, contando las abiertas de otros autores.
-  for (let d = today; d <= lastDay; d = addDays(d, 1)) {
+  for (let d = firstDay; d <= lastDay; d = addDays(d, 1)) {
     const weekend = isoDow(d) > 5;
     const target = weekend ? 1 + Math.floor(random() * 2) : 4 + Math.floor(random() * 3);
     const slots = d === today ? afterNow : anyHour;
     let left = target - (openByDay.get(d) ?? 0) - (d === today ? inProgress : 0);
-    /* El técnico de demo, hoy y en días alternos de su turno. */
+    /* El técnico de demo, el primer día y en días alternos de su turno. */
     for (const t of techs.filter((x) => x.isDemo)) {
       const shiftDays = weekDays(d).filter((x) => shiftWindow(t.id, x));
-      if ((d === today || shiftDays.indexOf(d) % 2 === 0) && schedule(d, "assigned", [t], slots)) left--;
+      if ((d === firstDay || shiftDays.indexOf(d) % 2 === 0) && schedule(d, "assigned", [t], slots)) left--;
     }
     while (left > 0 && schedule(d, "assigned", byLoad(d), slots)) left--;
   }
 
   // Pendientes sin técnico.
   for (const off of PENDING_OFFSETS) {
-    let day = off === null ? null : addDays(today, off);
+    let day = off === null ? null : addDays(firstDay, off);
     while (day && isoDow(day) > 5) day = addDays(day, 1);
     const template = pickTemplate(null, day);
     const start = day && at(day, `${9 + Math.floor(random() * 4)}:00`);
@@ -365,6 +404,25 @@ function linesFor(template, start, end) {
 // ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
+function readArgs(args) {
+  const usage = "Uso: node scripts/refresh-demo-orders.mjs [--from AAAA-MM-DD] [--apply]";
+  const exit = (message) => {
+    console.error(`${message}\n${usage}`);
+    process.exit(1);
+  };
+  const out = { apply: false, from: null };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--apply") out.apply = true;
+    else if (args[i] === "--from") {
+      const day = args[++i] ?? "";
+      const real = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && addDays(day, 0) === day;
+      if (!real) exit(`--from necesita una fecha real con formato AAAA-MM-DD (recibido: «${day}»).`);
+      if (day < today) exit(`--from no puede ser anterior a hoy (${today}).`);
+      out.from = day;
+    } else exit(`Opción desconocida: ${args[i]}`);
+  }
+  return out;
+}
 async function readAll(table, fields, filter = (q) => q) {
   const size = 1000;
   const rows = [];
@@ -405,16 +463,16 @@ function chunks(list, size = 100) {
 function countBy(list, key, value) {
   return list.filter((x) => x[key] === value).length;
 }
-function summary(list) {
-  return Object.keys(STATUS_LABEL).map((s) => `${STATUS_LABEL[s]} ${countBy(list, "status", s)}`).join(" · ");
+function summary(list, statuses = Object.keys(STATUS_LABEL)) {
+  return statuses.map((s) => `${STATUS_LABEL[s]} ${countBy(list, "status", s)}`).join(" · ");
 }
-function printWeeks(list) {
+function printWeeks(list, statuses) {
   const weeks = [...new Set(list.filter((o) => o.day).map((o) => monday(o.day)))].sort();
   for (const w of weeks) {
-    console.log(`  Semana del ${w}: ${summary(list.filter((o) => o.day && monday(o.day) === w))}`);
+    console.log(`  Semana del ${w}: ${summary(list.filter((o) => o.day && monday(o.day) === w), statuses)}`);
   }
   const undated = list.filter((o) => !o.day);
-  if (undated.length) console.log(`  Sin fecha: ${summary(undated)}`);
+  if (undated.length) console.log(`  Sin fecha: ${summary(undated, statuses)}`);
 }
 function ownerLog(action, orderId, details, when = now) {
   return { actor_id: owner.id, action, entity_type: "work_order", entity_id: orderId, details, created_at: when.toISOString() };
