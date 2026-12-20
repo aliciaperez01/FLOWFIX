@@ -93,16 +93,22 @@ async function login(page: Page) {
 
 const block = (page: Page, name: string) => page.getByRole("article", { name: new RegExp(`^${name} \\d+$`) });
 const list = (page: Page) => page.getByRole("list", { name: "Tareas pendientes", exact: true });
+/* «Activas» por debajo de 1024 px: región con una lista por grupo (F-OT-4, §6.4). */
+const grouped = (page: Page) => page.getByRole("region", { name: "Tareas pendientes", exact: true });
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("CA-1: bento solo en «Activas» y desde 1024 px; por debajo y en las otras vistas, la lista", async ({ page }) => {
+test("CA-1: bento solo en «Activas» y desde 1024 px; por debajo, la lista agrupada, y en las otras vistas, la lista", async ({ page }) => {
   await login(page);
   for (const [width, bento] of [[1024, true], [1023, false], [390, false]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await expect(block(page, "Hoy"), `bento a ${width}`).toBeVisible({ visible: bento });
-    await expect(list(page), `lista a ${width}`).toBeVisible({ visible: !bento });
+    await expect(grouped(page), `lista a ${width}`).toBeVisible({ visible: !bento });
   }
+  // Los mismos datos que el bento: un grupo por bloque, en orden, y cada orden una sola vez.
+  await expect(grouped(page).getByRole("heading", { level: 2 })).toHaveText([/^En curso$/, /^Atrasadas$/, /^Hoy$/, /./, /^Sin fecha$/]);
+  await expect(grouped(page).getByRole("list", { name: "Hoy", exact: true }).getByRole("listitem")).toHaveCount(7);
+  await expect(grouped(page).getByRole("listitem")).toHaveCount(11);
   await expect.poll(() => overflow(page)).toBe(0);
   if (SHOTS) {
     await page.reload();

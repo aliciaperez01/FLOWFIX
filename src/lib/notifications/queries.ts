@@ -33,7 +33,11 @@ export const getUnreadNotificationsCount = cache(async (): Promise<number> => {
 
 const SELECT = "id, created_at, read_at, work_order_id, order:work_orders(code, title)";
 
-/* Página de avisos, del más reciente al más antiguo. Una página fuera de rango se acota a la última. */
+/*
+ * Página de avisos: primero los no leídos (del más reciente al más antiguo) y
+ * después los leídos, empezando por los últimos que se leyeron. Una página
+ * fuera de rango se acota a la última.
+ */
 export async function listMyNotifications(page: number): Promise<Paginated<NotificationRow>> {
   const user = await requireRole("technician");
   const supabase = await createClient();
@@ -44,6 +48,7 @@ export async function listMyNotifications(page: number): Promise<Paginated<Notif
       .from("notifications")
       .select(SELECT, { count: "exact" })
       .eq("recipient_id", user.id)
+      .order("read_at", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + LIST_PAGE_SIZE - 1);

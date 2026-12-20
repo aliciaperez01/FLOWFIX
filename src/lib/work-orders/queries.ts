@@ -44,7 +44,8 @@ const WORK_ORDER_COLUMNS =
  * Lista de órdenes para el admin (F-OT-3). Guard aquí además de en la página
  * (RN-05); la RLS es la segunda barrera. Los filtros van a la BD; el rango de
  * fechas se aplica sobre `scheduled_start` en la zona de la aplicación, con
- * `to` incluido. Orden final: urgentes primero (§6.3).
+ * `to` incluido. La consulta va en descendente para que el límite recorte las
+ * más antiguas; el orden visible lo da `compareWorkOrders` (§6.3).
  */
 export async function listWorkOrders(filters: WorkOrderFilters): Promise<WorkOrderRow[]> {
   await requireRole("admin");
@@ -53,7 +54,7 @@ export async function listWorkOrders(filters: WorkOrderFilters): Promise<WorkOrd
   let query = supabase
     .from("work_orders")
     .select(WORK_ORDER_COLUMNS)
-    .order("scheduled_start", { ascending: true, nullsFirst: false })
+    .order("scheduled_start", { ascending: false, nullsFirst: true })
     .limit(500);
 
   if (filters.status !== "all") query = query.eq("status", filters.status);
@@ -143,7 +144,8 @@ const MY_ORDERS_STATUSES: Record<MyOrdersView, WorkOrderStatus[] | null> = {
 
 /*
  * Órdenes del técnico actual (F-OT-4). Guard aquí y filtro explícito por su
- * perfil (`technicians.profile_id`), además de la RLS (RN-05). Urgentes primero.
+ * perfil (`technicians.profile_id`), además de la RLS (RN-05). Límite y orden
+ * visible, como en `listWorkOrders` (§6.3).
  */
 export async function listMyWorkOrders(view: MyOrdersView): Promise<MyWorkOrderRow[]> {
   const user = await requireRole("technician");
@@ -155,7 +157,7 @@ export async function listMyWorkOrders(view: MyOrdersView): Promise<MyWorkOrderR
       "id, code, title, priority, status, scheduled_start, scheduled_end, client:clients!inner(name, address), technician:technicians!inner(profile_id)",
     )
     .eq("technician.profile_id", user.id)
-    .order("scheduled_start", { ascending: true, nullsFirst: false })
+    .order("scheduled_start", { ascending: false, nullsFirst: true })
     .limit(500);
 
   const statuses = MY_ORDERS_STATUSES[view];

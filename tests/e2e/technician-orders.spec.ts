@@ -25,8 +25,9 @@ async function login(page: Page, email: string) {
   await expect(page).toHaveURL(/\/my-orders$/);
 }
 
-async function seedOrder(title: string, technician: string, priority = "medium", description: string | null = null) {
-  const slot = shiftSlot();
+async function seedOrder(
+  title: string, technician: string, priority = "medium", description: string | null = null, slot = shiftSlot(),
+) {
   const admin = await signIn("admin@flow.local");
   const { data, error } = await admin.rpc("create_work_order", {
     p_client_id: CLIENT,
@@ -50,18 +51,24 @@ test.describe("técnico", () => {
     await login(page, "tecnico1@flow.local");
   });
 
-  test("CA-1: en móvil lista solo sus órdenes, urgentes primero, y el filtro cambia la vista", async ({ page }) => {
+  test("CA-1: en móvil lista solo sus órdenes, por días y urgentes primero en cada día, y el filtro cambia la vista", async ({ page }) => {
     const id = uid();
-    await seedOrder(`E2E Tec baja ${id}`, TECH1, "low");
-    await seedOrder(`E2E Tec urgente ${id}`, TECH1, "urgent");
+    // Dos franjas del mismo día (la urgente, más tarde): las urgentes van primero dentro de su grupo.
+    let early = shiftSlot();
+    let late = shiftSlot();
+    if (early.localStart.slice(0, 10) !== late.localStart.slice(0, 10)) [early, late] = [late, shiftSlot()];
+    await seedOrder(`E2E Tec baja ${id}`, TECH1, "low", null, early);
+    await seedOrder(`E2E Tec urgente ${id}`, TECH1, "urgent", null, late);
     await seedOrder(`E2E Tec ajena ${id}`, TECH2, "urgent");
     await page.reload();
 
     await expect(page.getByRole("heading", { level: 1, name: "Tareas pendientes" })).toBeVisible();
     await expect(page).toHaveTitle(/Tareas pendientes/);
-    const list = page.getByRole("list", { name: "Tareas pendientes" });
+    // «Activas» en móvil: región con una lista por grupo (F-OT-4, §6.4).
+    const list = page.getByRole("region", { name: "Tareas pendientes", exact: true });
     const mine = list.getByRole("listitem").filter({ hasText: id });
     await expect(mine).toHaveCount(2);
+    await expect(list.getByRole("list").filter({ hasText: id })).toHaveCount(1);
     await expect(mine.first()).toContainText("urgente");
     await expect(list).not.toContainText(`E2E Tec ajena ${id}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
