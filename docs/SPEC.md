@@ -66,7 +66,7 @@ Viven en Actividad, con pestañas **Registro** (`/activity`), **Servicios** (`/a
 - F-PAN-1 Gráfico del panel «Ganancias vs completadas»: ganancias = suma de la base sin IVA de las órdenes `completed`, agrupadas por `completed_at` (Europe/Madrid), con el selector Día/Semana/Mes (`?chart`). Una línea en € (eje izquierdo) sobre columnas con el n.º de completadas (eje derecho). Sustituye a «Programadas vs completadas».
 
 ### 3.9 Avisos (técnico)
-- F-NOT-1 Aviso **dentro de la app** cuando se asigna (o reasigna) una orden a un técnico: campana con contador de no leídos en el menú y lista de avisos con enlace a la orden; se marcan como leídos al abrirlos o con «Marcar todo como leído». Sin email ni push. El contador se actualiza al navegar, cada 60 s y al marcar avisos como leídos.
+- F-NOT-1 Aviso **dentro de la app** cuando se asigna (o reasigna) una orden a un técnico: campana con contador de no leídos en el menú y lista de avisos con enlace a la orden, primero los no leídos (del más reciente al más antiguo) y después los leídos (empezando por los últimos que se leyeron); se marcan como leídos al abrirlos o con «Marcar todo como leído». Sin email ni push. El contador se actualiza al navegar, cada 60 s y al marcar avisos como leídos.
 
 ## 4. Ciclo de vida de una orden
 

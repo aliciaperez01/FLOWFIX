@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { markNotificationsReadAction, openNotificationAction } = await import("@/lib/notifications/actions");
+const { listMyNotifications } = await import("@/lib/notifications/queries");
 
 type Tech = { techId: string; profileId: string; client: SupabaseClient };
 
@@ -195,6 +196,29 @@ describe("F-NOT-1 · RPC de lectura", () => {
     expect(await unread(t)).toBe(0);
     for (const o of [o2, o3]) expect((await noticesOf(o))[0].read_at).not.toBeNull();
     expect((await noticesOf(bOrder))[0].read_at).toBeNull();
+  });
+
+  it("la lista va con los no leídos primero (más recientes antes) y después los últimos leídos; páginas sin repetir", async () => {
+    const t = await newTech();
+    const orders: string[] = [];
+    for (let i = 0; i < 12; i++) orders.push(await createOrder(t.techId));
+    const read = async (index: number[]) => {
+      const ids = await Promise.all(index.map(async (i) => (await noticesOf(orders[i]))[0].id));
+      await t.client.rpc("mark_notifications_read", { p_ids: ids }).throwOnError();
+    };
+    // Se lee antes el más reciente: entre los leídos manda read_at, no created_at.
+    await read([11]);
+    await read([0]);
+    // Leídos a la vez (mismo read_at): desempata created_at, del más reciente al más antiguo.
+    await read([3, 5, 4]);
+
+    session.client = t.client;
+    const first = await listMyNotifications(1);
+    const second = await listMyNotifications(2);
+    expect([first.total, first.pageCount, first.items.length]).toEqual([12, 2, 10]);
+    expect([...first.items, ...second.items].map((n) => orders.indexOf(n.work_order_id))).toEqual([
+      10, 9, 8, 7, 6, 2, 1, 5, 4, 3, 0, 11,
+    ]);
   });
 
   it("las acciones exigen rol técnico (el admin es rechazado)", async () => {
