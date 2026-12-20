@@ -68,7 +68,7 @@ node scripts/refresh-demo-orders.mjs --apply    # lo aplica
 node scripts/refresh-demo-orders.mjs --from 2026-12-21 --apply    # desde el lunes 21
 ```
 
-**Usuarios de demo del profesorado** (`profiles.is_demo`, sin MFA, RN-14): un **admin de demo** y un **técnico de demo**, distintos de la cuenta principal. Solo los crea y retira el script; desde la app nadie puede marcar ni desmarcar `is_demo`.
+**Usuarios de demo para evaluación** (`profiles.is_demo`, sin MFA, RN-14): un **admin de demo** y un **técnico de demo**, distintos de la cuenta principal. Solo los crea y retira el script; desde la app nadie puede marcar ni desmarcar `is_demo`.
 ```powershell
 node scripts/demo-users.mjs create            # simulación
 node scripts/demo-users.mjs create --apply    # crea los dos y muestra sus contraseñas UNA sola vez

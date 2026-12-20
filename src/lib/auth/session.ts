@@ -13,7 +13,7 @@ export type CurrentUser = {
   id: string;
   fullName: string;
   role: Role;
-  /* Usuario de demo del profesorado: exento de MFA (RN-14). */
+  /* Usuario de demo para evaluación: exento de MFA (RN-14). */
   isDemo: boolean;
   /*
    * RN-14: admin no demo cuya sesión aún no es aal2. Solo puede activar el

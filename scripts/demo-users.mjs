@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Usuarios de demo del profesorado (Issue #102; RN-14; DEPLOY §3). Solo toca perfiles con
+ * Usuarios de demo para evaluación (Issue #102; RN-14; DEPLOY §3). Solo toca perfiles con
  * is_demo = true; nunca la cuenta principal ni usuarios reales.
  *
  *   create  Da de alta un admin de demo y un técnico de demo (ficha, turno de mañana de lunes a

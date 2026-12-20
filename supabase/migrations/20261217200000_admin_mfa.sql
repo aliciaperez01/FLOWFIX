@@ -1,5 +1,5 @@
 -- FlowFix · Doble factor de administradores (RN-14; docs/DATABASE.md §3 profiles; Issue #101).
--- 1. profiles.is_demo: usuario de demo del profesorado, exento de MFA; nunca principal.
+-- 1. profiles.is_demo: usuario de demo para evaluación, exento de MFA; nunca principal.
 -- 2. Trigger profiles_protect_demo: los roles de la app (authenticated, anon) no pueden
 --    asignar ni quitar la marca; solo postgres y service_role (script de #102).
 -- 3. current_user_role() devuelve null a un admin no demo cuya sesión no sea aal2
