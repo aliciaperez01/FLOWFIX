@@ -8,7 +8,7 @@ import { ListHeader } from "@/components/flow/list-header";
 import { ListPagination } from "@/components/flow/list-pagination";
 import { requireRole } from "@/lib/auth/session";
 import { listClients } from "@/lib/clients/queries";
-import { listHref, paginate, parsePage } from "@/lib/pagination";
+import { CLIENTS_PAGE_SIZE, listHref, paginate, parsePage } from "@/lib/pagination";
 import { parseClientFilters } from "@/lib/validation/clients";
 
 /* El título también va tras el guard, como en /dashboard (RN-05). */
@@ -23,7 +23,7 @@ export const instant = false;
 /*
  * Gestión de clientes (F-CLI-1, F-CLI-2). Guard en la página (además del layout)
  * para que ningún dato llegue en el RSC payload a otro rol; `listClients`
- * vuelve a comprobarlo antes de leer. Lista compacta paginada (#48, ?page=).
+ * vuelve a comprobarlo antes de leer. Tarjetas paginadas (§6.4, ?page=).
  */
 export default async function ClientsPage({
   searchParams,
@@ -34,7 +34,7 @@ export default async function ClientsPage({
   const params = await searchParams;
   const filters = parseClientFilters(params);
   const clients = await listClients(filters);
-  const list = paginate(clients, parsePage(params.page));
+  const list = paginate(clients, parsePage(params.page), CLIENTS_PAGE_SIZE);
   const query = { q: filters.q, status: filters.status === "active" ? "" : filters.status };
 
   return (

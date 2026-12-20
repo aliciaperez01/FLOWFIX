@@ -23,7 +23,7 @@ Un usuario tiene exactamente un rol. No hay registro público: el administrador 
 - F-AUTH-3 Tras iniciar sesión, cada rol llega a su área (admin → panel; técnico → "Mis órdenes").
 
 ### 3.2 Clientes (solo admin)
-- F-CLI-1 Listar, buscar, crear, editar clientes.
+- F-CLI-1 Listar, buscar, crear, editar clientes. La lista muestra, sin abrir el detalle, nombre, CIF/NIF, estado, persona de contacto, teléfono, email y dirección (6 por página).
 - F-CLI-2 Desactivar un cliente (baja lógica). Un cliente desactivado no admite órdenes nuevas, pero conserva su historial.
 
 ### 3.3 Técnicos (solo admin)

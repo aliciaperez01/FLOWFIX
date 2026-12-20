@@ -7,6 +7,9 @@ import { z } from "@/lib/validation/zod";
  */
 export const LIST_PAGE_SIZE = 10;
 
+/* Clientes: tarjetas altas, 6 por página (ARCHITECTURE §6.4). */
+export const CLIENTS_PAGE_SIZE = 6;
+
 const pageSchema = z.coerce.number().int().min(1).max(100000).catch(1);
 
 /* ?page= de searchParams (puede traer arrays: se toma el primero). Lo no válido vuelve a 1. */

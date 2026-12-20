@@ -50,7 +50,7 @@ test.describe("admin", () => {
   });
 
   test("CA-1: lista de la BD con búsqueda y filtro de estado", async ({ page }) => {
-    // #48: lista paginada (10 por página); el cliente del seed se localiza con la búsqueda.
+    // #48: lista paginada (6 por página, §6.4); el cliente del seed se localiza con la búsqueda.
     await page.goto("/clients");
     await expect(page.getByRole("list", { name: "Clientes", exact: true }).getByRole("listitem")).not.toHaveCount(0);
     await search(page, "Talleres Guadalquivir");
@@ -107,6 +107,29 @@ test.describe("admin", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
     await search(page, name, "Activos");
     await expect(row(page, name)).toContainText("Activo");
+  });
+
+  test("F-CLI-1/§6.4: en móvil el nombre largo salta de línea sin recortarse (390) y no hay desborde (320)", async ({ page }) => {
+    const name = `E2E Tarjeta ${uid()} con un nombre bastante largo que no cabe en una sola línea S.L.`;
+    await page.goto("/clients");
+    await expect(await createClient(page, name)).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/clients?q=${encodeURIComponent(name)}`);
+    const text = row(page, name).getByRole("button").getByText(name);
+    await expect(text).toBeVisible();
+    const box = await text.evaluate((el) => ({
+      clipped: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1,
+      lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(box.clipped, "nombre sin recortar").toBe(false);
+    expect(box.lines, "nombre en varias líneas").toBeGreaterThan(1.5);
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    for (const path of [page.url(), "/clients"]) {
+      await page.goto(path);
+      await expect(page.getByRole("list", { name: "Clientes", exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} a 320`).toBeLessThanOrEqual(320);
+    }
   });
 });
 
